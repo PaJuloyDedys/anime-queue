@@ -37,6 +37,8 @@ export function setWatched(it, list) {
   it.watched = [...new Set(list.map(Number).filter(n => n > 0))].sort((a, b) => a - b);
   it.episode = it.watched.length ? it.watched[it.watched.length - 1] : 0;
   it.episodeAt = Date.now();
+  // скільки серій уже було на момент останнього перегляду — щоб відрізняти справді нові
+  if (it.meta) it.airedAtWatch = it.meta.aired || 0;
 }
 
 // Перша непереглянута серія.
@@ -102,7 +104,7 @@ export function send(msg) {
 }
 
 // Смужка серій: кожна серія — окрема клітинка; для дуже довгих тайтлів — суцільна смуга.
-export function stripHtml(it, { interactive = false, max = 60 } = {}) {
+export function stripHtml(it, { interactive = false, max = 60, numbers = false } = {}) {
   const total = it.total || 0;
   const w = new Set(it.watched || []);
   if (total && total <= max) {
@@ -111,20 +113,55 @@ export function stripHtml(it, { interactive = false, max = 60 } = {}) {
       const cls = w.has(n) ? 'on' : '';
       const cur = n === it.current ? ' cur' : '';
       cells += interactive
-        ? `<button class="pip ${cls}${cur}" data-ep="${n}" title="Серія ${n}" aria-label="Серія ${n}${w.has(n) ? ', переглянуто' : ''}"></button>`
+        ? `<button class="pip ${cls}${cur}" data-ep="${n}" title="Серія ${n}" aria-label="Серія ${n}${w.has(n) ? ', переглянуто' : ''}">${numbers ? n : ''}</button>`
         : `<i class="pip ${cls}${cur}"></i>`;
     }
     return `<div class="strip" style="--n:${total}">${cells}</div>`;
   }
-  const pct = total ? Math.min(100, Math.round(w.size / total * 100)) : 0;
-  return total
-    ? `<div class="bar"><i style="width:${pct}%"></i></div>`
-    : '';
+  if (total) {
+    const pct = Math.min(100, Math.round(w.size / total * 100));
+    return `<div class="bar"><i style="width:${pct}%"></i></div>`;
+  }
+  // Кількість серій ще невідома: показуємо переглянуті + кілька «примарних» клітинок.
+  const upto = Math.max(it.current || 0, ...(it.watched || []), 0) + 3;
+  let cells = '';
+  for (let n = 1; n <= upto; n++) {
+    const cls = w.has(n) ? 'on' : 'ghost';
+    const cur = n === it.current ? ' cur' : '';
+    cells += interactive
+      ? `<button class="pip ${cls}${cur}" data-ep="${n}" title="Серія ${n}" aria-label="Серія ${n}">${numbers ? n : ''}</button>`
+      : `<i class="pip ${cls}${cur}"></i>`;
+  }
+  return `<div class="strip open-ended" style="--n:${upto}">${cells}</div>`;
+}
+
+// Скільки серій вийшло після твого останнього перегляду (лише для розпочатих тайтлів).
+// Серії, які вже були доступні, коли ти дивився, «новими» не вважаються.
+export function newEpisodes(it) {
+  const aired = it.meta?.aired || 0;
+  const seen = it.watched?.length ? Math.max(...it.watched) : 0;
+  if (!seen || !aired) return 0;
+  const base = Math.max(seen, it.airedAtWatch ?? (it.meta?.status === 'ongoing' ? seen : aired));
+  return aired > base ? aired - base : 0;
+}
+
+export function untilText(ts) {
+  if (!ts) return '';
+  const d = ts - Date.now();
+  if (d <= 0) return 'має вийти сьогодні';
+  const h = Math.round(d / 3600000);
+  if (h < 24) return `через ${h} год`;
+  return `через ${Math.round(h / 24)} дн`;
+}
+
+export function hoursText(sec) {
+  const h = sec / 3600;
+  return h >= 10 ? `${Math.round(h)} год` : `${Math.round(h * 10) / 10} год`;
 }
 
 export function progressText(it) {
   const seen = (it.watched || []).length;
-  if (it.total) return `${seen} з ${it.total}`;
+  if (it.total) return seen ? `${seen} з ${it.total}` : `0 з ${it.total}`;
   return seen ? `${seen} перегл.` : 'ще не почато';
 }
 

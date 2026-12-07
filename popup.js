@@ -1,4 +1,4 @@
-import { getState, normUrl, touched, isStale, ago, esc, send, stripHtml, progressText, resumeEpisode, ICONS } from './store.js';
+import { getState, normUrl, touched, isStale, ago, esc, send, stripHtml, progressText, resumeEpisode, newEpisodes, untilText, ICONS } from './store.js';
 import { isAnimeUrl, isTitleUrl } from './sites.js';
 
 const $ = id => document.getElementById(id);
@@ -44,10 +44,14 @@ function posterHtml(it) {
 
 function metaHtml(it, settings) {
   const parts = [];
+  const fresh = it.status !== 'deleted' ? newEpisodes(it) : 0;
+  if (fresh) parts.push(`<span class="tag new">+${fresh} ${fresh === 1 ? 'нова серія' : 'нових'}</span>`);
   if (it.openTabId) parts.push('<span class="live">відкрито</span>');
   const seen = (it.watched || []).length;
-  if (it.status === 'watching' || seen) parts.push(`<span>далі серія ${resumeEpisode(it)}</span>`);
-  parts.push(`<span>${esc(progressText(it))}</span>`);
+  const caughtUp = it.meta?.status === 'ongoing' && it.meta.aired && seen >= it.meta.aired;
+  if (caughtUp) parts.push(`<span>усе переглянуто${it.meta.nextDate ? `, нова ${esc(untilText(it.meta.nextDate))}` : ''}</span>`);
+  else if (it.status === 'watching' || seen) parts.push(`<span>далі серія ${resumeEpisode(it)}</span>`);
+  if (!caughtUp) parts.push(`<span>${esc(progressText(it))}</span>`);
   if (it.status === 'deleted') {
     parts.push(`<span>видалено ${esc(ago(it.deletedAt))}</span>`);
   } else if (!it.openTabId) {
@@ -127,7 +131,7 @@ async function render() {
     .filter(i => i.status === list)
     .filter(i => !q || i.title.toLowerCase().includes(q) || (i.note || '').toLowerCase().includes(q))
     .sort((a, b) => list === 'deleted' ? (b.deletedAt || 0) - (a.deletedAt || 0)
-      : (!!b.openTabId - !!a.openTabId) || (touched(b) - touched(a)));
+      : (!!b.openTabId - !!a.openTabId) || (!!newEpisodes(b) - !!newEpisodes(a)) || (touched(b) - touched(a)));
 
   const ul = $('list');
   ul.innerHTML = '';
@@ -142,8 +146,7 @@ async function render() {
   }
   for (const it of shown) ul.append(row(it, settings));
 
-  const done = items.filter(i => i.status === 'done').length;
-  $('total').textContent = done ? `переглянуто ${done}` : '';
+  $('total').textContent = `v${chrome.runtime.getManifest().version}`;
   await renderNow(items, settings);
 }
 

@@ -1,4 +1,4 @@
-import { getState, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate } from './store.js';
+import { getState, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate, newEpisodes } from './store.js';
 import { isAnimeUrl, isTitleUrl, ANIME_MATCHES } from './sites.js';
 
 // Скільки секунд вкладка з тайтлом має бути відкрита, щоб після закриття потрапити в список.
@@ -7,11 +7,27 @@ const AUTO_ADD_MIN_MS = 20 * 1000;
 
 // Усі зміни даних ідуть через одну чергу, щоб popup, дашборд, сайт і події вкладок не перезаписували одне одного.
 let queue = Promise.resolve();
-function mutate(fn) {
+// Відбиток запису без «живих» полів — щоб помітити справжні зміни для синхронізації.
+const fingerprint = it => { const { openTabId, updatedAt, ...rest } = it; return JSON.stringify(rest); };
+
+// opts.remote = true: зміни прийшли з синхронізації — не чіпаємо updatedAt і не ставимо «надгробки».
+function mutate(fn, opts = {}) {
   const p = queue.then(async () => {
     const s = await getState();
+    const before = new Map(s.items.map(i => [i.id, fingerprint(i)]));
     const out = await fn(s.items, s.settings, s.progress);
-    await chrome.storage.local.set({ items: s.items, progress: s.progress });
+    // updatedAt — час останньої зміни запису; по ньому синхронізація вирішує, яка версія новіша.
+    const now = Date.now();
+    const alive = new Set();
+    for (const it of s.items) {
+      alive.add(it.id);
+      if (!opts.remote && before.get(it.id) !== fingerprint(it)) it.updatedAt = now;
+      if (!it.updatedAt) it.updatedAt = it.addedAt || now;
+    }
+    // Остаточно стерті записи лишають «надгробок», щоб інші пристрої теж їх стерли.
+    const { tombstones = {} } = await chrome.storage.local.get('tombstones');
+    if (!opts.remote) for (const id of before.keys()) if (!alive.has(id)) tombstones[id] = now;
+    await chrome.storage.local.set({ items: s.items, progress: s.progress, tombstones });
     updateBadge(s.items);
     return out;
   });
@@ -21,10 +37,12 @@ function mutate(fn) {
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
+// Значок на іконці: скільки тайтлів у «Дивлюсь» мають нові, ще не переглянуті серії.
 function updateBadge(items) {
-  const n = items.filter(i => i.status === 'watching').length;
+  const n = items.filter(i => i.status === 'watching' && newEpisodes(i) > 0).length;
   chrome.action.setBadgeText({ text: n ? String(n) : '' });
-  chrome.action.setBadgeBackgroundColor({ color: '#3442c4' });
+  chrome.action.setBadgeBackgroundColor({ color: '#d6453d' });
+  chrome.action.setTitle({ title: n ? `Аніме-черга: нові серії в ${n} тайтл(ах)` : 'Аніме-черга' });
 }
 
 function cleanTitle(s) {
@@ -88,6 +106,104 @@ async function pageInfo(tabId) {
     return r?.result || {};
   } catch {
     return {}; // немає доступу до сторінки
+  }
+}
+
+
+// --- Дані про тайтл з API YummyAnime: кількість серій, скільки вийшло, дата наступної, рейтинг, жанри ---
+
+const META_TTL = 6 * 3600 * 1000;
+
+function yummySlug(url) {
+  try {
+    const u = new URL(url);
+    if (!/(^|\.)(yummyani\.me|yummyanime\.(me|tv)|yummy-anime\.ru)$/i.test(u.hostname)) return null;
+    const m = u.pathname.match(/^\/catalog\/item\/([^/]+)/);
+    return m ? { origin: u.origin, slug: m[1] } : null;
+  } catch { return null; }
+}
+
+function absUrl(u) {
+  if (!u) return '';
+  return u.startsWith('//') ? 'https:' + u : u;
+}
+
+async function fetchMeta(url) {
+  const s = yummySlug(url);
+  if (!s) return null;
+  const r = await fetch(`${s.origin}/api/anime/${encodeURIComponent(s.slug)}`, { credentials: 'omit' });
+  if (!r.ok) throw new Error('API ' + r.status);
+  const a = (await r.json()).response;
+  if (!a) return null;
+  const ep = a.episodes || {};
+  const count = Number(ep.count) || 0;
+  const aired = Number(ep.aired) || 0;
+  return {
+    title: a.title || '',
+    poster: absUrl(a.poster?.big || a.poster?.medium || a.poster?.fullsize),
+    status: a.anime_status?.alias || '',          // ongoing | released | announcement
+    statusTitle: a.anime_status?.title || '',
+    count, aired,
+    nextDate: (Number(ep.next_date) || 0) * 1000,
+    rating: Math.round((a.rating?.average || a.rating?.myanimelist_rating || 0) * 100) / 100,
+    genres: (a.genres || []).map(g => g.title).slice(0, 6),
+    year: a.year || 0,
+    type: a.type?.shortname || a.type?.name || '',
+    epDuration: count && a.duration ? Math.round(a.duration / count) : 0,
+    description: (a.description || '').slice(0, 600),
+    shikimoriId: a.remote_ids?.shikimori_id || 0,
+    order: (a.viewing_order || []).map(o => ({ title: o.data?.title || o.title || '', url: o.data?.anime_url || o.anime_url || '', type: o.data?.type?.shortname || '' }))
+      .filter(o => o.url).slice(0, 12),
+    fetchedAt: Date.now()
+  };
+}
+
+function applyMeta(it, meta) {
+  if (it.airedAtWatch === undefined) it.airedAtWatch = meta.aired; // що вийшло до додавання — не «нове»
+  it.meta = meta;
+  const total = meta.count || meta.aired;
+  if (total) it.total = total;
+  if (meta.poster) it.poster = meta.poster;
+  if (meta.title && (!it.title || it.autoTitle)) { it.title = meta.title; it.autoTitle = false; }
+}
+
+let metaRunning = false, metaPending = null;
+async function refreshMeta({ force = false, ids = null } = {}) {
+  if (metaRunning) {
+    // запам'ятати запит і виконати після поточного оновлення
+    metaPending = metaPending
+      ? { force: metaPending.force || force, ids: metaPending.ids && ids ? [...new Set([...metaPending.ids, ...ids])] : null }
+      : { force, ids };
+    return { busy: true };
+  }
+  metaRunning = true;
+  let updated = 0;
+  try {
+    const { items } = await getState();
+    const due = items.filter(it => yummySlug(it.url) && it.status !== 'deleted' && (!ids || ids.includes(it.id)) &&
+      (force || !it.meta || Date.now() - (it.meta.fetchedAt || 0) > (it.meta.status === 'released' ? 7 * 24 : 6) * 3600 * 1000));
+    for (const it of due) {
+      try {
+        const meta = await fetchMeta(it.url);
+        if (meta) {
+          await mutate(list => { const x = list.find(i => i.id === it.id); if (x) applyMeta(x, meta); });
+          updated++;
+        }
+      } catch (e) { console.warn('meta', it.url, e.message); }
+      await new Promise(r => setTimeout(r, 350)); // не навантажувати сайт
+    }
+  } finally { metaRunning = false; }
+  if (metaPending) { const p = metaPending; metaPending = null; refreshMeta(p); } // запити, що прийшли під час оновлення
+  return { updated };
+}
+
+chrome.alarms.onAlarm.addListener(a => { if (a.name === 'meta') refreshMeta(); });
+
+// Після встановлення/оновлення підключити скрипт серій до вже відкритих вкладок YummyAnime.
+async function injectIntoOpenTabs() {
+  const tabs = await chrome.tabs.query({ url: chrome.runtime.getManifest().content_scripts[0].matches });
+  for (const t of tabs) {
+    chrome.scripting.executeScript({ target: { tabId: t.id }, files: ['content.js'] }).catch(() => {});
   }
 }
 
@@ -325,7 +441,7 @@ chrome.tabs.onRemoved.addListener(async tabId => {
       return;
     }
     const it = newItem({
-      title: cached.title || titleFromUrl(cached.url), url: cached.url, lastUrl: cached.url,
+      title: cached.title || titleFromUrl(cached.url), autoTitle: !cached.title, url: cached.url, lastUrl: cached.url,
       poster: cached.poster || '', favicon: cached.favicon || '', lastClosedAt: now, autoAdded: true
     });
     absorbProgress(it, progress);
@@ -382,8 +498,28 @@ function buildMenus() {
   });
 }
 
-chrome.runtime.onInstalled.addListener(() => { buildMenus(); reconcile(); });
-chrome.runtime.onStartup.addListener(reconcile);
+chrome.runtime.onInstalled.addListener(async () => {
+  buildMenus();
+  await reconcile();
+  injectIntoOpenTabs();
+  chrome.alarms.create('meta', { periodInMinutes: 180 });
+  refreshMeta();
+});
+chrome.runtime.onStartup.addListener(async () => {
+  await reconcile();
+  chrome.alarms.create('meta', { periodInMinutes: 180 });
+  refreshMeta();
+});
+
+// Нові тайтли одразу отримують дані з API.
+chrome.storage.onChanged.addListener((ch, area) => {
+  if (area !== 'local' || !ch.items) return;
+  const fresh = (ch.items.newValue || []).filter(i => !i.meta && !i.metaTried && yummySlug(i.url)).map(i => i.id);
+  if (fresh.length) {
+    mutate(list => { for (const i of list) if (fresh.includes(i.id)) i.metaTried = Date.now(); })
+      .then(() => refreshMeta({ ids: fresh, force: true }));
+  }
+});
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === 'park-page') addFromTab(tab, true);
@@ -404,14 +540,14 @@ async function addUrl(url, title, status = 'watching') {
     const ex = items.find(i => normUrl(i.url) === key);
     if (ex && ex.status !== 'deleted') return { item: ex, existed: true };
     if (ex) { ex.status = STATUSES[status] ? status : 'watching'; ex.deletedAt = 0; return { item: ex }; }
-    const it = newItem({ title: cleanTitle(title) || titleFromUrl(url), url, lastUrl: url, status: STATUSES[status] ? status : 'watching' });
+    const it = newItem({ title: cleanTitle(title) || titleFromUrl(url), autoTitle: !cleanTitle(title), url, lastUrl: url, status: STATUSES[status] ? status : 'watching' });
     absorbProgress(it, progress);
     items.unshift(it);
     return { item: it };
   });
 }
 
-const EDITABLE = ['title', 'status', 'total', 'note', 'poster', 'url'];
+const EDITABLE = ['title', 'status', 'total', 'note', 'poster', 'url', 'rating'];
 
 async function handle(msg, sender) {
   switch (msg.type) {
@@ -430,6 +566,7 @@ async function handle(msg, sender) {
       for (const k of EDITABLE) if (k in msg.patch) it[k] = msg.patch[k];
       if ('total' in msg.patch) it.total = Math.max(0, Number(it.total) || 0);
       if ('url' in msg.patch) it.lastUrl = it.url;
+      if ('title' in msg.patch) it.autoTitle = false;
       if ('watched' in msg.patch) setWatched(it, msg.patch.watched);
       if ('status' in msg.patch) { it.statusAt = Date.now(); if (it.status !== 'deleted') it.deletedAt = 0; }
       return { item: it };
@@ -470,7 +607,7 @@ async function handle(msg, sender) {
           watched: Array.isArray(raw.watched) ? raw.watched : undefined, episode: Number(raw.episode) || 0,
           current: Number(raw.current) || 0, total: Number(raw.total) || 0, note: raw.note || '',
           addedAt: raw.addedAt || Date.now(), lastOpenedAt: raw.lastOpenedAt || 0, lastClosedAt: raw.lastClosedAt || 0,
-          episodeAt: raw.episodeAt || 0, deletedAt: raw.deletedAt || 0
+          episodeAt: raw.episodeAt || 0, deletedAt: raw.deletedAt || 0, meta: raw.meta || undefined
         }));
         items.push(it);
         keys.add(normUrl(raw.url));
@@ -486,6 +623,7 @@ async function handle(msg, sender) {
       await chrome.storage.local.set({ settings: next });
       return { settings: next };
     }
+    case 'refresh-meta': return refreshMeta({ force: !!msg.force, ids: msg.ids || null });
     case 'open-dashboard': {
       const base = chrome.runtime.getURL('dashboard.html');
       const url = msg.list ? `${base}?list=${msg.list}` : base;

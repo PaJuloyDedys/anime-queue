@@ -59,6 +59,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--paper); color: var(--ink); font-size: 13.5px; line-height: 1.4; }
 .wordmark { font-family: "Unbounded", "Onest", sans-serif; font-weight: 600; letter-spacing: -.01em; }
 
@@ -110,8 +111,15 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 .strip { display: flex; gap: 2px; width: 100%; max-width: calc(var(--n) * 14px); }
 .pip { flex: 1 1 0; min-width: 2px; height: 6px; border-radius: 2px; background: var(--pip); display: block; }
 .pip.on { background: var(--accent); }
+.pip.ghost { background: transparent; box-shadow: inset 0 0 0 1px var(--pip); }
+.strip.open-ended { mask-image: linear-gradient(90deg, #000 70%, transparent); }
+.tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 6px; white-space: nowrap; }
+.tag.new { background: #d6453d; color: #fff; }
+.tag.soft { background: var(--accent-soft); color: var(--accent); }
+.tag.plain { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--muted); font-weight: 500; }
 .pip.cur { box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 3px var(--accent); }
-button.pip { padding: 0; border: 0; height: 14px; border-radius: 3px; cursor: pointer; }
+button.pip { padding: 0; border: 0; height: 14px; border-radius: 3px; cursor: pointer; color: var(--muted); font-weight: 600; font-family: inherit; }
+button.pip.on { color: var(--accent-ink); }
 button.pip:hover { background: color-mix(in srgb, var(--accent) 45%, var(--pip)); }
 button.pip.on:hover { filter: brightness(1.15); }
 .bar { height: 6px; background: var(--pip); border-radius: 3px; overflow: hidden; width: 100%; }
