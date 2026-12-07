@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.1 - 2026-12-08
+- Fix: the dashboard waited for Supabase (re-reading the account role) before drawing anything, so after a language switch or on a slow or unreachable connection it stayed blank. It now draws from local data at once and refreshes the role in the background.
+- Supabase requests time out after 20 seconds instead of hanging.
+
 ## 2.2.0 - 2026-12-07
 - Friends: every account has a friend code (*Friends* page in the dashboard). Enter a friend's code to send a request; once accepted, you are friends. Your display name can be changed there.
 - Shared lists: create a list with one or more friends; a title added by any member appears for everyone, with each member's progress side by side (from their own lists). Add titles from your lists, YummyAnime search or a link; "Add to plans" for titles you don't have yet.

@@ -40,7 +40,7 @@ const AUTH_ERRORS = {
 };
 
 async function authCall(path, body) {
-  const r = await fetch(`${SUPABASE.url}/auth/v1/${path}`, { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+  const r = await fetch(`${SUPABASE.url}/auth/v1/${path}`, { method: 'POST', headers: headers(), body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(AUTH_ERRORS[j.error_code] ? t(AUTH_ERRORS[j.error_code]) : (j.msg || j.error_description || j.message || t('Помилка входу ({n})', { n: r.status })));
   return j;
@@ -97,7 +97,7 @@ async function token() {
 export async function rest(path, { method = 'GET', body, prefer } = {}) {
   const h = headers(await token());
   if (prefer) h.Prefer = prefer;
-  const r = await fetch(`${SUPABASE.url}/rest/v1/${path}`, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(`${SUPABASE.url}/rest/v1/${path}`, { method, headers: h, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(20000) });
   if (!r.ok) throw new Error(t('Сервер відповів {n}:', { n: r.status }) + ' ' + (await r.text()).slice(0, 160));
   const txt = await r.text();
   return txt ? JSON.parse(txt) : null;

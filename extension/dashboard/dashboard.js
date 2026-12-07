@@ -842,7 +842,11 @@ async function render(force) {
   if (editing && !force) return;
   if (view === 'friends' && !force) return;   // network-backed page: refresh only on demand
   if ((view === 'settings' || view === 'admin' || view === 'friends') && !force && document.activeElement?.closest?.('.settings')) return;
-  acct = await send({ type: 'account-status', fresh: firstPaint });
+  // Local, instant answer; the role is re-read from Supabase in the background (never block the page on the network).
+  acct = await send({ type: 'account-status' }).catch(() => acct);
+  if (firstPaint && acct.signedIn) {
+    send({ type: 'account-status', fresh: true }).then(a => { if (a && a.role !== acct.role) { acct = a; render(true); } }).catch(() => {});
+  }
   if (view === 'admin' && !isStaff()) { view = 'settings'; history.replaceState(null, '', '?view=settings'); }
   renderNav();
   const label = Object.fromEntries(VIEWS)[view] || '';

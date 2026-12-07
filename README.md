@@ -4,7 +4,7 @@
 
 A Chrome extension that keeps your anime tabs in a queue, tracks which episodes you have watched, and tells you when new ones air. Built around [YummyAnime](https://yummyani.me), with basic support for other anime sites.
 
-Current version: **2.2.0**. See [CHANGELOG.md](extension/CHANGELOG.md) for the history.
+Current version: **2.2.1**. See [CHANGELOG.md](extension/CHANGELOG.md) for the history.
 
 > The interface is available in English, Ukrainian and Russian (Settings → Appearance → Language). Code, comments and docs are in English.
 
