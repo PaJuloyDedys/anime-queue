@@ -92,6 +92,15 @@ export function ago(ts) {
   return `${Math.round(d / 30)} міс тому`;
 }
 
+// Прибирає з назви вкладки хвости на кшталт «— смотреть аниме онлайн… | YummyAnime».
+export function cleanTitle(s) {
+  if (!s) return '';
+  let t = String(s).replace(/\s+/g, ' ').trim();
+  t = t.replace(/\s*[—–|-]?\s*(смотреть|дивитися|watch)(\s.*)?$/i, '');
+  t = t.split(/\s[|—–-]\s/)[0];
+  return t.trim();
+}
+
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }

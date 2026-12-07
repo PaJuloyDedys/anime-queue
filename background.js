@@ -1,9 +1,9 @@
-import { getState, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate, newEpisodes } from './store.js';
+import { getState, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate, newEpisodes, cleanTitle } from './store.js';
 import { isAnimeUrl, isTitleUrl, ANIME_MATCHES } from './sites.js';
 
-// Скільки секунд вкладка з тайтлом має бути відкрита, щоб після закриття потрапити в список.
-// Захищає від випадкових кліків.
-const AUTO_ADD_MIN_MS = 20 * 1000;
+// Скільки секунд сторінка тайтлу має бути відкрита, щоб після закриття (або переходу на іншу сторінку)
+// потрапити в список. Захищає лише від випадкових кліків.
+const AUTO_ADD_MIN_MS = 8 * 1000;
 
 // Усі зміни даних ідуть через одну чергу, щоб popup, дашборд, сайт і події вкладок не перезаписували одне одного.
 let queue = Promise.resolve();
@@ -45,13 +45,6 @@ function updateBadge(items) {
   chrome.action.setTitle({ title: n ? `Аніме-черга: нові серії в ${n} тайтл(ах)` : 'Аніме-черга' });
 }
 
-function cleanTitle(s) {
-  if (!s) return '';
-  let t = s.replace(/\s+/g, ' ').trim();
-  t = t.replace(/\s*(смотреть|дивитися|watch)(\s.*)?$/i, '');
-  t = t.split(/\s[|—–-]\s/)[0];
-  return t.trim();
-}
 
 function titleFromUrl(u) {
   try {
@@ -417,35 +410,48 @@ async function onProgress(msg, tab) {
 
 // --- Події вкладок ---
 
+// Тайтл з «В планах» / «Відкладено», сторінку якого реально відкривали, повертається в «Дивлюсь».
+function promote(it, cached) {
+  if (!cached || Date.now() - cached.since < AUTO_ADD_MIN_MS) return;
+  if (it.status === 'planned' || it.status === 'paused') it.status = 'watching';
+}
+
+// Сторінку тайтлу закрили або пішли з неї: тайтл має бути в «Дивлюсь».
+function autoAdd(items, settings, progress, cached) {
+  const now = Date.now();
+  if (!cached || !isTitleUrl(cached.url, settings) || now - cached.since < AUTO_ADD_MIN_MS) return;
+  const ex = items.find(i => normUrl(i.url) === normUrl(cached.url));
+  if (ex) {
+    undelete(ex);
+    if (ex.status === 'planned' || ex.status === 'paused') ex.status = 'watching';
+    ex.lastClosedAt = now;
+    ex.lastUrl = cached.url;
+    if (!ex.poster && cached.poster) ex.poster = cached.poster;
+    return;
+  }
+  const it = newItem({
+    title: cached.title || titleFromUrl(cached.url),
+    autoTitle: !cached.title || !!yummySlug(cached.url), // для YummyAnime точну назву дасть API
+    url: cached.url, lastUrl: cached.url,
+    poster: cached.poster || '', favicon: cached.favicon || '', lastClosedAt: now, autoAdded: true
+  });
+  absorbProgress(it, progress);
+  items.unshift(it);
+}
+
 chrome.tabs.onRemoved.addListener(async tabId => {
   let cached = null;
   await editTabCache(c => { cached = c[tabId]; delete c[tabId]; });
   mutate((items, settings, progress) => {
-    const now = Date.now();
     const tracked = items.find(i => i.openTabId === tabId);
     if (tracked) {
-      // тайтл уже в списку — просто «повертається на полицю»
+      // тайтл уже в списку — «повертається на полицю»; якщо лежав у планах/відкладених і його дивились — у «Дивлюсь»
       tracked.openTabId = null;
-      tracked.lastClosedAt = now;
+      tracked.lastClosedAt = Date.now();
+      promote(tracked, cached);
       return;
     }
-    // Закрив вкладку з тайтлом, якого ще нема в списку, — додаємо в «Дивлюсь».
-    if (!cached || !isTitleUrl(cached.url, settings) || now - cached.since < AUTO_ADD_MIN_MS) return;
-    const key = normUrl(cached.url);
-    const ex = items.find(i => normUrl(i.url) === key);
-    if (ex) {
-      undelete(ex);
-      ex.lastClosedAt = now;
-      ex.lastUrl = cached.url;
-      if (!ex.poster && cached.poster) ex.poster = cached.poster;
-      return;
-    }
-    const it = newItem({
-      title: cached.title || titleFromUrl(cached.url), autoTitle: !cached.title, url: cached.url, lastUrl: cached.url,
-      poster: cached.poster || '', favicon: cached.favicon || '', lastClosedAt: now, autoAdded: true
-    });
-    absorbProgress(it, progress);
-    items.unshift(it);
+    autoAdd(items, settings, progress, cached);
   });
 });
 
@@ -453,8 +459,25 @@ chrome.tabs.onUpdated.addListener(async (tabId, change, tab) => {
   if (!change.url && change.status !== 'complete') return;
   const { settings } = await getState();
   const url = change.url || tab.url;
-  if (change.status === 'complete' || (change.url && isTitleUrl(url, settings))) rememberTab({ ...tab, url }, settings);
-  else if (change.url) editTabCache(c => { delete c[tabId]; });
+
+  // У цій вкладці пішли зі сторінки тайтлу на іншу сторінку (сайт міняє адресу без перезавантаження):
+  // попередній тайтл вважаємо «закритим».
+  let left = null;
+  await editTabCache(c => {
+    const prev = c[tabId];
+    if (prev && normUrl(prev.url) !== normUrl(url)) { left = prev; delete c[tabId]; }
+  });
+  if (left) mutate((items, s, progress) => {
+    const tracked = items.find(i => i.openTabId === tabId && normUrl(i.url) === normUrl(left.url));
+    if (tracked) { promote(tracked, left); return; } // решту зробить код нижче
+    autoAdd(items, s, progress, left);
+  });
+
+  if (isTitleUrl(url, settings)) {
+    rememberTab({ ...tab, url }, settings);
+    // сайт домальовує сторінку не одразу — перечитати назву й постер трохи згодом
+    setTimeout(() => chrome.tabs.get(tabId).then(t => { if (normUrl(t.url) === normUrl(url)) rememberTab(t, settings); }).catch(() => {}), 2500);
+  } else if (change.url) editTabCache(c => { delete c[tabId]; });
 
   mutate(items => {
     const tracked = items.find(i => i.openTabId === tabId);

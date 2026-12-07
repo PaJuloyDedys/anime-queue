@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <link rel="stylesheet" href="style.css">
 <style>
-  body { width: 400px; }
+  body { width: 400px; overflow-x: hidden; }
   header { display: flex; align-items: center; padding: 14px 12px 10px 16px; }
   header .wordmark { font-size: 15px; flex: 1; }
 
@@ -14,7 +14,8 @@
   }
   .now .what { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; min-width: 0; }
   .now .what img { width: 16px; height: 16px; flex: none; }
-  .now .what span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .now .what > div { flex: 1; min-width: 0; }
+  .now .what span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
   .now .what small { color: var(--muted); display: block; font-size: 12px; }
   .now .btns { display: flex; gap: 6px; }
   .now .btns .primary { flex: 1; }
@@ -30,7 +31,7 @@
   }
   li:hover, li:focus-within { background: var(--surface); }
   li .info { flex: 1; min-width: 0; display: grid; gap: 5px; }
-  li .title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  li .title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   li .meta { font-size: 12px; color: var(--muted); display: flex; gap: 10px; white-space: nowrap; overflow: hidden; align-items: center; }
   li .acts { display: flex; gap: 0; opacity: 0; }
   li:hover .acts, li:focus-within .acts { opacity: 1; }

@@ -1,4 +1,4 @@
-import { getState, normUrl, touched, isStale, ago, esc, send, stripHtml, progressText, resumeEpisode, newEpisodes, untilText, ICONS } from './store.js';
+import { getState, normUrl, cleanTitle, touched, isStale, ago, esc, send, stripHtml, progressText, resumeEpisode, newEpisodes, untilText, ICONS } from './store.js';
 import { isAnimeUrl, isTitleUrl } from './sites.js';
 
 const $ = id => document.getElementById(id);
@@ -108,8 +108,8 @@ async function renderNow(items, settings) {
   const found = items.find(i => normUrl(i.url) === key || (i.openTabId === activeTab.id && i.status !== 'deleted'));
   const fav = activeTab.favIconUrl ? `<img src="${esc(activeTab.favIconUrl)}" alt="">` : '';
   $('what').innerHTML = found
-    ? `${fav}<div style="min-width:0"><span>${esc(found.title)}</span><small>${found.status === 'deleted' ? 'Є у «Видалених», збереження поверне його' : `Вже в списку, ${esc(progressText(found))}`}</small></div>`
-    : `${fav}<div style="min-width:0"><span>${esc(activeTab.title || activeTab.url)}</span><small>Поточна вкладка</small></div>`;
+    ? `${fav}<div style="min-width:0"><span title="${esc(found.title)}">${esc(found.title)}</span><small>${found.status === 'deleted' ? 'Є у «Видалених», збереження поверне його' : `Вже в списку, ${esc(progressText(found))}`}</small></div>`
+    : `${fav}<div style="min-width:0"><span title="${esc(activeTab.title || '')}">${esc(cleanTitle(activeTab.title) || activeTab.url)}</span><small>Поточна вкладка</small></div>`;
   $('save').hidden = !!found && found.status !== 'deleted';
 
   const tabs = await chrome.tabs.query({});
