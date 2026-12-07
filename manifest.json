@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Аніме-черга",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Ховай вкладки з аніме в чергу, продовжуй з потрібної серії, а переглянуті серії розширення запам'ятає саме.",
   "permissions": [
     "storage",
@@ -14,9 +14,13 @@
   ],
   "host_permissions": [
     "*://*.yummyani.me/*",
+    "*://*.yummy-ani.me/*",
     "*://*.yummyanime.me/*",
+    "*://*.yummy-anime.me/*",
     "*://*.yummyanime.tv/*",
+    "*://*.yummyani.tv/*",
     "*://*.yummy-anime.ru/*",
+    "*://*.yummyanime.ru/*",
     "*://*.animego.org/*",
     "*://*.animego.me/*",
     "*://*.animego.online/*",
@@ -43,12 +47,14 @@
   "content_scripts": [
     {
       "matches": [
-        "*://yummyani.me/*",
         "*://*.yummyani.me/*",
-        "*://yummyanime.me/*",
+        "*://*.yummy-ani.me/*",
         "*://*.yummyanime.me/*",
+        "*://*.yummy-anime.me/*",
         "*://*.yummyanime.tv/*",
-        "*://*.yummy-anime.ru/*"
+        "*://*.yummyani.tv/*",
+        "*://*.yummy-anime.ru/*",
+        "*://*.yummyanime.ru/*"
       ],
       "js": [
         "content.js"

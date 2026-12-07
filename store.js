@@ -63,7 +63,8 @@ export function resumeEpisode(it) {
 export function normUrl(u) {
   try {
     const x = new URL(u);
-    const host = x.hostname.replace(/^(www|old|m)\./, '');
+    let host = x.hostname.replace(/^(www|old|m)\./, '');
+    if (/^yummy-?ani(-?me)?\.[a-z]{2,}$/i.test(host)) host = 'yummyanime'; // same title on any YummyAnime domain
     return host + x.pathname.replace(/\/+$/, '');
   } catch {
     return u;

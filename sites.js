@@ -1,8 +1,11 @@
 // Anime site pool. The extension only reacts to tabs on these sites (plus domains added in dashboard settings).
 // host: regex for the hostname; title: regex for the path of a single title page.
 // Only title pages are auto-added to the list when their tab is closed.
+export const YUMMY_HOST = /(^|\.)yummy-?ani(-?me)?\.[a-z]{2,}$/i;
+
 export const ANIME_SITES = [
-  { name: 'YummyAnime', host: /(^|\.)(yummyani\.me|yummyanime\.(me|tv)|yummy-anime\.ru)$/i, title: /^\/catalog\/item\/[^/]+/ },
+  // YummyAnime moves between domains (yummyani.me, yummy-ani.me, yummyanime.tv, …): match them all.
+  { name: 'YummyAnime', host: YUMMY_HOST, title: /^\/catalog\/item\/[^/]+/ },
   { name: 'AnimeGO', host: /(^|\.)animego\.(org|me|online|club)$/i, title: /^\/anime\/[^/]+/ },
   { name: 'AniLibria', host: /(^|\.)(anilibria\.(tv|top)|aniliberty\.top)$/i, title: /\/release\/[^/]+/ },
   { name: 'Jut.su', host: /(^|\.)jut\.su$/i, title: /^\/(?!anime\/?$|news|user|forum|feedback)[a-z0-9-]+\/?/i },
@@ -15,7 +18,8 @@ export const ANIME_SITES = [
 
 // The same sites as Chrome match patterns (used by the context menu).
 export const ANIME_MATCHES = [
-  '*://*.yummyani.me/*', '*://*.yummyanime.me/*', '*://*.yummyanime.tv/*', '*://*.yummy-anime.ru/*',
+  '*://*.yummyani.me/*', '*://*.yummy-ani.me/*', '*://*.yummyanime.me/*', '*://*.yummy-anime.me/*',
+  '*://*.yummyanime.tv/*', '*://*.yummyani.tv/*', '*://*.yummy-anime.ru/*', '*://*.yummyanime.ru/*',
   '*://*.animego.org/*', '*://*.animego.me/*', '*://*.animego.online/*', '*://*.animego.club/*',
   '*://*.anilibria.tv/*', '*://*.anilibria.top/*', '*://*.aniliberty.top/*',
   '*://*.jut.su/*', '*://*.animevost.org/*', '*://*.animevost.am/*',

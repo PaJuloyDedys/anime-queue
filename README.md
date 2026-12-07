@@ -2,13 +2,13 @@
 
 A Chrome extension that keeps your anime tabs in a queue, tracks which episodes you have watched, and tells you when new ones air. Built around [YummyAnime](https://yummyani.me), with basic support for other anime sites.
 
-Current version: **1.6.0**. See [CHANGELOG.md](CHANGELOG.md) for the history.
+Current version: **1.7.0**. See [CHANGELOG.md](CHANGELOG.md) for the history.
 
 > The extension UI is in Ukrainian; code, comments and docs are in English.
 
 ## Features
 
-- **Auto-queue.** Close a title page (or navigate away from it) and the title lands in *Watching*. No clicks needed.
+- **Auto-queue.** Close a title tab and the title lands in *Watching*. No clicks needed. Navigating inside the tab (e.g. the site's random button) adds nothing, and titles you already have are never re-added or moved.
 - **Lists.** Watching, Paused, Planned, Completed, Dropped, plus a *Deleted* list that keeps everything you removed, so nothing is ever lost by accident.
 - **Episode tracking on YummyAnime.** The extension reads the selected episode from the Kodik player URL and counts an episode as watched when the player reports 85%+ played or the end of the episode, when you move on to the next episode after 3+ minutes, after 20 minutes on the page, or when you mark it manually. Watched episodes get a dot right on the site's episode buttons.
 - **Resume.** Opening a title from the extension jumps straight to the episode you stopped at.
@@ -29,7 +29,7 @@ To update: pull the latest version, then press the reload button on the extensio
 
 ## Supported sites
 
-YummyAnime (full support: API metadata and episode tracking), AnimeGO, AniLibria, Jut.su, AnimeVost, Anime365, HiAnime, Crunchyroll, Shikimori (queueing only). More domains can be added in dashboard settings; the pool lives in [`sites.js`](sites.js).
+YummyAnime on any of its domains (yummyani.me, yummy-ani.me, yummyanime.tv, …; full support: API metadata and episode tracking), AnimeGO, AniLibria, Jut.su, AnimeVost, Anime365, HiAnime, Crunchyroll, Shikimori (queueing only). More domains can be added in dashboard settings; the pool lives in [`sites.js`](sites.js).
 
 ## Where data is stored
 

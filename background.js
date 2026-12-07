@@ -1,9 +1,9 @@
 import { getState, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate, newEpisodes, cleanTitle } from './store.js';
-import { isAnimeUrl, isTitleUrl, ANIME_MATCHES } from './sites.js';
+import { isAnimeUrl, isTitleUrl, ANIME_MATCHES, YUMMY_HOST } from './sites.js';
 import * as Sync from './sync.js';
 
-// Minimum time a title page must stay open to be auto-added to the list when it is closed
-// (or navigated away from). Only guards against accidental clicks.
+// Minimum time a title page must stay open to be auto-added when its tab is closed.
+// Only guards against accidental clicks.
 const AUTO_ADD_MIN_MS = 8 * 1000;
 
 // All data changes go through one queue so popup, dashboard, content script and tab events never overwrite each other.
@@ -112,7 +112,7 @@ const META_TTL = 6 * 3600 * 1000;
 function yummySlug(url) {
   try {
     const u = new URL(url);
-    if (!/(^|\.)(yummyani\.me|yummyanime\.(me|tv)|yummy-anime\.ru)$/i.test(u.hostname)) return null;
+    if (!YUMMY_HOST.test(u.hostname)) return null;
     const m = u.pathname.match(/^\/catalog\/item\/([^/]+)/);
     return m ? { origin: u.origin, slug: m[1] } : null;
   } catch { return null; }
@@ -334,7 +334,7 @@ async function rememberTab(tab, settings) {
 }
 
 // Add or update an item from a tab. close=true also closes the tab.
-async function addFromTab(tab, close) {
+async function addFromTab(tab, close, { bulk = false } = {}) {
   const { settings } = await getState();
   if (!isAnimeUrl(tab.url, settings)) return { skipped: true };
   const info = await pageInfo(tab.id);
@@ -350,7 +350,7 @@ async function addFromTab(tab, close) {
       absorbProgress(it, progress);
       items.unshift(it);
     } else {
-      undelete(it);
+      if (!bulk) undelete(it); // explicit "save" brings a deleted title back; "park all" leaves it deleted
       it.lastUrl = tab.url;
       if (!it.poster && info.image) it.poster = info.image;
     }
@@ -385,10 +385,11 @@ async function parkAll() {
   const { settings } = await getState();
   const tabs = await chrome.tabs.query({});
   const target = tabs.filter(t => isTitleUrl(t.url, settings));
-  let n = 0;
+  let n = 0, added = 0;
   for (const t of target) {
-    const r = await addFromTab(t, false);
+    const r = await addFromTab(t, false, { bulk: true });
     if (!r.skipped) n++;
+    if (r.item && !r.existed) added++;
   }
   await mutate(items => {
     const ids = new Set(target.map(t => t.id));
@@ -396,7 +397,7 @@ async function parkAll() {
   });
   await editTabCache(c => { for (const t of target) delete c[t.id]; });
   await safeCloseTabs(target.map(t => t.id));
-  return { count: n };
+  return { count: n, added };
 }
 
 // Tabs opened from the extension: the content script jumps to the resume episode there.
@@ -507,20 +508,17 @@ async function onProgress(msg, tab) {
 
 // --- Tab events ---
 
-// A planned/paused title whose page was actually visited moves back to "watching".
-function promote(it, cached) {
-  if (!cached || Date.now() - cached.since < AUTO_ADD_MIN_MS) return;
-  if (it.status === 'planned' || it.status === 'paused') it.status = 'watching';
-}
+// Rules for automatic adding (no clicks needed):
+//  - a title is added only when its TAB IS CLOSED, and only the title that tab showed at that moment;
+//  - moving to another page in the same tab (including the site's "random anime" button) adds nothing;
+//  - a title that is already in the extension (any list, even "deleted") is never re-added or moved.
 
-// A title page was closed or left: make sure the title is in "watching".
 function autoAdd(items, settings, progress, cached) {
   const now = Date.now();
   if (!cached || !isTitleUrl(cached.url, settings) || now - cached.since < AUTO_ADD_MIN_MS) return;
   const ex = items.find(i => normUrl(i.url) === normUrl(cached.url));
   if (ex) {
-    undelete(ex);
-    if (ex.status === 'planned' || ex.status === 'paused') ex.status = 'watching';
+    // already known: just remember where it was left off, keep its list as is
     ex.lastClosedAt = now;
     ex.lastUrl = cached.url;
     if (!ex.poster && cached.poster) ex.poster = cached.poster;
@@ -542,10 +540,9 @@ chrome.tabs.onRemoved.addListener(async tabId => {
   mutate((items, settings, progress) => {
     const tracked = items.find(i => i.openTabId === tabId);
     if (tracked) {
-      // already in the list: back on the shelf; planned/paused items that were visited move to "watching"
+      // already in the list: back on the shelf, list unchanged
       tracked.openTabId = null;
       tracked.lastClosedAt = Date.now();
-      promote(tracked, cached);
       return;
     }
     autoAdd(items, settings, progress, cached);
@@ -557,19 +554,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, change, tab) => {
   const { settings } = await getState();
   const url = change.url || tab.url;
 
-  // The tab left a title page for another URL (including SPA navigation):
-  // treat the previous title as closed.
-  let left = null;
-  await editTabCache(c => {
-    const prev = c[tabId];
-    if (prev && normUrl(prev.url) !== normUrl(url)) { left = prev; delete c[tabId]; }
-  });
-  if (left) mutate((items, s, progress) => {
-    const tracked = items.find(i => i.openTabId === tabId && normUrl(i.url) === normUrl(left.url));
-    if (tracked) { promote(tracked, left); return; } // the code below handles the rest
-    autoAdd(items, s, progress, left);
-  });
-
+  // Remember which title this tab shows now; leaving a title page adds nothing.
   if (isTitleUrl(url, settings)) {
     rememberTab({ ...tab, url }, settings);
     // SPA pages render late: re-read title and poster a bit later
@@ -581,7 +566,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, change, tab) => {
     if (tracked) {
       if (normUrl(url) === normUrl(tracked.url)) { tracked.lastUrl = url; return; }
       // browsing the same site without opening another title: the tab still belongs to this item
-      if (hostOf(url) === hostOf(tracked.url) && !isTitleUrl(url, settings)) return;
+      if (isAnimeUrl(url, settings) && !isTitleUrl(url, settings)) return;
       tracked.openTabId = null;
       tracked.lastClosedAt = Date.now();
     }
@@ -823,7 +808,7 @@ async function handle(msg, sender) {
     case 'refresh-meta': return refreshMeta({ force: !!msg.force, ids: msg.ids || null });
     case 'open-dashboard': {
       const base = chrome.runtime.getURL('dashboard.html');
-      const url = msg.list ? `${base}?list=${msg.list}` : base;
+      const url = msg.id ? `${base}?view=all&id=${msg.id}` : msg.list ? `${base}?view=${msg.list}` : base;
       const [t] = await chrome.tabs.query({ url: base + '*' });
       if (t) { await chrome.tabs.update(t.id, { active: true, url }); await chrome.windows.update(t.windowId, { focused: true }); }
       else await chrome.tabs.create({ url });

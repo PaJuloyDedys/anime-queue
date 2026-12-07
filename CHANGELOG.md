@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 - 2026-12-07
+- YummyAnime on any of its domains, including the new `yummy-ani.me`: episode tracking, API data and auto-add work there again. The same title on different YummyAnime domains counts as one item.
+- Auto-add rules simplified: a title is added only when its tab is closed (the title that tab showed at that moment). Moving to another page in the same tab, including the site's "random anime" button, adds nothing.
+- Titles already in the extension (any list, even *Deleted*) are never re-added or moved automatically. "Park all tabs" leaves them where they are too.
+- Popup: for a title that is already saved, the add buttons are replaced by its list and an "open title card" button; for a new title it says it will be added when the tab is closed.
+
 ## 1.6.0 - 2026-12-07
 - Account in the popup: sign in, create an account, sync and sign out without opening the dashboard.
 - Signing out syncs pending changes and then clears this browser's copy; the titles stay in the account and come back on the next sign-in. If the server can't be reached, sign-out asks first and keeps a local backup.

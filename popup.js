@@ -215,6 +215,8 @@ $('me').addEventListener('click', async () => {
   renderAcct();
 });
 
+const LIST_NAMES = { watching: 'Дивлюсь', paused: 'Відкладено', planned: 'В планах', done: 'Переглянуто', dropped: 'Кинув', deleted: 'Видалені' };
+
 async function renderNow(items, settings) {
   const box = $('now');
   // The current-tab card only appears on anime sites from the pool.
@@ -222,16 +224,24 @@ async function renderNow(items, settings) {
   box.hidden = false;
   const key = normUrl(activeTab.url);
   const found = items.find(i => normUrl(i.url) === key || (i.openTabId === activeTab.id && i.status !== 'deleted'));
+  const isTitle = isTitleUrl(activeTab.url, settings);
   const fav = activeTab.favIconUrl ? `<img src="${esc(activeTab.favIconUrl)}" alt="">` : '';
-  $('what').innerHTML = found
-    ? `${fav}<div style="min-width:0"><span title="${esc(found.title)}">${esc(found.title)}</span><small>${found.status === 'deleted' ? 'Є у «Видалених», збереження поверне його' : `Вже в списку, ${esc(progressText(found))}`}</small></div>`
-    : `${fav}<div style="min-width:0"><span title="${esc(activeTab.title || '')}">${esc(cleanTitle(activeTab.title) || activeTab.url)}</span><small>Поточна вкладка</small></div>`;
-  $('save').hidden = !!found && found.status !== 'deleted';
+  if (found) {
+    // Already in the extension: no add buttons, just where it lives.
+    $('what').innerHTML = `${fav}<div style="min-width:0"><span title="${esc(found.title)}">${esc(found.title)}</span>
+      <small>Уже є: «${esc(LIST_NAMES[found.status] || found.status)}», ${esc(progressText(found))}</small></div>`;
+  } else {
+    $('what').innerHTML = `${fav}<div style="min-width:0"><span title="${esc(activeTab.title || '')}">${esc(cleanTitle(activeTab.title) || activeTab.url)}</span>
+      <small>${isTitle ? 'Додасться в «Дивлюсь», коли закриєш вкладку' : 'Поточна вкладка'}</small></div>`;
+  }
+  $('park').hidden = $('save').hidden = !!found;
+  $('openCard').hidden = !found;
+  $('openCard').dataset.id = found?.id || '';
 
   const tabs = await chrome.tabs.query({});
   const n = tabs.filter(t => isTitleUrl(t.url, settings)).length;
   $('parkAll').hidden = n < 2;
-  $('parkAll').textContent = `Сховати всі аніме-вкладки (${n})`;
+  $('parkAll').textContent = `Сховати всі вкладки з аніме (${n})`;
 }
 
 async function render() {
@@ -291,11 +301,12 @@ $('park').onclick = () => addCurrent(true);
 $('save').onclick = () => addCurrent(false);
 $('parkAll').onclick = async () => {
   const r = await send({ type: 'park-all' });
-  toast(`Сховано вкладок: ${r.count}`);
+  toast(r.added ? `Сховано вкладок: ${r.count}, нових тайтлів: ${r.added}` : `Сховано вкладок: ${r.count}`);
   [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
   render();
 };
 $('dash').onclick = async () => { await send({ type: 'open-dashboard' }); window.close(); };
+$('openCard').onclick = async () => { await send({ type: 'open-dashboard', id: $('openCard').dataset.id }); window.close(); };
 $('q').oninput = render;
 chrome.storage.onChanged.addListener((ch) => {
   if (ch.syncMeta || ch.syncSession) refreshAcct(); else render();
