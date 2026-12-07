@@ -109,3 +109,13 @@ create policy "admin manages roles" on public.profiles
 drop policy if exists "admin reads items" on public.anime_items;
 create policy "admin reads items" on public.anime_items
   for select using (public.is_admin());
+
+-- ---------- API access ----------
+-- Explicit grants, so the schema works even if the project was created without
+-- "Grant API access to new tables automatically". Signed-out visitors get nothing.
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.anime_items to authenticated;
+grant select, insert, update, delete on public.anime_kv    to authenticated;
+grant select, update                 on public.profiles    to authenticated;
+grant execute on function public.is_admin() to authenticated;
+revoke all on public.anime_items, public.anime_kv, public.profiles from anon;
