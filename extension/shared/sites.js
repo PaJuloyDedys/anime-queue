@@ -35,11 +35,31 @@ function parse(url) {
   } catch { return null; }
 }
 
-// Custom sites from settings: plain domains, one per line.
-function customHosts(settings) {
-  return (settings?.customSites || [])
-    .map(s => String(s).trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, ''))
-    .filter(Boolean);
+// "https://www.Site.com/anime/1" -> "site.com"; '' when it isn't a plausible domain.
+export function normalizeHost(input) {
+  const h = String(input || '').trim().toLowerCase()
+    .replace(/^[a-z]+:\/\//, '').replace(/[/?#].*$/, '').replace(/:\d+$/, '').replace(/^www\./, '');
+  return /^([a-z0-9-]+\.)+[a-z0-9-]{2,}$/.test(h) ? h : '';
+}
+
+// Custom sites from settings: plain domains.
+export function customHosts(settings) {
+  return (settings?.customSites || []).map(normalizeHost).filter(Boolean);
+}
+
+// What the extension can do on a site, for the settings helper.
+//  full    - YummyAnime: auto-add, episode tracking, posters and episode data, notifications
+//  builtin - a known anime site: auto-add when a title page is closed, no episode tracking
+//  custom  - added by the user: any page except the home page counts as a title
+//  unknown - not handled yet (can be added)
+export function checkSite(input, settings) {
+  const host = normalizeHost(input);
+  if (!host) return { status: 'invalid', host: '' };
+  const known = ANIME_SITES.find(s => s.host.test(host));
+  if (known) return { status: known.name === 'YummyAnime' ? 'full' : 'builtin', host, name: known.name };
+  const custom = customHosts(settings).find(h => host === h || host.endsWith('.' + h));
+  if (custom) return { status: 'custom', host: custom, name: custom };
+  return { status: 'unknown', host };
 }
 
 export function siteOf(url, settings) {

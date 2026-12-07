@@ -372,3 +372,14 @@ dialog.fdlg h2 { margin: 0; font-size: 17px; }
 .addbox input { width: 100%; }
 button.link { background: none; border: 0; padding: 0; height: auto; color: var(--accent); font-weight: 600; cursor: pointer; }
 button.link:hover { text-decoration: underline; }
+
+/* sites */
+.site-check { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; font-size: 13px; line-height: 1.55; background: var(--accent-soft); }
+.site-check.unknown, .site-check.invalid { background: transparent; border: 1px dashed var(--line); }
+.site-chip { display: inline-flex; align-items: center; gap: 4px; }
+.site-chip .x { border: 0; background: none; padding: 0 2px; height: auto; font-size: 15px; line-height: 1; color: var(--muted); cursor: pointer; }
+.site-chip .x:hover { color: var(--danger, #d33); }
+.builtin { margin-top: 14px; }
+.builtin summary { cursor: pointer; color: var(--muted); font-weight: 600; font-size: 13px; }
+.builtin .chips { margin-top: 8px; }
+.small { font-size: 12.5px; margin: 6px 0 0; }

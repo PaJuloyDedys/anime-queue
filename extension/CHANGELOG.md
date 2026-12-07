@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3.0 - 2026-12-08
+- Sites are back in *Settings* for everyone (they had moved to the admin panel). A checker takes a link or domain and says whether the site is fully supported (YummyAnime), built in, one of yours, or not supported, and what the extension does there.
+- An unsupported domain is added with one button; your sites are chips with a remove ×. The built-in pool is listed in a collapsible section.
+- `checkSite()` and `normalizeHost()` in `shared/sites.js` (strips protocol, `www.`, path and port).
+
 ## 2.2.2 - 2026-12-08
 - Supabase reads and upserts are retried twice on a dropped connection; network failures show "can't reach the account server (supabase.co)" with a VPN hint instead of "Failed to fetch".
 - A network failure while refreshing the token no longer signs you out.

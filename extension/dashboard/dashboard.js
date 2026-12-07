@@ -1,4 +1,5 @@
 import { renderUpdate } from '../shared/update-ui.js';
+import { ANIME_SITES, checkSite, customHosts } from '../shared/sites.js';
 import { parseExport, openImport } from './import-yummy.js';
 import { initFriends, renderFriends, onFriendsClick, onFriendsSubmit, recommendDialog, shareDialog } from './friends-view.js';
 import {
@@ -491,7 +492,7 @@ async function renderSettings(box) {
       <div class="row"><div><b>${t('Імпорт з YummyAnime')}</b><p>${t('Перенеси свої списки з профілю YummyAnime: файл JSON з експорту списку. Перед імпортом обереш, що дивишся зараз.')}</p></div>
         <div class="btns"><button id="ymImport">${t('Обрати файл')}</button></div></div>
       <input type="file" id="ymFile" accept="application/json,.json" hidden>
-      ${isStaff() ? `<p class="lead"><button class="link" id="toAdmin">${t('Імпорт, резервні копії й сайти — в адмін-панелі')}</button></p>` : ''}
+      ${isStaff() ? `<p class="lead"><button class="link" id="toAdmin">${t('Імпорт JSON і резервні копії — в адмін-панелі')}</button></p>` : ''}
     </section>
 
     <section class="card">
@@ -499,6 +500,8 @@ async function renderSettings(box) {
       <div class="row"><div><b>${t('«Давно не відкривав»')}</b><p>${t('Через скільки днів тайтл у «Дивлюсь» вважається застиглим.')}</p></div>
         <label class="num"><input id="staleDays" type="number" min="1" max="365" value="${s.staleDays}"> ${t('дн')}</label></div>
     </section>
+
+    <section class="card" id="sitesCard">${sitesHtml(s)}</section>
 
     </div>
     <div class="col">
@@ -579,13 +582,7 @@ async function renderAdmin(box) {
 
     ${acct.role === 'admin' ? `<section class="card"><h2>${t('Користувачі')}</h2><p class="lead">${t('Адмін керує всім, QA тестує на власному списку, користувач бачить лише базові налаштування. Свою роль змінити не можна.')}</p><div id="users" class="users muted">${t('Завантажую…')}</div></section>` : ''}
 
-    <section class="card">
-      <h2>${t('Сайти')}</h2>
-      <p class="lead">${t('Розширення реагує лише на ці сайти. Повна підтримка (серії, дані про тайтл) поки тільки для YummyAnime.')}</p>
-      <div class="chips">${['YummyAnime', 'AnimeGO', 'AniLibria', 'Jut.su', 'AnimeVost', 'Anime365', 'HiAnime', 'Crunchyroll', 'Shikimori'].map(n => `<span class="tag plain">${n}</span>`).join('')}</div>
-      <label class="field">${t('Свої сайти, домен на рядок')}
-        <textarea id="customSites" rows="3" placeholder="${t('наприклад: anitube.in.ua')}">${esc((s.customSites || []).join('\n'))}</textarea></label>
-    </section>
+
 
     </div>
     <div class="col">
@@ -616,6 +613,51 @@ async function renderAdmin(box) {
 
     </div>
   </div>`;
+}
+
+// ---------- sites ----------
+
+const SUPPORT = {
+  full: () => t('Повна підтримка: автододавання при закритті вкладки, відстеження серій, постери, кількість серій і сповіщення.'),
+  builtin: () => t('Підтримується: тайтл додається, коли закриваєш вкладку зі сторінкою тайтлу. Серії не відстежуються, постер і кількість серій можна вписати в картці тайтлу.'),
+  custom: () => t('Твій сайт: будь-яка сторінка, крім головної, вважається тайтлом і додається при закритті вкладки. Серії не відстежуються.'),
+  unknown: () => t('Поки не підтримується: вкладки з цього сайту розширення ігнорує. Додай його до своїх сайтів, щоб тайтли звідти потрапляли в чергу.'),
+  invalid: () => t('Це не схоже на адресу сайту. Встав посилання або домен, наприклад anitube.in.ua.')
+};
+const SUPPORT_TAG = { full: () => t('повна підтримка'), builtin: () => t('вбудований'), custom: () => t('твій сайт'), unknown: () => t('не підтримується'), invalid: () => '' };
+
+function sitesHtml(s) {
+  const mine = customHosts(s);
+  return `
+      <h2>${t('Сайти')}</h2>
+      <p class="lead">${t('Розширення реагує лише на аніме-сайти зі списку. Встав посилання чи домен, щоб перевірити, чи сайт підтримується, і за потреби додай його.')}</p>
+      <form class="inline" id="siteForm" autocomplete="off">
+        <input id="siteInput" placeholder="${t('Посилання або домен, наприклад anitube.in.ua')}">
+        <button class="primary" id="siteAdd" disabled>${t('Додати')}</button>
+      </form>
+      <p class="site-check" id="siteCheck" hidden></p>
+      <h3>${t('Твої сайти')}</h3>
+      ${mine.length ? `<div class="chips">${mine.map(h => `<span class="tag plain site-chip">${esc(h)}<button type="button" class="x" data-rmsite="${esc(h)}" title="${t('Прибрати')}" aria-label="${t('Прибрати')} ${esc(h)}">×</button></span>`).join('')}</div>`
+        : `<p class="muted small">${t('Поки немає. Додані сайти працюють у режимі черги: без відстеження серій.')}</p>`}
+      <details class="builtin"><summary>${t('Вбудовані сайти')} (${ANIME_SITES.length})</summary>
+        <div class="chips">${ANIME_SITES.map(x => `<span class="tag ${x.name === 'YummyAnime' ? 'soft' : 'plain'}" title="${x.name === 'YummyAnime' ? t('повна підтримка') : t('черга без відстеження серій')}">${esc(x.name)}${x.name === 'YummyAnime' ? ' ★' : ''}</span>`).join('')}</div>
+        <p class="muted small">${t('★ YummyAnime підтримується повністю, інші сайти: черга без відстеження серій.')}</p>
+      </details>`;
+}
+
+function onSiteInput() {
+  const v = $('siteInput').value.trim();
+  const box = $('siteCheck');
+  if (!v) { box.hidden = true; $('siteAdd').disabled = true; return; }
+  const r = checkSite(v, state.settings);
+  box.hidden = false;
+  box.className = 'site-check ' + r.status;
+  box.innerHTML = `${r.host ? `<b>${esc(r.host)}</b>${r.name && r.name !== r.host ? ` (${esc(r.name)})` : ''} <span class="tag ${r.status === 'unknown' ? 'plain' : 'soft'}">${SUPPORT_TAG[r.status]()}</span><br>` : ''}${SUPPORT[r.status]()}`;
+  $('siteAdd').disabled = r.status !== 'unknown';
+}
+
+async function saveSites(list) {
+  await send({ type: 'settings', settings: { customSites: [...new Set(list)] } });
 }
 
 // ---------- account ----------
@@ -701,6 +743,10 @@ async function onSettingsClick(e) {
     return render(true);
   }
   if (b.id === 'toAdmin') return go('admin');
+  if (b.dataset.rmsite) {
+    await saveSites(customHosts(state.settings).filter(h => h !== b.dataset.rmsite));
+    return toast(t('Сайт прибрано: {h}', { h: b.dataset.rmsite }));
+  }
   if (b.id === 'publish') {
     if (b.dataset.again && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = t('Точно? Натисни ще раз'); return; }
     b.disabled = true; b.textContent = t('Публікую…');
@@ -792,7 +838,17 @@ $('content').addEventListener('click', e => {
   if (view === 'settings' || view === 'admin') onSettingsClick(e);
   if (view === 'friends') onFriendsClick(e);
 });
-$('content').addEventListener('submit', e => { if (view === 'friends') onFriendsSubmit(e); });
+$('content').addEventListener('submit', async e => {
+  if (view === 'friends') return onFriendsSubmit(e);
+  if (e.target.id === 'siteForm') {
+    e.preventDefault();
+    const r = checkSite($('siteInput').value, state.settings);
+    if (r.status !== 'unknown') return onSiteInput();
+    await saveSites([...customHosts(state.settings), r.host]);
+    toast(t('Сайт додано: {h}', { h: r.host }));
+  }
+});
+$('content').addEventListener('input', e => { if (e.target.id === 'siteInput') onSiteInput(); });
 initFriends({ toast, render, items: () => state.items });
 $('content').addEventListener('change', async e => {
   if (view !== 'settings' && view !== 'admin') return;
@@ -804,10 +860,7 @@ $('content').addEventListener('change', async e => {
   }
   if (el.id === 'motion') await send({ type: 'settings', settings: { motion: el.checked } });
   if (el.id === 'staleDays') await send({ type: 'settings', settings: { staleDays: el.value } });
-  if (el.id === 'customSites') {
-    await send({ type: 'settings', settings: { customSites: el.value.split(/\s+/).map(s => s.trim()).filter(Boolean) } });
-    toast(t('Список сайтів збережено'));
-  }
+
   if (el.id === 'ymFile') {
     const f = el.files[0];
     el.value = '';
