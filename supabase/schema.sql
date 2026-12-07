@@ -97,9 +97,8 @@ drop policy if exists "read own or admin" on public.profiles;
 create policy "read own or admin" on public.profiles
   for select using (id = auth.uid() or public.is_admin());
 
+-- (No self-update policy: a policy that reads profiles from inside profiles recurses. Admins manage profiles.)
 drop policy if exists "update own name" on public.profiles;
-create policy "update own name" on public.profiles
-  for update using (id = auth.uid()) with check (id = auth.uid() and role = (select role from public.profiles where id = auth.uid()));
 
 drop policy if exists "admin manages roles" on public.profiles;
 create policy "admin manages roles" on public.profiles

@@ -1,6 +1,6 @@
 # Sync via Supabase
 
-Status: foundation in place, not yet enabled in the extension.
+Status: live since 1.5.0. Project URL and publishable key are in `config.js`.
 
 ## Done
 - Every item carries `updatedAt`, the time of its last change, set by `background.js` on any modification.

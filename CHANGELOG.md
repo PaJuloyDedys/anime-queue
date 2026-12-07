@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0 - 2026-12-07
+- Accounts and sync via Supabase: sign up / sign in with email and password in *Settings → Account*.
+- The first sign-in uploads everything stored in the browser; after that sync runs every 30 minutes and 15 seconds after any change.
+- Two devices on one account converge: the same title saved on both is folded into one record with the watched episodes combined.
+- Roles: the first account is admin and sees a user list with title counts and can change roles; everyone else only sees their own data.
+- A backup is taken before every sign-in. Signing out keeps the local list.
+- `config.js` holds the project URL and publishable key; a schema policy that could recurse was removed.
+
 ## 1.4.0 - 2026-12-07
 - Themes: Auto (picks the theme of the site most of your titles come from), Classic, YummyAnime (coral red with a dark side bar, colours taken from the site's own CSS) and Violet, each with light, dark and system modes. The popup follows the theme too.
 - Seasonal backgrounds chosen by date: snow in winter, sakura petals in spring, fireflies in summer, falling leaves in autumn. Drawn behind the content, paused in hidden tabs, off with "reduce motion".

@@ -222,7 +222,7 @@ section.block > h2 button { margin-left: auto; font-size: 12.5px; padding: 5px 1
 .card textarea { width: 100%; resize: vertical; }
 .card .num { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
 .card .num input { width: 76px; }
-.card.soon { background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg, var(--accent), transparent 60%) border-box; border: 1px solid transparent; }
+.card.account { background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg, var(--accent), transparent 60%) border-box; border: 1px solid transparent; }
 .segset { display: inline-flex; flex-wrap: wrap; gap: 2px; background: color-mix(in srgb, var(--ink) 6%, transparent); padding: 3px; border-radius: 11px; }
 .segset button { border: 0; background: transparent; color: var(--muted); padding: 6px 11px; border-radius: 8px; font-size: 13px; }
 .segset button[aria-checked="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
@@ -259,3 +259,15 @@ dialog .field { display: grid; gap: 6px; color: var(--muted); font-size: 13px; m
 @media (max-width: 860px) {
   .card .row { align-items: flex-start; }
 }
+
+/* ---------- account ---------- */
+.auth { display: grid; gap: 4px; max-width: 420px; }
+.auth input { width: 100%; }
+.auth .btns { margin-top: 10px; }
+.auth-error { color: var(--danger); font-size: 13px; margin: 6px 0 0; min-height: 1em; }
+.admin { border-top: 1px solid var(--line); padding-top: 14px; }
+.admin p { margin: 3px 0 10px; color: var(--muted); font-size: 13px; }
+.users table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.users th { text-align: left; color: var(--muted); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.users td { padding: 6px 8px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.users select { padding: 3px 6px; font-size: 13px; }

@@ -31,7 +31,7 @@ const SUBS = {
   stale: 'Тайтли в «Дивлюсь», які давно не відкривав.',
   all: 'Усе, крім видаленого.',
   deleted: 'Усе, що ти видаляв. Звідси можна повернути будь-який тайтл.',
-  settings: 'Вигляд, резервні копії, сайти й акаунт.'
+  settings: 'Акаунт, вигляд, резервні копії й сайти.'
 };
 
 // ---------- helpers ----------
@@ -435,7 +435,7 @@ function seg(name, options, current) {
     `<button role="radio" data-v="${k}" aria-checked="${k === current}">${v}</button>`).join('')}</div>`;
 }
 
-const REASONS = { auto: 'щоденна', manual: 'вручну', update: 'перед оновленням', 'before-import': 'перед імпортом', 'before-purge': 'перед очищенням', 'before-restore': 'перед відновленням' };
+const REASONS = { 'before-sign-in': 'перед входом', auto: 'щоденна', manual: 'вручну', update: 'перед оновленням', 'before-import': 'перед імпортом', 'before-purge': 'перед очищенням', 'before-restore': 'перед відновленням' };
 
 async function renderSettings(box) {
   const s = state.settings;
@@ -443,8 +443,10 @@ async function renderSettings(box) {
   const all = live();
   const eps = all.reduce((n, i) => n + (i.watched || []).length, 0);
   const { backups = [] } = await send({ type: 'backups-list' });
+  const acct = await send({ type: 'account-status' });
   box.innerHTML = `
   <div class="settings">
+    <section class="card account" id="account">${accountHtml(acct, all.length, eps)}</section>
     <section class="card">
       <h2>Вигляд</h2>
       <div class="row"><div><b>Тема</b><p>«Авто» бере тему сайту, з якого більшість твоїх тайтлів. Зараз: ${esc(THEMES[resolved])}.</p></div>
@@ -485,12 +487,63 @@ async function renderSettings(box) {
         <label class="num"><input id="staleDays" type="number" min="1" max="365" value="${s.staleDays}"> дн</label></div>
     </section>
 
-    <section class="card soon">
-      <h2>Акаунт і синхронізація</h2>
-      <p class="lead">Скоро: вхід, синхронізація між пристроями та окремі списки для кожного користувача. Перший акаунт стане адміном.</p>
-      <p class="lead">Зараз усе зберігається в цьому браузері: <b>${all.length}</b> тайтл(ів), <b>${eps}</b> переглянутих серій. Під час першого входу все це вивантажиться в базу, нічого не загубиться.</p>
-    </section>
   </div>`;
+}
+
+// ---------- account ----------
+
+const ROLE = { admin: 'Адмін', user: 'Користувач' };
+
+function accountHtml(a, count, eps) {
+  if (!a.signedIn) return `
+    <h2>Акаунт і синхронізація</h2>
+    <p class="lead">Увійди, щоб твій список зберігався в базі й синхронізувався між пристроями. Під час першого входу сюди вивантажаться всі ${count} тайтл(ів) і ${eps} переглянутих серій з цього браузера. Перший акаунт стає адміном.</p>
+    <form class="auth" id="authForm" autocomplete="on">
+      <label class="field">Пошта <input type="email" id="authEmail" autocomplete="email" required></label>
+      <label class="field">Пароль <input type="password" id="authPass" autocomplete="current-password" minlength="6" required></label>
+      <p class="auth-error" id="authError" role="alert"></p>
+      <div class="btns">
+        <button class="primary" type="submit" data-auth="sign-in">Увійти</button>
+        <button type="submit" data-auth="sign-up">Створити акаунт</button>
+      </div>
+    </form>`;
+  const when = a.lastSyncAt ? new Date(a.lastSyncAt).toLocaleString('uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'ще не було';
+  return `
+    <h2>Акаунт і синхронізація</h2>
+    <div class="row"><div><b>${esc(a.email)}</b> <span class="tag ${a.role === 'admin' ? 'soft' : 'plain'}">${ROLE[a.role] || a.role}</span>
+      <p>Остання синхронізація: ${esc(when)}. Далі сама кожні 30 хвилин і після змін.</p>
+      ${a.lastError ? `<p class="auth-error">Остання помилка: ${esc(a.lastError)}</p>` : ''}</div>
+      <div class="btns"><button class="primary" id="syncNow">${a.busy ? 'Синхронізую…' : 'Синхронізувати'}</button><button id="signOut">Вийти</button></div></div>
+    ${a.role === 'admin' ? '<div class="admin"><b>Користувачі</b><p>Як адмін ти бачиш усіх і можеш змінювати ролі. Списки інших користувачів доступні тобі лише для читання.</p><div id="users" class="users muted">Завантажую…</div></div>' : ''}`;
+}
+
+async function loadUsers() {
+  const box = $('users');
+  if (!box) return;
+  try {
+    const { users } = await send({ type: 'admin-users' });
+    box.classList.remove('muted');
+    box.innerHTML = `<table><thead><tr><th>Пошта</th><th>Тайтлів</th><th>Роль</th><th>З нами з</th></tr></thead><tbody>${users.map(u => `
+      <tr><td>${esc(u.email || u.display_name || u.id)}</td><td>${u.items}</td>
+      <td><select data-role="${u.id}" aria-label="Роль">${Object.entries(ROLE).map(([k, v]) => `<option value="${k}" ${k === u.role ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
+      <td>${new Date(u.created_at).toLocaleDateString('uk-UA')}</td></tr>`).join('')}</tbody></table>`;
+  } catch (e) { box.textContent = 'Не вдалося завантажити: ' + e.message; }
+}
+
+async function onAuthSubmit(e) {
+  e.preventDefault();
+  const kind = e.submitter?.dataset.auth || 'sign-in';
+  const err = $('authError');
+  err.textContent = '';
+  e.submitter.disabled = true;
+  const label = e.submitter.textContent;
+  e.submitter.textContent = kind === 'sign-up' ? 'Створюю…' : 'Входжу…';
+  try {
+    const r = await send({ type: kind, email: $('authEmail').value.trim(), password: $('authPass').value });
+    if (r.needsConfirm) err.textContent = 'Акаунт створено, але Supabase чекає підтвердження пошти. Вимкни «Confirm email» у налаштуваннях проєкту або підтверди лист.';
+    else { toast(`Готово: відправлено ${r.pushed ?? 0}, отримано ${r.pulled ?? 0}`); render(true); }
+  } catch (x) { err.textContent = x.message; }
+  finally { e.submitter.disabled = false; e.submitter.textContent = label; }
 }
 
 async function onSettingsClick(e) {
@@ -501,6 +554,13 @@ async function onSettingsClick(e) {
     await send({ type: 'settings', settings: { [set]: b.dataset.v } });
     return;
   }
+  if (b.id === 'syncNow') {
+    b.textContent = 'Синхронізую…';
+    try { const r = await send({ type: 'sync-now' }); toast(`Синхронізовано: відправлено ${r.pushed ?? 0}, отримано ${r.pulled ?? 0}`); }
+    catch (x) { toast('Не вдалося: ' + x.message); }
+    return render(true);
+  }
+  if (b.id === 'signOut') { await send({ type: 'sign-out' }); toast('Ти вийшов. Дані лишились у цьому браузері.'); return render(true); }
   if (b.id === 'export') return exportJson();
   if (b.id === 'import') return $('file').click();
   if (b.id === 'backupNow') { await send({ type: 'backup-now' }); toast('Копію зроблено'); return render(true); }
@@ -549,6 +609,11 @@ $('content').addEventListener('click', e => { if (view === 'settings') onSetting
 $('content').addEventListener('change', async e => {
   if (view !== 'settings') return;
   const t = e.target;
+  if (t.dataset.role) {
+    try { await send({ type: 'admin-set-role', id: t.dataset.role, role: t.value }); toast('Роль змінено'); }
+    catch (x) { toast('Не вдалося: ' + x.message); }
+    return;
+  }
   if (t.id === 'motion') await send({ type: 'settings', settings: { motion: t.checked } });
   if (t.id === 'staleDays') await send({ type: 'settings', settings: { staleDays: t.value } });
   if (t.id === 'customSites') {
@@ -591,7 +656,11 @@ async function render(force) {
   box.classList.toggle('enter', firstPaint);
   firstPaint = false;
   if (view === 'home') renderHome(box);
-  else if (view === 'settings') await renderSettings(box);
+  else if (view === 'settings') {
+    await renderSettings(box);
+    $('authForm')?.addEventListener('submit', onAuthSubmit);
+    loadUsers();
+  }
   else renderList(box);
 }
 

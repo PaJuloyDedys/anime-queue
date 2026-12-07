@@ -1,48 +1,58 @@
-// Supabase sync (foundation, not yet enabled in the UI).
+// Supabase accounts and sync.
 // Talks to Supabase REST directly, no SDK: Auth (/auth/v1) and PostgREST (/rest/v1).
 //
-// How it works:
-//  - every item has updatedAt (ms), set by background.js on any change;
+// How sync works:
+//  - every item has updatedAt (ms), set by background.js on any local change;
 //  - push: send items changed since the last push, plus tombstones of purged ones;
 //  - pull: fetch rows the server updated since the last pull (by server_updated_at);
-//  - merge: newer updatedAt wins (last write wins); openTabId always stays local.
+//  - merge: newer updatedAt wins (last write wins); openTabId always stays local;
+//  - the same title saved on two devices under different ids is folded into one.
 
-const CFG_KEY = 'syncConfig';     // { url, anonKey }
-const SES_KEY = 'syncSession';    // { access_token, refresh_token, expires_at, user: { id, email } }
-const META_KEY = 'syncMeta';      // { lastPushAt, lastPullAt (ISO) }
+import { SUPABASE } from './config.js';
+import { normUrl } from './store.js';
+
+const SES_KEY = 'syncSession';    // { access_token, refresh_token, expires_at, user: { id, email }, role }
+const META_KEY = 'syncMeta';      // { lastPushAt, lastPullAt (ISO), lastSyncAt, lastError }
 
 async function get(key) { return (await chrome.storage.local.get(key))[key]; }
 async function set(key, value) { await chrome.storage.local.set({ [key]: value }); }
 
-export async function getConfig() { return get(CFG_KEY); }
-export async function setConfig({ url, anonKey }) {
-  await set(CFG_KEY, { url: String(url).replace(/\/+$/, ''), anonKey: String(anonKey).trim() });
-}
-export async function getSession() { return get(SES_KEY); }
+export const getSession = () => get(SES_KEY);
+export const getSyncMeta = async () => (await get(META_KEY)) || { lastPushAt: 0, lastPullAt: '1970-01-01T00:00:00Z' };
+export const setSyncMeta = async patch => set(META_KEY, { ...(await getSyncMeta()), ...patch });
 
-function headers(cfg, token) {
-  return {
-    apikey: cfg.anonKey,
-    Authorization: `Bearer ${token || cfg.anonKey}`,
-    'Content-Type': 'application/json'
-  };
+// Publishable keys are not JWTs: send them only as `apikey`, and add Authorization only with a user token.
+function headers(token) {
+  const h = { apikey: SUPABASE.key, 'Content-Type': 'application/json' };
+  if (token) h.Authorization = `Bearer ${token}`;
+  return h;
 }
+
+const AUTH_ERRORS = {
+  invalid_credentials: 'Невірна пошта або пароль',
+  user_already_exists: 'Акаунт з такою поштою вже існує, спробуй увійти',
+  email_exists: 'Акаунт з такою поштою вже існує, спробуй увійти',
+  email_not_confirmed: 'Пошту не підтверджено. Перевір лист від Supabase',
+  weak_password: 'Пароль закороткий: щонайменше 6 символів',
+  validation_failed: 'Перевір пошту й пароль',
+  over_email_send_rate_limit: 'Забагато листів за годину, спробуй пізніше'
+};
 
 async function authCall(path, body) {
-  const cfg = await getConfig();
-  if (!cfg?.url) throw new Error('Синхронізацію не налаштовано');
-  const r = await fetch(`${cfg.url}/auth/v1/${path}`, { method: 'POST', headers: headers(cfg), body: JSON.stringify(body) });
+  const r = await fetch(`${SUPABASE.url}/auth/v1/${path}`, { method: 'POST', headers: headers(), body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error_description || j.msg || j.message || `Auth ${r.status}`);
+  if (!r.ok) throw new Error(AUTH_ERRORS[j.error_code] || j.msg || j.error_description || j.message || `Помилка входу (${r.status})`);
   return j;
 }
 
 async function saveSession(j) {
+  const prev = await getSession();
   const s = {
     access_token: j.access_token,
     refresh_token: j.refresh_token,
     expires_at: Date.now() + (j.expires_in || 3600) * 1000,
-    user: { id: j.user?.id, email: j.user?.email }
+    user: { id: j.user?.id || prev?.user?.id, email: j.user?.email || prev?.user?.email },
+    role: prev?.role || 'user'
   };
   await set(SES_KEY, s);
   return s;
@@ -50,12 +60,22 @@ async function saveSession(j) {
 
 export async function signUp(email, password) {
   const j = await authCall('signup', { email, password });
-  return j.access_token ? saveSession(j) : { needsConfirm: true };
+  if (!j.access_token) return { needsConfirm: true };
+  await saveSession(j);
+  await loadRole();
+  return { ok: true };
 }
+
 export async function signIn(email, password) {
-  return saveSession(await authCall('token?grant_type=password', { email, password }));
+  await saveSession(await authCall('token?grant_type=password', { email, password }));
+  await loadRole();
+  return { ok: true };
 }
+
 export async function signOut() {
+  const s = await getSession();
+  if (s) fetch(`${SUPABASE.url}/auth/v1/logout`, { method: 'POST', headers: headers(s.access_token) }).catch(() => {});
+  // Local data stays; the next sign-in uploads it again.
   await chrome.storage.local.remove([SES_KEY, META_KEY]);
 }
 
@@ -63,27 +83,60 @@ async function token() {
   let s = await getSession();
   if (!s) throw new Error('Потрібно увійти');
   if (Date.now() > s.expires_at - 60000) {
-    s = await saveSession(await authCall('token?grant_type=refresh_token', { refresh_token: s.refresh_token }));
+    try {
+      s = await saveSession(await authCall('token?grant_type=refresh_token', { refresh_token: s.refresh_token }));
+    } catch {
+      await chrome.storage.local.remove(SES_KEY);
+      throw new Error('Сесія завершилась, увійди ще раз');
+    }
   }
   return s.access_token;
 }
 
 async function rest(path, { method = 'GET', body, prefer } = {}) {
-  const cfg = await getConfig();
-  const h = headers(cfg, await token());
+  const h = headers(await token());
   if (prefer) h.Prefer = prefer;
-  const r = await fetch(`${cfg.url}/rest/v1/${path}`, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
-  if (!r.ok) throw new Error(`REST ${r.status}: ${(await r.text()).slice(0, 200)}`);
-  return r.status === 204 ? null : r.json();
+  const r = await fetch(`${SUPABASE.url}/rest/v1/${path}`, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) throw new Error(`Сервер відповів ${r.status}: ${(await r.text()).slice(0, 160)}`);
+  const txt = await r.text();
+  return txt ? JSON.parse(txt) : null;
+}
+
+export async function loadRole() {
+  const s = await getSession();
+  if (!s?.user?.id) return null;
+  const rows = await rest(`profiles?select=role&id=eq.${s.user.id}`);
+  s.role = rows?.[0]?.role || 'user';
+  await set(SES_KEY, s);
+  return s.role;
+}
+
+// --- admin ---
+
+export async function listUsers() {
+  const users = await rest('profiles?select=id,email,display_name,role,created_at&order=created_at.asc');
+  const rows = await rest('anime_items?select=user_id,deleted');
+  const counts = {};
+  for (const r of rows || []) if (!r.deleted) counts[r.user_id] = (counts[r.user_id] || 0) + 1;
+  return users.map(u => ({ ...u, items: counts[u.id] || 0 }));
+}
+
+export async function setRole(id, role) {
+  await rest(`profiles?id=eq.${id}`, { method: 'PATCH', body: { role }, prefer: 'return=minimal' });
 }
 
 // --- merge (pure function, easy to test) ---
+// Returns the new item list, how many items changed, and ids that were folded into
+// another id and should be tombstoned on the server.
 
 export function mergeRemote(localItems, tombstones, rows) {
   const items = localItems.map(i => ({ ...i }));
   const byId = new Map(items.map(i => [i.id, i]));
   let changed = 0;
+  const retired = [];
+  const retiredSet = new Set();
   for (const row of rows) {
+    if (retiredSet.has(row.id)) continue;                         // folded into another id in this pass
     const local = byId.get(row.id);
     if (row.deleted) {
       if (local && (local.updatedAt || 0) <= row.updated_at) {
@@ -93,7 +146,28 @@ export function mergeRemote(localItems, tombstones, rows) {
       }
       continue;
     }
-    if ((tombstones[row.id] || 0) >= row.updated_at) continue; // we purged it later
+    if ((tombstones[row.id] || 0) >= row.updated_at) continue;    // we purged it later
+    if (!local && row.data?.url) {
+      // The same title saved on two devices under different ids. Every device keeps the
+      // alphabetically smaller id, so all of them converge on the same record.
+      const twin = items.find(i => i.id !== row.id && normUrl(i.url) === normUrl(row.data.url));
+      if (twin) {
+        const keep = twin.id < row.id ? twin.id : row.id;
+        const drop = keep === twin.id ? row.id : twin.id;
+        const watched = [...new Set([...(twin.watched || []), ...(row.data.watched || [])])].sort((a, b) => a - b);
+        const newer = (twin.updatedAt || 0) > row.updated_at ? { ...twin } : row.data;
+        byId.delete(twin.id);
+        Object.assign(twin, row.data, newer, {
+          id: keep, watched, episode: watched.length ? watched[watched.length - 1] : 0,
+          updatedAt: Date.now(), openTabId: twin.openTabId // fresh stamp: the merged record is pushed next sync
+        });
+        byId.set(keep, twin);
+        retired.push(drop);
+        retiredSet.add(drop);
+        changed++;
+        continue;
+      }
+    }
     if (!local) {
       const it = { ...row.data, id: row.id, updatedAt: row.updated_at, openTabId: null };
       items.push(it);
@@ -104,14 +178,14 @@ export function mergeRemote(localItems, tombstones, rows) {
       changed++;
     }
   }
-  return { items, changed };
+  return { items, changed, retired };
 }
 
 // --- one sync cycle ---
 // applyRemote(fn) must apply changes WITHOUT bumping updatedAt (otherwise devices would ping-pong the same data).
 
 export async function syncOnce({ getLocal, applyRemote }) {
-  const meta = (await get(META_KEY)) || { lastPushAt: 0, lastPullAt: '1970-01-01T00:00:00Z' };
+  const meta = await getSyncMeta();
   const { items, tombstones = {} } = await getLocal();
 
   // push
@@ -134,6 +208,6 @@ export async function syncOnce({ getLocal, applyRemote }) {
     if (page.length < 500) break;
   }
 
-  await set(META_KEY, { lastPushAt: startedAt, lastPullAt });
+  await setSyncMeta({ lastPushAt: startedAt, lastPullAt, lastSyncAt: Date.now(), lastError: '' });
   return { pushed: rows.length, pulled };
 }

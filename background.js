@@ -1,5 +1,6 @@
 import { getState, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate, newEpisodes, cleanTitle } from './store.js';
 import { isAnimeUrl, isTitleUrl, ANIME_MATCHES } from './sites.js';
+import * as Sync from './sync.js';
 
 // Minimum time a title page must stay open to be auto-added to the list when it is closed
 // (or navigated away from). Only guards against accidental clicks.
@@ -29,6 +30,7 @@ function mutate(fn, opts = {}) {
     if (!opts.remote) for (const id of before.keys()) if (!alive.has(id)) tombstones[id] = now;
     await chrome.storage.local.set({ items: s.items, progress: s.progress, tombstones });
     updateBadge(s.items);
+    if (!opts.remote && s.items.some(i => i.updatedAt === now)) scheduleSync();
     return out;
   });
   queue = p.catch(e => console.error(e));
@@ -193,6 +195,56 @@ async function refreshMeta({ force = false, ids = null } = {}) {
 }
 
 chrome.alarms.onAlarm.addListener(a => { if (a.name === 'meta') refreshMeta(); });
+
+
+// --- Account and sync (Supabase) ---
+
+let syncing = null, syncTimer = 0;
+
+async function syncNow(reason = 'manual') {
+  if (!(await Sync.getSession())) return { signedOut: true };
+  if (syncing) return syncing;
+  syncing = (async () => {
+    try {
+      return await Sync.syncOnce({
+        getLocal: async () => {
+          const { items } = await getState();
+          const { tombstones = {} } = await chrome.storage.local.get('tombstones');
+          return { items, tombstones };
+        },
+        applyRemote: merge => mutate(async (items) => {
+          const { tombstones = {} } = await chrome.storage.local.get('tombstones');
+          const r = merge(items, tombstones);
+          items.length = 0;
+          items.push(...r.items);
+          if (r.retired.length) {
+            for (const id of r.retired) tombstones[id] = Date.now();
+            await chrome.storage.local.set({ tombstones });
+          }
+          return r.changed;
+        }, { remote: true })
+      });
+    } catch (e) {
+      await Sync.setSyncMeta({ lastError: String(e.message || e), lastErrorAt: Date.now() });
+      throw e;
+    } finally { syncing = null; }
+  })();
+  return syncing;
+}
+
+// Local edits trigger a sync 15 s later (batched).
+function scheduleSync() {
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => syncNow('change').catch(() => {}), 15000);
+}
+
+chrome.alarms.onAlarm.addListener(a => { if (a.name === 'sync') syncNow('alarm').catch(() => {}); });
+
+async function accountStatus() {
+  const s = await Sync.getSession();
+  const meta = await Sync.getSyncMeta();
+  return { signedIn: !!s, email: s?.user?.email || '', role: s?.role || '', lastSyncAt: meta.lastSyncAt || 0, lastError: meta.lastError || '', busy: !!syncing };
+}
 
 // --- Automatic backups: a daily snapshot plus one before every risky operation; the last 10 are kept ---
 
@@ -572,14 +624,18 @@ chrome.runtime.onInstalled.addListener(async () => {
   injectIntoOpenTabs();
   chrome.alarms.create('meta', { periodInMinutes: 180 });
   chrome.alarms.create('backup', { periodInMinutes: 360 });
+  chrome.alarms.create('sync', { periodInMinutes: 30 });
   refreshMeta();
+  syncNow('install').catch(() => {});
 });
 chrome.runtime.onStartup.addListener(async () => {
   await reconcile();
   chrome.alarms.create('meta', { periodInMinutes: 180 });
   chrome.alarms.create('backup', { periodInMinutes: 360 });
+  chrome.alarms.create('sync', { periodInMinutes: 30 });
   dailyBackup();
   refreshMeta();
+  syncNow('startup').catch(() => {});
 });
 
 // New titles fetch API metadata right away.
@@ -698,6 +754,21 @@ async function handle(msg, sender) {
       await chrome.storage.local.set({ settings: next });
       return { settings: next };
     }
+    case 'account-status': return accountStatus();
+    case 'sign-up':
+    case 'sign-in': {
+      await makeBackup('before-sign-in');
+      const r = msg.type === 'sign-up' ? await Sync.signUp(msg.email, msg.password) : await Sync.signIn(msg.email, msg.password);
+      if (r.needsConfirm) return r;
+      await Sync.setSyncMeta({ lastPushAt: 0, lastPullAt: '1970-01-01T00:00:00Z' }); // first sync uploads everything
+      chrome.alarms.create('sync', { periodInMinutes: 30 });
+      const s = await syncNow('sign-in');
+      return { ...r, ...s, ...(await accountStatus()) };
+    }
+    case 'sign-out': await Sync.signOut(); return accountStatus();
+    case 'sync-now': { const r = await syncNow('manual'); return { ...r, ...(await accountStatus()) }; }
+    case 'admin-users': return { users: await Sync.listUsers() };
+    case 'admin-set-role': await Sync.setRole(msg.id, msg.role); return { ok: true };
     case 'backup-now': return makeBackup('manual');
     case 'backups-list': {
       const { backups = [] } = await chrome.storage.local.get('backups');

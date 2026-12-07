@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Аніме-черга",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Ховай вкладки з аніме в чергу, продовжуй з потрібної серії, а переглянуті серії розширення запам'ятає саме.",
   "permissions": [
     "storage",
@@ -37,7 +37,8 @@
     "*://*.crunchyroll.com/*",
     "*://*.shikimori.one/*",
     "*://*.shikimori.me/*",
-    "*://*.shikimori.io/*"
+    "*://*.shikimori.io/*",
+    "https://dhcfyoqcfuoplhtycuor.supabase.co/*"
   ],
   "content_scripts": [
     {
