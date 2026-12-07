@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.0 - 2026-12-07
+- Notifications, quiet and in-extension only: a new episode of a title you watch or paused, something new in its franchise (with "add to plans"), an ongoing that finished airing. A small bell appears on the toolbar icon and wiggles once when something arrives; the popup has a bell that opens the list.
+- Episode notifications disappear by themselves once you watch up to the latest episode. "Remind tomorrow" hides a notification until 10:00 the next day; ✕ removes it (the "+N new" tag on the title stays).
+- Search YummyAnime from the popup: type in the search field and results from the site appear under your own list, with "add to plans" / "watching" buttons; titles you already have show their list.
+- Your own score (1-10) and a short review: the popup asks once a title is completed or dropped; the dashboard title card has a score section, posters show your score, and lists can be sorted by it.
+- A green "+1" flashes on the toolbar badge for two seconds when a title is added.
+
 ## 1.7.1 - 2026-12-07
 - Red toolbar icon in YummyAnime coral; the badge shows how many titles you are watching (dark badge, the tooltip also mentions new episodes).
 - Episode strip redesign: gaps scale with the episode count, the current episode has an inner ring instead of an outer one, so cells no longer run into each other.

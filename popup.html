@@ -66,18 +66,58 @@
   footer { border-top: 1px solid var(--line); padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 12px; }
   .seg .trash { flex: 0 0 auto; padding: 6px 10px; align-items: center; }
   .seg .trash svg { width: 14px; height: 14px; fill: currentColor; }
+
+  /* bell + notifications view */
+  .bell { position: relative; }
+  .bell .count { position: absolute; top: 1px; right: 0; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 99px; background: var(--new); color: #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center; line-height: 1; }
+  .bell.ring svg { animation: ring .9s ease-in-out 1; transform-origin: 50% 10%; }
+  @keyframes ring { 0%,100% { transform: rotate(0); } 15% { transform: rotate(18deg); } 30% { transform: rotate(-16deg); } 45% { transform: rotate(10deg); } 60% { transform: rotate(-8deg); } 75% { transform: rotate(4deg); } }
+  #notesView { padding: 0 12px 12px; }
+  #notesView .head { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; }
+  #notesView .head b { font-size: 14px; flex: 1; }
+  .note { position: relative; display: flex; gap: 10px; padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; }
+  .note .poster { width: 34px; height: 48px; }
+  .note .body { flex: 1; min-width: 0; display: grid; gap: 3px; }
+  .note .dismiss { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; }
+  .note .t { padding-right: 24px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .note .x { color: var(--ink); font-size: 13px; }
+  .note .when { color: var(--muted); font-size: 11.5px; }
+  .note .acts { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .note .acts button { padding: 4px 10px; font-size: 12.5px; }
+  .note.unseen { box-shadow: inset 3px 0 0 var(--accent); }
+  .notes-empty { color: var(--muted); text-align: center; padding: 26px 12px; line-height: 1.5; }
+
+  /* rating card */
+  .rate { margin: 0 12px 12px; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 8px; box-shadow: var(--shadow); }
+  .rate p { margin: 0; font-size: 13px; }
+  .rate p b { font-weight: 600; }
+  .stars10 { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+  .stars10 button { padding: 6px 0; font-size: 12.5px; border-radius: 7px; }
+  .stars10 button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .rate textarea { width: 100%; min-height: 54px; resize: vertical; font-size: 13px; }
+  .rate .row { display: flex; gap: 6px; justify-content: flex-end; }
+
+  /* YummyAnime search results */
+  .found-head { padding: 6px 14px 4px; font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+  .found li { cursor: default; }
+  .found .add { display: flex; gap: 4px; }
+  .found .add button { padding: 4px 9px; font-size: 12px; }
   kbd { font: inherit; font-size: 11.5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; background: var(--surface); }
 </style>
 </head>
 <body>
   <header>
     <span class="wordmark">Аніме-черга</span>
+    <button class="icon-btn bell" id="bell" hidden title="Сповіщення" aria-label="Сповіщення"></button>
     <button class="me out" id="me" aria-expanded="false" aria-controls="acct">Увійти</button>
     <button class="icon-btn" id="dash" title="Відкрити дашборд" aria-label="Відкрити дашборд"></button>
   </header>
   <div class="summary" id="summary"></div>
   <section class="panel" id="acct" hidden></section>
 
+  <section id="notesView" hidden></section>
+  <div id="mainView">
+  <section class="rate" id="rate" hidden></section>
   <section class="now" id="now" hidden>
     <div class="what" id="what"></div>
     <div class="btns">
@@ -90,9 +130,11 @@
 
   <div class="controls">
     <div class="seg" role="tablist" id="seg"></div>
-    <input id="q" type="search" placeholder="Пошук у списку" aria-label="Пошук у списку">
+    <input id="q" type="search" placeholder="Пошук у списку або на YummyAnime" aria-label="Пошук у списку або на YummyAnime">
   </div>
   <ul id="list"></ul>
+  <div id="found"></div>
+  </div>
 
   <footer>
     <span><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> ховає вкладку</span>

@@ -2,7 +2,7 @@
 
 A Chrome extension that keeps your anime tabs in a queue, tracks which episodes you have watched, and tells you when new ones air. Built around [YummyAnime](https://yummyani.me), with basic support for other anime sites.
 
-Current version: **1.7.1**. See [CHANGELOG.md](CHANGELOG.md) for the history.
+Current version: **1.8.0**. See [CHANGELOG.md](CHANGELOG.md) for the history.
 
 > The extension UI is in Ukrainian; code, comments and docs are in English.
 
@@ -15,6 +15,9 @@ Current version: **1.7.1**. See [CHANGELOG.md](CHANGELOG.md) for the history.
 - **New-episode alerts.** Episode counts, air dates, ratings, genres and descriptions come from the YummyAnime API. The toolbar badge shows how many titles got a new episode since you last watched.
 - **Dashboard.** A full-width page with an *Overview* (continue watching, ongoing schedule, stale titles, a random pick from your plans), a poster grid per list, and a side drawer with the episode strip, notes, description and the franchise watch order.
 - **Only anime sites.** Tabs outside the built-in site pool (or your own domains from settings) are ignored.
+- **Notifications.** A quiet bell for new episodes, new franchise entries and finished ongoings; episode alerts clear themselves once you watch.
+- **Search.** Find titles on YummyAnime right from the popup and add them to a list.
+- **Your score.** Rate completed or dropped titles 1-10 with a short review.
 - **Themes and seasons.** Auto, Classic, YummyAnime and Violet themes with light and dark modes, plus seasonal backgrounds that change by date.
 - **Backups.** Daily automatic snapshots (last 10 kept), restore in one click, JSON export and import.
 
@@ -47,6 +50,7 @@ Without an account the list lives only in this browser. With an account (popup â
 | `popup.html/js` | Toolbar popup |
 | `dashboard.html/css/js` | Dashboard page |
 | `store.js` | Shared data helpers and UI fragments |
+| `notes.js` | Notifications and the toolbar bell |
 | `theme.js`, `theme-boot.js` | Themes, colour modes, seasonal particles; theme applied before first paint |
 | `sites.js` | Anime site pool and URL rules |
 | `sync.js`, `config.js`, `supabase/schema.sql` | Supabase accounts, sync and database schema |

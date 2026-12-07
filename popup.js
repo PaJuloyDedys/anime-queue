@@ -217,6 +217,143 @@ $('me').addEventListener('click', async () => {
 
 const LIST_NAMES = { watching: 'Дивлюсь', paused: 'Відкладено', planned: 'В планах', done: 'Переглянуто', dropped: 'Кинув', deleted: 'Видалені' };
 
+
+// ---------- notifications ----------
+
+const BELL = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M10 2.5a1 1 0 0 1 1 1v.6a5 5 0 0 1 4 4.9v3.2l1.3 2a.8.8 0 0 1-.7 1.3H4.4a.8.8 0 0 1-.7-1.3l1.3-2V9a5 5 0 0 1 4-4.9v-.6a1 1 0 0 1 1-1zM8 16.5h4a2 2 0 0 1-4 0z"/></svg>';
+let notes = [];
+let rang = false;
+const KIND_ICON = { episode: 'Нова серія', season: 'Нове у франшизі', finished: 'Вийшов повністю' };
+
+async function loadNotes() {
+  try { ({ notes } = await send({ type: 'notes-list' })); } catch { notes = []; }
+  const bell = $('bell');
+  const unseen = notes.filter(n => !n.seen).length;
+  bell.hidden = !notes.length;
+  bell.innerHTML = BELL + (unseen ? `<span class="count">${unseen}</span>` : '');
+  bell.title = notes.length ? `Сповіщення: ${notes.length}` : 'Сповіщень немає';
+  if (unseen && !rang) { rang = true; bell.classList.add('ring'); }
+  if (!$('notesView').hidden) renderNotes();
+}
+
+function renderNotes() {
+  const v = $('notesView');
+  const items = new Map((lastItems || []).map(i => [i.id, i]));
+  v.innerHTML = `<div class="head"><button class="icon-btn" id="notesBack" aria-label="Назад">${ICONS.play.replace('<svg', '<svg style="transform:scaleX(-1)"')}</button><b>Сповіщення</b></div>` +
+    (notes.length ? notes.map(n => {
+      const it = items.get(n.itemId) || {};
+      const poster = it.poster || n.poster;
+      const main = n.kind === 'season' ? `<button class="primary" data-na="plan" data-id="${n.id}">В плани</button>`
+        : `<button class="primary" data-na="open" data-item="${esc(n.itemId)}">${n.kind === 'episode' ? `Дивитись ${esc(String(resumeEpisode(it) || n.ep))} серію` : 'Відкрити'}</button>`;
+      return `<div class="note ${n.seen ? '' : 'unseen'}">
+        ${poster ? `<img class="poster" src="${esc(poster)}" alt="">` : `<div class="poster">${esc((n.title || '?')[0])}</div>`}
+        <div class="body">
+          <span class="t">${esc(it.title || n.title)}</span>
+          <span class="x">${esc(n.text)}</span>
+          <span class="when">${esc(KIND_ICON[n.kind] || '')}, ${esc(ago(n.at))}</span>
+          <div class="acts">${main}<button data-na="snooze" data-id="${n.id}">Нагадати завтра</button></div>
+          <button class="icon-btn dismiss" data-na="dismiss" data-id="${n.id}" title="Прибрати сповіщення" aria-label="Прибрати сповіщення">${ICONS.x}</button>
+        </div></div>`;
+    }).join('') : '<div class="notes-empty">Нових сповіщень немає.<br>Тут з’являться нові серії, нові сезони й завершені онгоінги.</div>');
+  $('notesBack').onclick = () => showNotes(false);
+}
+
+function showNotes(on) {
+  $('notesView').hidden = !on;
+  $('mainView').hidden = on;
+  $('summary').hidden = on;
+  if (on) { renderNotes(); send({ type: 'notes-seen' }).then(loadNotes); }
+}
+
+$('bell').addEventListener('click', () => showNotes($('notesView').hidden));
+$('notesView').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-na]');
+  if (!b) return;
+  const a = b.dataset.na;
+  if (a === 'open') { await send({ type: 'open', id: b.dataset.item }); return window.close(); }
+  await send({ type: 'note-action', id: b.dataset.id, action: a });
+  if (a === 'snooze') toast('Нагадаю завтра');
+  if (a === 'plan') toast('Додано в «В планах»');
+  loadNotes();
+});
+
+// ---------- rating after finishing or dropping ----------
+
+let rateState = { id: null, value: 0 };
+
+function renderRate(items) {
+  const box = $('rate');
+  if (box.contains(document.activeElement)) return; // the user is typing
+  const monthAgo = Date.now() - 30 * 24 * 3600 * 1000;
+  const it = items
+    .filter(i => (i.status === 'done' || i.status === 'dropped') && !i.myRating && !i.ratePromptDismissed && (i.statusAt || i.episodeAt || 0) > monthAgo)
+    .sort((a, b) => (b.statusAt || 0) - (a.statusAt || 0))[0];
+  box.hidden = !it;
+  if (!it) return;
+  if (rateState.id !== it.id) rateState = { id: it.id, value: 0 };
+  const v = rateState.value;
+  box.innerHTML = `
+    <p>${it.status === 'done' ? 'Ти досмотрів' : 'Ти кинув'} <b>${esc(it.title)}</b>. Твоя оцінка?</p>
+    <div class="stars10">${Array.from({ length: 10 }, (_, k) => `<button data-r="${k + 1}" aria-pressed="${v === k + 1}">${k + 1}</button>`).join('')}</div>
+    ${v ? '<textarea id="review" placeholder="Пара слів для себе (необов’язково)"></textarea>' : ''}
+    <div class="row"><button class="quiet" id="rateLater">Не зараз</button>${v ? '<button class="primary" id="rateSave">Зберегти</button>' : ''}</div>`;
+}
+
+$('rate').addEventListener('click', async e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.r) { rateState.value = +b.dataset.r; document.activeElement?.blur(); return renderRate(lastItems); }
+  if (b.id === 'rateLater' || b.id === 'rateSave') {
+    const patch = b.id === 'rateSave'
+      ? { myRating: rateState.value, review: $('review')?.value.trim() || '' }
+      : { ratePromptDismissed: true };
+    b.blur(); // let the card re-render (it is skipped while focus is inside)
+    await send({ type: 'update', id: rateState.id, patch });
+    if (b.id === 'rateSave') toast(`Оцінку ${rateState.value}/10 збережено`);
+    rateState = { id: null, value: 0 };
+    render();
+  }
+});
+
+// ---------- search on YummyAnime ----------
+
+let searchTimer = 0, searchSeq = 0;
+const STATUS_NAME = { watching: 'Дивлюсь', paused: 'Відкладено', planned: 'В планах', done: 'Переглянуто', dropped: 'Кинув', deleted: 'Видалені' };
+
+function scheduleSearch() {
+  clearTimeout(searchTimer);
+  const q = $('q').value.trim();
+  if (q.length < 2) { $('found').innerHTML = ''; return; }
+  searchTimer = setTimeout(() => runSearch(q), 450);
+}
+
+async function runSearch(q) {
+  const seq = ++searchSeq;
+  $('found').innerHTML = '<div class="found-head"><span>Шукаю на YummyAnime…</span></div>';
+  let results = [];
+  try { ({ results } = await send({ type: 'search', q })); }
+  catch (e) { if (seq === searchSeq) $('found').innerHTML = `<div class="found-head"><span>Пошук не вдався: ${esc(e.message)}</span></div>`; return; }
+  if (seq !== searchSeq) return;
+  $('found').innerHTML = `<div class="found-head"><span>На YummyAnime</span><span>${results.length ? '' : 'нічого не знайдено'}</span></div>` +
+    `<ul class="found">${results.map((r, k) => `
+      <li data-k="${k}">
+        ${r.poster ? `<img class="poster" src="${esc(r.poster)}" alt="">` : '<div class="poster">?</div>'}
+        <div class="info"><div class="title" title="${esc(r.title)}">${esc(r.title)}</div>
+          <div class="meta"><span>${[r.year || '', r.type, r.episodes ? r.episodes + ' сер.' : ''].filter(Boolean).join(', ')}</span>
+          ${r.status === 'ongoing' ? '<span class="tag soft">онгоінг</span>' : r.status === 'announcement' ? '<span class="tag plain">анонс</span>' : ''}</div></div>
+        ${r.known ? `<span class="tag plain">${esc(STATUS_NAME[r.known.status] || '')}</span>`
+          : '<div class="add"><button data-add="planned">В плани</button><button class="primary" data-add="watching">Дивлюсь</button></div>'}
+      </li>`).join('')}</ul>`;
+  $('found').onclick = async e => {
+    const b = e.target.closest('button[data-add]');
+    if (!b) return;
+    const r = results[+b.closest('li').dataset.k];
+    await send({ type: 'add-url', url: r.url, title: r.title, status: b.dataset.add });
+    toast(`Додано в «${STATUS_NAME[b.dataset.add]}»: ${r.title}`);
+    runSearch(q);
+  };
+}
+
 async function renderNow(items, settings) {
   const box = $('now');
   // The current-tab card only appears on anime sites from the pool.
@@ -244,8 +381,11 @@ async function renderNow(items, settings) {
   $('parkAll').textContent = `Сховати всі вкладки з аніме (${n})`;
 }
 
+let lastItems = [];
 async function render() {
   const { items, settings } = await getState();
+  lastItems = items;
+  renderRate(items);
   applyTheme(settings, items);
   renderSummary(items);
   const counts = Object.fromEntries(LISTS.map(([k]) => [k, items.filter(i => i.status === k).length]));
@@ -307,10 +447,12 @@ $('parkAll').onclick = async () => {
 };
 $('dash').onclick = async () => { await send({ type: 'open-dashboard' }); window.close(); };
 $('openCard').onclick = async () => { await send({ type: 'open-dashboard', id: $('openCard').dataset.id }); window.close(); };
-$('q').oninput = render;
+$('q').oninput = () => { render(); scheduleSearch(); };
 chrome.storage.onChanged.addListener((ch) => {
+  if (ch.notes) loadNotes();
   if (ch.syncMeta || ch.syncSession) refreshAcct(); else render();
 });
 
 [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
 refreshAcct();
+loadNotes();

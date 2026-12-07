@@ -1,6 +1,7 @@
 import { getState, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate, newEpisodes, cleanTitle } from './store.js';
 import { isAnimeUrl, isTitleUrl, ANIME_MATCHES, YUMMY_HOST } from './sites.js';
 import * as Sync from './sync.js';
+import * as Notes from './notes.js';
 
 // Minimum time a title page must stay open to be auto-added when its tab is closed.
 // Only guards against accidental clicks.
@@ -30,6 +31,7 @@ function mutate(fn, opts = {}) {
     if (!opts.remote) for (const id of before.keys()) if (!alive.has(id)) tombstones[id] = now;
     await chrome.storage.local.set({ items: s.items, progress: s.progress, tombstones });
     updateBadge(s.items);
+    Notes.resolveNotes(s.items).then(() => Notes.updateIcon());
     if (!opts.remote && s.items.some(i => i.updatedAt === now)) scheduleSync();
     return out;
   });
@@ -40,7 +42,17 @@ function mutate(fn, opts = {}) {
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 // Toolbar badge: how many titles are in "Watching"; the tooltip also mentions new episodes.
+// A newly added title flashes a green "+1" for two seconds first.
+let flashUntil = 0;
+function flashAdded(n = 1) {
+  flashUntil = Date.now() + 2000;
+  chrome.action.setBadgeText({ text: `+${n}` });
+  chrome.action.setBadgeBackgroundColor({ color: '#1f9d55' });
+  setTimeout(() => getState().then(s => { flashUntil = 0; updateBadge(s.items); }), 2050);
+}
+
 function updateBadge(items) {
+  if (Date.now() < flashUntil) return;
   const watching = items.filter(i => i.status === 'watching');
   const fresh = watching.filter(i => newEpisodes(i) > 0).length;
   chrome.action.setBadgeText({ text: watching.length ? String(watching.length) : '' });
@@ -187,7 +199,17 @@ async function refreshMeta({ force = false, ids = null } = {}) {
       try {
         const meta = await fetchMeta(it.url);
         if (meta) {
-          await mutate(list => { const x = list.find(i => i.id === it.id); if (x) applyMeta(x, meta); });
+          const fresh = await mutate(list => {
+            const x = list.find(i => i.id === it.id);
+            if (!x) return [];
+            const prev = x.meta;
+            applyMeta(x, meta);
+            return Notes.diffMeta(x, prev, meta, list);
+          });
+          if (fresh?.length) {
+            const { items: now } = await getState();
+            if (await Notes.addNotes(fresh, now)) Notes.updateIcon({ animate: true });
+          }
           updated++;
         }
       } catch (e) { console.warn('meta', it.url, e.message); }
@@ -198,8 +220,37 @@ async function refreshMeta({ force = false, ids = null } = {}) {
   return { updated };
 }
 
-chrome.alarms.onAlarm.addListener(a => { if (a.name === 'meta') refreshMeta(); });
+chrome.alarms.onAlarm.addListener(a => { if (a.name === 'meta') refreshMeta(); if (a.name === 'notes') Notes.updateIcon(); });
 
+
+
+// --- Search on YummyAnime (popup) ---
+
+async function yummyOrigin() {
+  const { yummyOrigin: o } = await chrome.storage.local.get('yummyOrigin');
+  if (o) return o;
+  const { items } = await getState();
+  const y = items.find(i => yummySlug(i.url));
+  return y ? new URL(y.url).origin : 'https://old.yummy-ani.me';
+}
+
+async function searchYummy(q) {
+  const origin = await yummyOrigin();
+  const r = await fetch(`${origin}/api/search?q=${encodeURIComponent(q)}&limit=8`, { credentials: 'omit' });
+  if (!r.ok) throw new Error('Пошук не відповів (' + r.status + ')');
+  const list = (await r.json()).response || [];
+  const { items } = await getState();
+  return list.map(a => {
+    const url = `${origin}/catalog/item/${a.anime_url}`;
+    const known = items.find(i => normUrl(i.url) === normUrl(url));
+    return {
+      title: a.title, url, year: a.year || 0, type: a.type?.shortname || '',
+      status: a.anime_status?.alias || '', poster: absUrl(a.poster?.small || a.poster?.medium),
+      episodes: a.episodes?.count || a.episodes?.aired || 0,
+      known: known ? { id: known.id, status: known.status } : null
+    };
+  });
+}
 
 // --- Account and sync (Supabase) ---
 
@@ -319,6 +370,7 @@ function editTabCache(fn) {
 }
 
 async function rememberTab(tab, settings) {
+  if (yummySlug(tab.url)) chrome.storage.local.set({ yummyOrigin: new URL(tab.url).origin });
   if (!isTitleUrl(tab.url, settings)) {
     await editTabCache(c => { delete c[tab.id]; });
     return;
@@ -366,6 +418,7 @@ async function addFromTab(tab, close, { bulk = false } = {}) {
     await editTabCache(c => { delete c[tab.id]; });
     await safeCloseTabs([tab.id]);
   }
+  if (res.item && !res.existed && !bulk) flashAdded();
   return res;
 }
 
@@ -536,6 +589,7 @@ function autoAdd(items, settings, progress, cached) {
   });
   absorbProgress(it, progress);
   items.unshift(it);
+  return true;
 }
 
 chrome.tabs.onRemoved.addListener(async tabId => {
@@ -549,8 +603,8 @@ chrome.tabs.onRemoved.addListener(async tabId => {
       tracked.lastClosedAt = Date.now();
       return;
     }
-    autoAdd(items, settings, progress, cached);
-  });
+    return autoAdd(items, settings, progress, cached);
+  }).then(added => { if (added) flashAdded(); });
 });
 
 chrome.tabs.onUpdated.addListener(async (tabId, change, tab) => {
@@ -631,6 +685,8 @@ chrome.runtime.onInstalled.addListener(async () => {
   chrome.alarms.create('meta', { periodInMinutes: 180 });
   chrome.alarms.create('backup', { periodInMinutes: 360 });
   chrome.alarms.create('sync', { periodInMinutes: 30 });
+  chrome.alarms.create('notes', { periodInMinutes: 30 });
+  Notes.updateIcon();
   refreshMeta();
   syncNow('install').catch(() => {});
 });
@@ -639,6 +695,8 @@ chrome.runtime.onStartup.addListener(async () => {
   chrome.alarms.create('meta', { periodInMinutes: 180 });
   chrome.alarms.create('backup', { periodInMinutes: 360 });
   chrome.alarms.create('sync', { periodInMinutes: 30 });
+  chrome.alarms.create('notes', { periodInMinutes: 30 });
+  Notes.updateIcon();
   dailyBackup();
   refreshMeta();
   syncNow('startup').catch(() => {});
@@ -680,7 +738,7 @@ async function addUrl(url, title, status = 'watching') {
   });
 }
 
-const EDITABLE = ['title', 'status', 'total', 'note', 'poster', 'url', 'rating'];
+const EDITABLE = ['title', 'status', 'total', 'note', 'poster', 'url', 'myRating', 'review', 'ratePromptDismissed'];
 
 async function handle(msg, sender) {
   switch (msg.type) {
@@ -702,6 +760,7 @@ async function handle(msg, sender) {
       if ('title' in msg.patch) it.autoTitle = false;
       if ('watched' in msg.patch) setWatched(it, msg.patch.watched);
       if ('status' in msg.patch) { it.statusAt = Date.now(); if (it.status !== 'deleted') it.deletedAt = 0; }
+      if ('myRating' in msg.patch) { it.myRating = Math.max(0, Math.min(10, Number(it.myRating) || 0)); it.ratedAt = Date.now(); }
       return { item: it };
     });
     // "Delete" moves the item to "deleted", from where it can be restored.
@@ -759,6 +818,22 @@ async function handle(msg, sender) {
       next.motion = next.motion !== false;
       await chrome.storage.local.set({ settings: next });
       return { settings: next };
+    }
+    case 'search': return { results: await searchYummy(msg.q) };
+    case 'notes-list': {
+      const notes = await Notes.resolveNotes((await getState()).items);
+      return { notes: notes.filter(Notes.isActive), snoozed: notes.filter(n => !n.dismissed && !Notes.isActive(n)).length };
+    }
+    case 'notes-seen': await Notes.markAllSeen(); Notes.updateIcon(); return {};
+    case 'note-action': {
+      if (msg.action === 'dismiss') await Notes.updateNote(msg.id, { dismissed: true });
+      if (msg.action === 'snooze') await Notes.updateNote(msg.id, { snoozeUntil: Notes.tomorrowMorning(), seen: false });
+      if (msg.action === 'plan') {
+        const n = await Notes.updateNote(msg.id, { dismissed: true });
+        if (n?.url) await addUrl(n.url, n.newTitle || '', 'planned');
+      }
+      Notes.updateIcon();
+      return {};
     }
     case 'account-status': return accountStatus();
     case 'sign-up':

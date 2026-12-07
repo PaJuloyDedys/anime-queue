@@ -275,3 +275,9 @@ dialog .field { display: grid; gap: 6px; color: var(--muted); font-size: 13px; m
 
 .auth .check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin-top: 6px; }
 .auth .check input { margin-top: 3px; accent-color: var(--accent); }
+
+/* my rating */
+.stars10 { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; max-width: 420px; }
+.stars10 button { padding: 6px 0; font-size: 13px; border-radius: 8px; }
+.stars10 button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.tile .badges .tag.mine { background: #fff; color: #1e1e1e; }

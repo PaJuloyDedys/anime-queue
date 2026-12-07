@@ -98,7 +98,7 @@ function tile(it) {
   el.innerHTML = `
     <div class="cover">
       ${it.poster ? `<img src="${esc(it.poster)}" alt="" loading="lazy">` : `<div class="ph">${esc((it.title || '?')[0].toUpperCase())}</div>`}
-      <div class="badges">${chipsHtml(it)}${isStale(it, state.settings) ? '<span class="tag plain">давно не відкривав</span>' : ''}</div>
+      <div class="badges">${it.myRating ? `<span class="tag mine" title="Моя оцінка">★ ${it.myRating}</span>` : ''}${chipsHtml(it)}${isStale(it, state.settings) ? '<span class="tag plain">давно не відкривав</span>' : ''}</div>
       ${it.status === 'deleted' ? '' : `<button class="play" data-a="play" title="${it.openTabId ? 'Перейти до вкладки' : `Продовжити з серії ${next}`}" aria-label="Продовжити з серії ${next}">${ICONS.play}</button>`}
       <div class="shade">${stripHtml(it, { max: 40 })}<span>${it.status === 'deleted' ? '' : caughtUp(it) ? 'усе, що вийшло, переглянуто' : `далі серія ${next}`}</span></div>
     </div>
@@ -211,7 +211,8 @@ function sorter(kind) {
     added: (a, b) => b.addedAt - a.addedAt,
     title: (a, b) => a.title.localeCompare(b.title, 'uk'),
     progress: (a, b) => pr(b) - pr(a),
-    rating: (a, b) => (b.meta?.rating || 0) - (a.meta?.rating || 0)
+    rating: (a, b) => (b.meta?.rating || 0) - (a.meta?.rating || 0),
+    mine: (a, b) => (b.myRating || 0) - (a.myRating || 0) || touched(b) - touched(a)
   }[kind];
 }
 
@@ -305,6 +306,11 @@ function renderDrawer() {
       <h4>Список</h4>
       <div class="statusbar">${Object.entries(STATUSES).map(([k, v]) => `<button data-status="${k}" aria-pressed="${k === it.status}">${v}</button>`).join('')}</div>
     </div>
+    ${['done', 'dropped'].includes(it.status) || it.myRating ? `<div class="sec">
+      <h4>Моя оцінка${it.status === 'dropped' ? ' (кинуто)' : ''}</h4>
+      <div class="stars10">${Array.from({ length: 10 }, (_, k) => `<button data-my="${k + 1}" aria-pressed="${it.myRating === k + 1}">${k + 1}</button>`).join('')}</div>
+      <textarea data-f="review" placeholder="Що сподобалось чи ні, кому порадити">${esc(it.review || '')}</textarea>
+    </div>` : ''}
     <div class="sec">
       <h4>Нотатка</h4>
       <textarea data-f="note" placeholder="На чому зупинився, хто порадив, яка озвучка">${esc(it.note)}</textarea>
@@ -330,6 +336,9 @@ function renderDrawer() {
     const v = t.textContent.trim();
     if (v && v !== it.title) upd(it.id, { title: v }); else t.textContent = it.title;
   });
+  const review = d.querySelector('[data-f=review]');
+  review?.addEventListener('focus', () => editing = true);
+  review?.addEventListener('blur', () => { editing = false; if (review.value !== (it.review || '')) upd(it.id, { review: review.value }); });
   const note = d.querySelector('[data-f=note]');
   note.addEventListener('focus', () => editing = true);
   note.addEventListener('blur', () => { editing = false; if (note.value !== it.note) upd(it.id, { note: note.value }); });
@@ -351,6 +360,11 @@ $('drawer').addEventListener('click', async e => {
   }
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.dataset.my) {
+    const v = +b.dataset.my === it.myRating ? 0 : +b.dataset.my; // clicking the same score clears it
+    await upd(it.id, { myRating: v });
+    return toast(v ? `Моя оцінка: ${v}/10` : 'Оцінку прибрано');
+  }
   if (b.dataset.status) {
     const from = it.status;
     await upd(it.id, { status: b.dataset.status });
