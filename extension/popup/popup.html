@@ -2,8 +2,8 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8">
-<script src="theme-boot.js"></script>
-<link rel="stylesheet" href="style.css">
+<script src="../shared/theme-boot.js"></script>
+<link rel="stylesheet" href="../shared/style.css">
 <style>
   body { width: 400px; overflow-x: hidden; }
   header { display: flex; align-items: center; gap: 6px; padding: 12px 12px 4px 16px; }
@@ -108,7 +108,7 @@
 </head>
 <body>
   <header>
-    <span class="wordmark"><img src="icons/48.png" alt="">Tsuzuki</span>
+    <span class="wordmark"><img src="../assets/icons/48.png" alt="">Tsuzuki</span>
     <button class="icon-btn bell" id="bell" hidden title="Сповіщення" aria-label="Сповіщення"></button>
     <button class="me out" id="me" aria-expanded="false" aria-controls="acct">Увійти</button>
     <button class="icon-btn" id="dash" title="Відкрити дашборд" aria-label="Відкрити дашборд"></button>
@@ -118,6 +118,7 @@
 
   <section id="notesView" hidden></section>
   <div id="mainView">
+  <section class="upd compact" id="upd" hidden></section>
   <section class="rate" id="rate" hidden></section>
   <section class="now" id="now" hidden>
     <div class="what" id="what"></div>

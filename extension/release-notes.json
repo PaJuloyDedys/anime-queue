@@ -1,0 +1,28 @@
+{
+ "2.1.0": {
+  "uk": [
+   "Імпорт з YummyAnime: обери файл експорту списку, познач, що дивишся зараз, — решта «Смотрю» піде в «В планах»; переглянуте, плани, ♥ і оцінки перенесуться.",
+   "Улюблене ♥: серце на постері, кнопка в картці тайтлу й фільтр «лише улюблені».",
+   "Оновлення без магазину: коли виходить нова версія, у попапі й дашборді з'являється плашка з описом змін і кнопкою «Завантажити».",
+   "Після оновлення один раз показується, що нового.",
+   "Адмін може опублікувати версію прямо з адмін-панелі; ID розширення тепер сталий.",
+   "Код розкладено по папках, розширення лежить у папці extension/."
+  ],
+  "en": [
+   "Import from YummyAnime: pick your list export, tick what you're watching now; the rest of “Watching” goes to Planned. Completed, plans, ♥ and scores carry over.",
+   "Favourites ♥: a heart on posters, a button in the title card and a “favourites only” filter.",
+   "Updates without a store: when a new version is out, the popup and dashboard show a banner with the changes and a Download button.",
+   "After an update, “What's new” is shown once.",
+   "The admin can publish a version right from the admin panel; the extension ID is now fixed.",
+   "Code reorganised into folders; the extension lives in extension/."
+  ],
+  "ru": [
+   "Импорт с YummyAnime: выбери файл экспорта списка, отметь, что смотришь сейчас, — остальное из «Смотрю» уйдёт в «В планах»; просмотренное, планы, ♥ и оценки перенесутся.",
+   "Избранное ♥: сердце на постере, кнопка в карточке тайтла и фильтр «только избранное».",
+   "Обновления без магазина: когда выходит новая версия, в попапе и дашборде появляется плашка с описанием изменений и кнопкой «Скачать».",
+   "После обновления один раз показывается, что нового.",
+   "Админ может опубликовать версию прямо из админ-панели; ID расширения теперь постоянный.",
+   "Код разложен по папкам, расширение лежит в папке extension/."
+  ]
+ }
+}

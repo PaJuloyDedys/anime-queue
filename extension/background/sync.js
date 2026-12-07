@@ -8,9 +8,9 @@
 //  - merge: newer updatedAt wins (last write wins); openTabId always stays local;
 //  - the same title saved on two devices under different ids is folded into one.
 
-import { SUPABASE } from './config.js';
-import { normUrl } from './store.js';
-import { t } from './i18n.js';
+import { SUPABASE } from '../shared/config.js';
+import { normUrl } from '../shared/store.js';
+import { t } from '../shared/i18n.js';
 
 const SES_KEY = 'syncSession';    // { access_token, refresh_token, expires_at, user: { id, email }, role }
 const META_KEY = 'syncMeta';      // { lastPushAt, lastPullAt (ISO), lastSyncAt, lastError }
@@ -101,6 +101,31 @@ async function rest(path, { method = 'GET', body, prefer } = {}) {
   if (!r.ok) throw new Error(t('Сервер відповів {n}:', { n: r.status }) + ' ' + (await r.text()).slice(0, 160));
   const txt = await r.text();
   return txt ? JSON.parse(txt) : null;
+}
+
+// --- releases (Supabase Storage + releases table) ---
+
+// Public read: works signed out, so a friend's install can check for updates.
+export async function latestRelease() {
+  const r = await fetch(`${SUPABASE.url}/rest/v1/releases?select=version,notes,file_path,published_at&order=published_at.desc&limit=1`, { headers: headers() });
+  if (!r.ok) throw new Error(t('Сервер відповів {n}:', { n: r.status }) + ' ' + (await r.text()).slice(0, 120));
+  return (await r.json())[0] || null;
+}
+
+export const publicFileUrl = path => `${SUPABASE.url}/storage/v1/object/public/releases/${path}`;
+
+// Admin only: storage and table policies check is_admin() on the server.
+export async function uploadRelease(path, bytes) {
+  const h = headers(await token());
+  h['Content-Type'] = 'application/zip';
+  h['x-upsert'] = 'true';
+  h['Cache-Control'] = 'max-age=60';
+  const r = await fetch(`${SUPABASE.url}/storage/v1/object/releases/${path}`, { method: 'POST', headers: h, body: bytes });
+  if (!r.ok) throw new Error(t('Не вдалося завантажити файл ({n}):', { n: r.status }) + ' ' + (await r.text()).slice(0, 160));
+}
+
+export async function saveRelease(row) {
+  await rest('releases?on_conflict=version', { method: 'POST', body: row, prefer: 'resolution=merge-duplicates,return=minimal' });
 }
 
 export async function loadRole() {

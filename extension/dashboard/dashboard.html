@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tsuzuki</title>
-<link rel="icon" href="icons/32.png">
-<script src="theme-boot.js"></script>
-<link rel="stylesheet" href="style.css">
+<link rel="icon" href="../assets/icons/32.png">
+<script src="../shared/theme-boot.js"></script>
+<link rel="stylesheet" href="../shared/style.css">
 <link rel="stylesheet" href="dashboard.css">
 </head>
 <body>
 <div class="layout">
   <aside class="side">
-    <a class="wordmark brand" href="?view=home"><img src="icons/48.png" alt="">Tsuzuki</a>
+    <a class="wordmark brand" href="?view=home"><img src="../assets/icons/48.png" alt="">Tsuzuki</a>
     <button class="primary add-btn" id="openAdd">+ Додати тайтли</button>
     <nav id="nav" aria-label="Розділи"></nav>
     <section class="stats" id="stats" aria-label="Статистика"></section>
@@ -27,6 +27,7 @@
       </div>
       <div class="ctrl" id="ctrl">
         <input id="q" type="search" placeholder="Пошук за назвою чи нотаткою  /" aria-label="Пошук">
+        <button class="fav-filter" id="favOnly" aria-pressed="false" title="Лише улюблені" aria-label="Лише улюблені">♥</button>
         <select id="genre" aria-label="Жанр"></select>
         <select id="sort" aria-label="Сортування">
           <option value="recent">Нещодавні</option>
@@ -38,6 +39,7 @@
         </select>
       </div>
     </header>
+    <section class="upd" id="upd" hidden></section>
     <div id="content"></div>
   </main>
 </div>

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_appName__",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "__MSG_appDesc__",
   "permissions": [
     "storage",
@@ -57,29 +57,29 @@
         "*://*.yummyanime.ru/*"
       ],
       "js": [
-        "content.js"
+        "content/content.js"
       ],
       "run_at": "document_idle"
     }
   ],
   "background": {
-    "service_worker": "background.js",
+    "service_worker": "background/background.js",
     "type": "module"
   },
   "action": {
-    "default_popup": "popup.html",
+    "default_popup": "popup/popup.html",
     "default_title": "__MSG_appName__",
     "default_icon": {
-      "16": "icons/16.png",
-      "32": "icons/32.png",
-      "48": "icons/48.png"
+      "16": "assets/icons/16.png",
+      "32": "assets/icons/32.png",
+      "48": "assets/icons/48.png"
     }
   },
   "icons": {
-    "16": "icons/16.png",
-    "32": "icons/32.png",
-    "48": "icons/48.png",
-    "128": "icons/128.png"
+    "16": "assets/icons/16.png",
+    "32": "assets/icons/32.png",
+    "48": "assets/icons/48.png",
+    "128": "assets/icons/128.png"
   },
   "commands": {
     "park-tab": {
@@ -89,5 +89,6 @@
       "description": "__MSG_cmdPark__"
     }
   },
-  "default_locale": "en"
+  "default_locale": "en",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAy0lMLGYu9JJg74NImeko5qrTCa2zCqeUTIyexi9iYgOfzw49wbyDykMCKuACKR3FFfmq+03LJKCHKrhof0ERsLgIU9d4/NEhTq5z7otVV4ua8L8lUsDpceRVtve2Mc0MH5V/yO8z1G1RlKeFIQxgSCYR95MLH3zLrENJCghZhnd2wsbwJX2BMPV/lZjSE75Zq/M/T8LeSC1sVKca/rS1qdLXavZhEFhNAv/agTrhh2i+2F3y9yhxLBqZUwajW7EG6rR5bXdHUywSAvS5qruETc2B1o0Fx0NMmcH/3e1b9c8fsqQAwBRWrVZIZLXebvdyY/0kJLstdeBHf8jJ5j6d/QIDAQAB"
 }

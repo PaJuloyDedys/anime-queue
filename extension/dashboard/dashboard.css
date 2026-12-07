@@ -300,3 +300,25 @@ dialog .field { display: grid; gap: 6px; color: var(--muted); font-size: 13px; m
 .tools button span { font-size: 12px; color: var(--muted); font-weight: 400; line-height: 1.4; }
 .tools button:disabled { opacity: .45; cursor: not-allowed; }
 .card > :last-child, .card .lead:last-child { margin-bottom: 0; }
+.relnotes { margin: 0 0 12px; font-size: 13px; }
+.relnotes summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+.relnotes ul { margin: 6px 0 0; padding-left: 20px; line-height: 1.55; }
+
+/* favourites */
+.tag.fav { background: #e8484d; color: #fff; }
+.hero-acts { display: flex; gap: 8px; align-items: center; }
+.fav-btn, .fav-filter { width: 38px; height: 38px; padding: 0; display: grid; place-items: center; font-size: 17px; color: var(--muted); }
+.fav-btn[aria-pressed="true"], .fav-filter[aria-pressed="true"] { color: #fff; background: #e8484d; border-color: #e8484d; }
+
+/* YummyAnime import */
+dialog.ym { width: min(640px, 94vw); max-height: 88vh; }
+dialog.ym form { display: flex; flex-direction: column; gap: 10px; max-height: calc(88vh - 40px); }
+.ym-map { margin: 0; padding-left: 18px; line-height: 1.7; font-size: 13.5px; }
+.ym-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ym-tools input { flex: 1; min-width: 160px; }
+.ym-tools span { color: var(--muted); font-size: 13px; }
+.ym-list { overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; padding: 4px; min-height: 160px; flex: 1; }
+.ym-list label { display: flex; gap: 9px; align-items: center; padding: 6px 8px; border-radius: 7px; cursor: pointer; font-size: 13.5px; }
+.ym-list label:hover { background: var(--accent-soft); }
+.ym-list input { width: auto; flex: none; }
+.ym-list .fav { color: #e8484d; font-style: normal; }

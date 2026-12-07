@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.1.0 - 2026-12-07
+- Import from YummyAnime: pick the list export (JSON) in *Settings → Data*. Completed and Planned carry over as they are; for "Watching" you tick what you really watch now, the rest goes to Planned. Favourites and scores come along; titles already in Tsuzuki keep their list. Titles are looked up by their YummyAnime id, with posters and episode counts.
+- Favourites ♥: heart on posters, a toggle in the title card, and a "favourites only" filter in lists.
+- Distribution without the Chrome Web Store: the admin panel has a *Releases* card. "Publish" packs the installed extension into a zip, uploads it to a public Supabase Storage bucket and records the version with its notes. Every install checks for a newer version every 6 hours and shows a banner with what changed, a download link and update steps; "Later" hides it until the next version. After an update, "What's new" is shown once.
+- Fixed extension ID (`key` in the manifest), so reinstalling from any folder keeps the same ID.
+- New repository layout: the extension lives in `extension/` (background, content, popup, dashboard, shared, assets), tools in `tools/`, database in `supabase/`.
+- GitHub releases: a workflow creates the tag and release with notes and the zip whenever the version changes; run it by hand with *backfill* to release older versions.
+- Admin panel: the QA explanation is now one line.
+- Database: run `supabase/upgrade-2.1-releases.sql` once.
+
 ## 2.0.1 - 2026-12-07
 - Toolbar icon: the watching count moved off the red ticket into a small white pill in the bottom-right corner (green "+1" right after an add); notifications are an orange dot in the top-right corner instead of a bell.
 - The ticket icon now also sits next to the Tsuzuki wordmark in the dashboard and popup.

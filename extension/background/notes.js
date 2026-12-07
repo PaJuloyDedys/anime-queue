@@ -9,7 +9,7 @@
 // The toolbar icon shows a small bell while there is anything active, and wiggles once when
 // something new arrives.
 
-import { newEpisodes, normUrl } from './store.js';
+import { newEpisodes, normUrl } from '../shared/store.js';
 
 const KEY = 'notes';
 const DAY = 24 * 3600 * 1000;

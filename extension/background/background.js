@@ -1,9 +1,10 @@
-import { getState, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate, newEpisodes, cleanTitle } from './store.js';
-import { isAnimeUrl, isTitleUrl, ANIME_MATCHES, YUMMY_HOST } from './sites.js';
+import { getState, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate, newEpisodes, cleanTitle } from '../shared/store.js';
+import { isAnimeUrl, isTitleUrl, ANIME_MATCHES, YUMMY_HOST } from '../shared/sites.js';
 import * as Sync from './sync.js';
 import * as Notes from './notes.js';
-import { t, setLang } from './i18n.js';
+import { t, setLang } from '../shared/i18n.js';
 import { setToolbarIcon } from './icon.js';
+import * as Release from './release.js';
 
 // Minimum time a title page must stay open to be auto-added when its tab is closed.
 // Only guards against accidental clicks.
@@ -164,7 +165,10 @@ async function fetchMeta(url) {
   const r = await fetch(`${s.origin}/api/anime/${encodeURIComponent(s.slug)}`, { credentials: 'omit' });
   if (!r.ok) throw new Error('API ' + r.status);
   const a = (await r.json()).response;
-  if (!a) return null;
+  return a ? parseMeta(a) : null;
+}
+
+function parseMeta(a) {
   const ep = a.episodes || {};
   const count = Number(ep.count) || 0;
   let aired = Number(ep.aired) || 0;
@@ -465,13 +469,29 @@ async function dailyBackup() {
 }
 
 chrome.alarms.onAlarm.addListener(a => { if (a.name === 'backup') dailyBackup(); });
+chrome.alarms.onAlarm.addListener(a => { if (a.name === 'update') Release.checkForUpdate().catch(() => {}); });
+
+// Update banner data for popup and dashboard: a newer published version (not dismissed),
+// and the "what's new" card shown once after this install was updated.
+async function updateStatus() {
+  const update = await Release.getUpdate();
+  const { whatsNew } = await chrome.storage.local.get('whatsNew');
+  const notes = await Release.bundledNotes();
+  const available = update.available && Release.cmp(update.available.version, Release.version()) > 0 ? update.available : null;
+  return {
+    current: Release.version(), latest: update.latest || '', checkedAt: update.checkedAt || 0, error: update.error || '',
+    available, dismissed: update.dismissed || '',
+    whatsNew: whatsNew ? { ...whatsNew, notes: notes[whatsNew.to] || null } : null,
+    localNotes: notes[Release.version()] || null
+  };
+}
 
 
 // After install/update, inject the episode tracker into already open YummyAnime tabs.
 async function injectIntoOpenTabs() {
   const tabs = await chrome.tabs.query({ url: chrome.runtime.getManifest().content_scripts[0].matches });
   for (const t of tabs) {
-    chrome.scripting.executeScript({ target: { tabId: t.id }, files: ['content.js'] }).catch(() => {});
+    chrome.scripting.executeScript({ target: { tabId: t.id }, files: ['content/content.js'] }).catch(() => {});
   }
 }
 
@@ -799,7 +819,10 @@ async function cleanupLegacy() {
   });
 }
 
-chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
+  if (reason === 'update' && previousVersion && Release.cmp(Release.version(), previousVersion) > 0) {
+    await chrome.storage.local.set({ whatsNew: { from: previousVersion, to: Release.version() } });
+  }
   if (reason === 'update') {
     const { settings } = await chrome.storage.local.get('settings');
     if (settings && !settings.lang) await chrome.storage.local.set({ settings: { ...settings, lang: 'uk' } });
@@ -815,9 +838,11 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   chrome.alarms.create('backup', { periodInMinutes: 360 });
   chrome.alarms.create('sync', { periodInMinutes: 30 });
   chrome.alarms.create('notes', { periodInMinutes: 30 });
+  chrome.alarms.create('update', { periodInMinutes: 360 });
   refreshIcon();
   refreshMeta();
   syncNow('install').catch(() => {});
+  Release.checkForUpdate().catch(() => {});
 });
 chrome.runtime.onStartup.addListener(async () => {
   await reconcile();
@@ -825,8 +850,10 @@ chrome.runtime.onStartup.addListener(async () => {
   chrome.alarms.create('backup', { periodInMinutes: 360 });
   chrome.alarms.create('sync', { periodInMinutes: 30 });
   chrome.alarms.create('notes', { periodInMinutes: 30 });
+  chrome.alarms.create('update', { periodInMinutes: 360 });
   refreshIcon();
   dailyBackup();
+  Release.checkForUpdate().catch(() => {});
   refreshMeta();
   syncNow('startup').catch(() => {});
 });
@@ -867,7 +894,65 @@ async function addUrl(url, title, status = 'watching') {
   });
 }
 
-const EDITABLE = ['title', 'status', 'total', 'note', 'poster', 'url', 'myRating', 'review', 'ratePromptDismissed'];
+const EDITABLE = ['title', 'status', 'total', 'note', 'poster', 'url', 'myRating', 'review', 'ratePromptDismissed', 'fav'];
+
+// --- Import from a YummyAnime list export ---
+// entries: [{ yaId, title, status, fav, score }], status already mapped to ours by the dashboard.
+// Titles are looked up by their YummyAnime id to get the page URL and metadata.
+// Titles already in Tsuzuki keep their list; they only gain the heart and a missing score.
+
+async function importYummy(entries) {
+  await makeBackup('before-import');
+  const origin = await yummyOrigin();
+  const queue = entries.map((e, i) => ({ ...e, i }));
+  const found = [];
+  let done = 0;
+  const progress = () => chrome.storage.session.set({ importProgress: { done, total: entries.length } });
+  progress();
+  async function worker() {
+    while (queue.length) {
+      const e = queue.shift();
+      let a = null;
+      try {
+        const r = await fetch(`${origin}/api/anime/${encodeURIComponent(e.yaId)}`, { credentials: 'omit' });
+        if (r.ok) a = (await r.json()).response || null;
+      } catch {}
+      found.push({ e, a });
+      done++;
+      if (done % 4 === 0 || done === entries.length) progress();
+    }
+  }
+  await Promise.all([1, 2, 3, 4].map(worker));
+  found.sort((x, y) => x.e.i - y.e.i);
+
+  const res = { added: 0, updated: 0, failed: [] };
+  await mutate(items => {
+    const now = Date.now();
+    for (const { e, a } of found) {
+      if (!a?.anime_url) { res.failed.push(e.title); continue; }
+      const url = `${origin}/catalog/item/${a.anime_url}`;
+      const ex = items.find(i => normUrl(i.url) === normUrl(url));
+      if (ex) {
+        if (e.fav) ex.fav = true;
+        if (e.score && !ex.myRating) ex.myRating = e.score;
+        res.updated++;
+        continue;
+      }
+      const meta = parseMeta(a);
+      const it = newItem({
+        title: meta.title || e.title, url, lastUrl: url, status: STATUSES[e.status] ? e.status : 'planned',
+        fav: !!e.fav, myRating: e.score || 0, importedFrom: 'yummyanime', addedAt: now - e.i, statusAt: now,
+        ratePromptDismissed: true   // don't ask to rate a hundred finished titles at once
+      });
+      applyMeta(it, meta);
+      if (it.status === 'done' && it.total) setWatched(it, Array.from({ length: it.total }, (_, k) => k + 1));
+      items.push(it);
+      res.added++;
+    }
+  });
+  await chrome.storage.session.remove('importProgress');
+  return res;
+}
 
 async function handle(msg, sender) {
   switch (msg.type) {
@@ -880,6 +965,7 @@ async function handle(msg, sender) {
     case 'park-all': return parkAll();
     case 'open': return openItem(msg.id);
     case 'add-url': return addUrl(msg.url, msg.title, msg.status);
+    case 'import-yummy': return importYummy(msg.entries || []);
     case 'update': return mutate(items => {
       const it = items.find(i => i.id === msg.id);
       if (!it) return;
@@ -970,6 +1056,12 @@ async function handle(msg, sender) {
     }
     case 'diag': if (!canAdmin(await role())) throw new Error(t('Лише для адміна')); return diagnostics();
     case 'qa': return qaAction(msg.kind);
+    case 'update-status': return updateStatus();
+    case 'release-links': return { latestUrl: Sync.publicFileUrl('tsuzuki-latest.zip') };
+    case 'update-check': await Release.checkForUpdate(); return updateStatus();
+    case 'update-dismiss': await Release.dismissUpdate(msg.version); return {};
+    case 'whats-new-seen': await chrome.storage.local.remove('whatsNew'); return {};
+    case 'publish': if ((await role()) !== 'admin') throw new Error(t('Лише для адміна')); return Release.publish();
     case 'sign-up':
     case 'sign-in': {
       await makeBackup('before-sign-in');
@@ -1021,7 +1113,7 @@ async function handle(msg, sender) {
     }
     case 'refresh-meta': return refreshMeta({ force: !!msg.force, ids: msg.ids || null });
     case 'open-dashboard': {
-      const base = chrome.runtime.getURL('dashboard.html');
+      const base = chrome.runtime.getURL('dashboard/dashboard.html');
       const url = msg.id ? `${base}?view=all&id=${msg.id}` : msg.list ? `${base}?view=${msg.list}` : base;
       const [t] = await chrome.tabs.query({ url: base + '*' });
       if (t) { await chrome.tabs.update(t.id, { active: true, url }); await chrome.windows.update(t.windowId, { focused: true }); }

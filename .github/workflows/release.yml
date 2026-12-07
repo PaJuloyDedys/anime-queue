@@ -1,0 +1,31 @@
+# Tags and GitHub releases are created here, from extension/CHANGELOG.md, whenever the
+# manifest version changes on main. Run it by hand with "backfill" to release older versions.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: ['extension/manifest.json', 'extension/CHANGELOG.md']
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: Also create releases for older CHANGELOG versions
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: File list is current
+        run: python3 tools/build-files.py --check
+      - name: Create tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/github-release.py ${{ (github.event_name == 'workflow_dispatch' && inputs.backfill) && '--backfill' || '' }}

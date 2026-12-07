@@ -1,7 +1,8 @@
-import { getState, normUrl, cleanTitle, touched, isStale, ago, esc, send, stripHtml, progressText, resumeEpisode, newEpisodes, untilText, ICONS } from './store.js';
-import { isAnimeUrl, isTitleUrl } from './sites.js';
-import { applyTheme } from './theme.js';
-import { t, plural, setLang, getLang, translateDom } from './i18n.js';
+import { renderUpdate } from '../shared/update-ui.js';
+import { getState, normUrl, cleanTitle, touched, isStale, ago, esc, send, stripHtml, progressText, resumeEpisode, newEpisodes, untilText, ICONS } from '../shared/store.js';
+import { isAnimeUrl, isTitleUrl } from '../shared/sites.js';
+import { applyTheme } from '../shared/theme.js';
+import { t, plural, setLang, getLang, translateDom } from '../shared/i18n.js';
 
 translateDom();
 
@@ -465,3 +466,5 @@ chrome.storage.onChanged.addListener((ch) => {
 [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
 refreshAcct();
 loadNotes();
+
+renderUpdate($('upd'), { compact: true });

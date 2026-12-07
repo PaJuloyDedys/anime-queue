@@ -4,7 +4,7 @@
 
 A Chrome extension that keeps your anime tabs in a queue, tracks which episodes you have watched, and tells you when new ones air. Built around [YummyAnime](https://yummyani.me), with basic support for other anime sites.
 
-Current version: **2.0.1**. See [CHANGELOG.md](CHANGELOG.md) for the history.
+Current version: **2.1.0**. See [CHANGELOG.md](extension/CHANGELOG.md) for the history.
 
 > The interface is available in English, Ukrainian and Russian (Settings → Appearance → Language). Code, comments and docs are in English.
 
@@ -24,14 +24,23 @@ Current version: **2.0.1**. See [CHANGELOG.md](CHANGELOG.md) for the history.
 - **Backups.** Daily automatic snapshots (last 10 kept), restore in one click, JSON export and import.
 - **Roles and admin panel.** Regular users see only the safe settings (account, appearance, lists, export). The admin and the QA account get an admin panel with diagnostics, import, backups, sites, the user list and test tools.
 
-## Install (developer mode)
+## Install
 
-1. Download or clone this repository.
-2. Open `chrome://extensions` and enable **Developer mode**.
-3. Click **Load unpacked** and select the repository folder.
-4. Pin the extension. Shortcut `Alt+Shift+S` parks the current tab.
+**From a release link (friends).** Ask the admin for the link (Admin panel → Releases → *Copy link for a friend*; it always points to the newest zip).
+1. Download the zip and unzip it somewhere permanent, e.g. `Documents/Tsuzuki`.
+2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the `Tsuzuki` folder.
+3. Pin the extension. Shortcut `Alt+Shift+S` parks the current tab.
 
-To update: pull the latest version, then press the reload button on the extension card. Open YummyAnime tabs are picked up automatically.
+When a new version is published, the popup and dashboard show a banner with the changes. Download the zip, unzip it over the same folder and press ⟳ on the extension card. Your list stays: it is in your account, and the extension ID never changes.
+
+**From the repository (development).** Clone it and load the `extension/` folder the same way. After `git pull`, press ⟳.
+
+## Publishing a version
+
+1. Bump `version` in `extension/manifest.json`, add a section to `extension/CHANGELOG.md` and the notes to `extension/release-notes.json` (en/uk/ru; this is what users see in the banner).
+2. Run `python3 tools/build-files.py` if files were added or moved.
+3. Commit and push. The *Release* workflow tags the commit and creates the GitHub release with the zip.
+4. Reload the extension, open Admin panel → Releases → **Publish**. Every install sees the update within 6 hours (or at once via *Check for updates*).
 
 ## Supported sites
 
@@ -55,28 +64,30 @@ The first account to sign up becomes `admin`. To test without cluttering the adm
 
 ## Project structure
 
-| File | Purpose |
-| --- | --- |
-| `manifest.json` | Extension manifest (MV3) |
-| `background.js` | Service worker: data queue, tab tracking, auto-add, YummyAnime API |
-| `content.js` | Episode tracking on YummyAnime title pages |
-| `popup.html/js` | Toolbar popup |
-| `dashboard.html/css/js` | Dashboard page |
-| `store.js` | Shared data helpers and UI fragments |
-| `notes.js` | Notifications and the toolbar bell |
-| `icon.js` | Toolbar icon drawn in code: ticket, count pill, +1 flash, notification dot |
-| `i18n.js`, `locales/`, `_locales/` | Interface languages; the Ukrainian source text is the key, `locales/<lang>.js` holds translations |
-| `theme.js`, `theme-boot.js` | Themes, colour modes, seasonal particles; theme applied before first paint |
-| `sites.js` | Anime site pool and URL rules |
-| `sync.js`, `config.js`, `supabase/schema.sql` | Supabase accounts, sync and database schema |
-| `style.css`, `fonts/`, `icons/` | Shared styles, Onest and Unbounded fonts (SIL OFL), icons |
+```
+extension/                 the extension itself (load this folder)
+  manifest.json            MV3 manifest; `key` pins the extension ID
+  background/              service worker: data queue, tabs, auto-add, sync, notifications, toolbar icon, releases
+  content/                 episode tracking on YummyAnime pages
+  popup/                   toolbar popup
+  dashboard/               dashboard page, settings, admin panel, YummyAnime import
+  shared/                  helpers, site pool, themes, i18n, update banner, Supabase config, styles
+    locales/               en and ru dictionaries (the Ukrainian source text is the key)
+  assets/                  fonts (SIL OFL) and icons
+  _locales/                extension name and description per language
+  CHANGELOG.md, release-notes.json, files.json
+supabase/                  schema.sql (full) and upgrade-*.sql for existing projects
+tools/                     build-files.py, github-release.py, make-icons.py
+docs/                      SUPABASE.md
+.github/workflows/         release.yml
+```
 
 ## Versioning
 
-Versions follow `MAJOR.MINOR.PATCH`. Every release bumps `manifest.json`, gets a `CHANGELOG.md` entry and a git tag `vX.Y.Z`.
+Versions follow `MAJOR.MINOR.PATCH`. Every release bumps `extension/manifest.json`, gets a `CHANGELOG.md` entry and release notes; the workflow adds the git tag `vX.Y.Z`.
 
 ## Adding a language
 
-1. Copy `locales/en.js` to `locales/<code>.js` and translate the values (keys stay Ukrainian).
+1. Copy `extension/shared/locales/en.js` to `extension/shared/locales/<code>.js` and translate the values (keys stay Ukrainian).
 2. Import it in `i18n.js`, add it to `DICTS` and to `LANGS`, and add plural forms to `FORMS`.
 3. Add `_locales/<code>/messages.json` for the extension name and description, and the chip strings in `content.js`.

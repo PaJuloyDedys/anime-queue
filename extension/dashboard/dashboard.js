@@ -1,9 +1,11 @@
+import { renderUpdate } from '../shared/update-ui.js';
+import { parseExport, openImport } from './import-yummy.js';
 import {
   getState, touched, isStale, ago, esc, send, STATUSES, stripHtml, progressText, resumeEpisode,
   newEpisodes, untilText, hoursText, ICONS
-} from './store.js';
-import { THEMES, MODES, SEASONS, SEASON_NAMES, applyTheme, resolveTheme, resolveSeason, seasonOf, startSeason, recolorSeason } from './theme.js';
-import { t, plural, setLang, getLang, translateDom, locale, LANGS } from './i18n.js';
+} from '../shared/store.js';
+import { THEMES, MODES, SEASONS, SEASON_NAMES, applyTheme, resolveTheme, resolveSeason, seasonOf, startSeason, recolorSeason } from '../shared/theme.js';
+import { t, plural, setLang, getLang, translateDom, locale, LANGS } from '../shared/i18n.js';
 
 translateDom();
 
@@ -105,7 +107,7 @@ function tile(it) {
   el.innerHTML = `
     <div class="cover">
       ${it.poster ? `<img src="${esc(it.poster)}" alt="" loading="lazy">` : `<div class="ph">${esc((it.title || '?')[0].toUpperCase())}</div>`}
-      <div class="badges">${it.myRating ? `<span class="tag mine" title="${t('Моя оцінка')}">★ ${it.myRating}</span>` : ''}${chipsHtml(it)}${isStale(it, state.settings) ? `<span class="tag plain">${t('давно не відкривав')}</span>` : ''}</div>
+      <div class="badges">${it.fav ? `<span class="tag fav" title="${t('Улюблене')}">♥</span>` : ''}${it.myRating ? `<span class="tag mine" title="${t('Моя оцінка')}">★ ${it.myRating}</span>` : ''}${chipsHtml(it)}${isStale(it, state.settings) ? `<span class="tag plain">${t('давно не відкривав')}</span>` : ''}</div>
       ${it.status === 'deleted' ? '' : `<button class="play" data-a="play" title="${it.openTabId ? t('Перейти до вкладки') : `${t('Продовжити з серії')} ${next}`}" aria-label="${t('Продовжити з серії')} ${next}">${ICONS.play}</button>`}
       <div class="shade">${stripHtml(it, { max: 40 })}<span>${it.status === 'deleted' ? '' : caughtUp(it) ? t('усе, що вийшло, переглянуто') : `${t('далі серія')} ${next}`}</span></div>
     </div>
@@ -231,10 +233,12 @@ function renderList(box) {
   const genre = $('genre').value;
   if (q) list = list.filter(i => i.title.toLowerCase().includes(q) || (i.note || '').toLowerCase().includes(q));
   if (genre) list = list.filter(i => (i.meta?.genres || []).includes(genre));
+  const favOnly = $('favOnly').getAttribute('aria-pressed') === 'true';
+  if (favOnly) list = list.filter(i => i.fav);
   list = [...list].sort(view === 'deleted' ? (a, b) => (b.deletedAt || 0) - (a.deletedAt || 0) : sorter($('sort').value));
 
   if (!list.length) {
-    box.innerHTML = `<div class="empty">${q || genre ? t('Нічого не знайдено.') : view === 'deleted' ? t('Видалених немає.') : t('Тут поки порожньо.')}</div>`;
+    box.innerHTML = `<div class="empty">${q || genre || favOnly ? t('Нічого не знайдено.') : view === 'deleted' ? t('Видалених немає.') : t('Тут поки порожньо.')}</div>`;
     return;
   }
   tilesHtmlInto(box, list);
@@ -297,7 +301,8 @@ function renderDrawer() {
         <div class="t" contenteditable="plaintext-only" spellcheck="false" title="${t('Клікни, щоб перейменувати')}">${esc(it.title)}</div>
         <div class="chips">${chipsHtml(it, { full: true })}</div>
         ${del ? `<button class="primary" data-a="restore">${t('Повернути зі «Видалених»')}</button>`
-          : `<button class="primary" data-a="open">${it.openTabId ? t('Перейти до вкладки') : caughtUp(it) ? t('Відкрити сторінку') : `${t('Продовжити з серії')} ${next}`}</button>`}
+          : `<div class="hero-acts"><button class="primary" data-a="open">${it.openTabId ? t('Перейти до вкладки') : caughtUp(it) ? t('Відкрити сторінку') : `${t('Продовжити з серії')} ${next}`}</button>
+             <button class="fav-btn" data-a="fav" aria-pressed="${!!it.fav}" title="${it.fav ? t('Прибрати з улюбленого') : t('В улюблене')}" aria-label="${t('Улюблене')}">♥</button></div>`}
       </div>
     </div>
     <div class="sec">
@@ -382,6 +387,7 @@ $('drawer').addEventListener('click', async e => {
     toast(`${t('Додано в «В планах»:')} ${b.dataset.title}`);
   }
   if (b.dataset.a === 'open') send({ type: 'open', id: it.id });
+  if (b.dataset.a === 'fav') { await upd(it.id, { fav: !it.fav }); toast(it.fav ? t('Прибрано з улюбленого') : t('Додано в улюблене')); }
   if (b.dataset.a === 'restore') {
     const r = await send({ type: 'restore', id: it.id });
     toast(`${t('Повернуто в «')}${STATUSES[r.item.status]}»`, () => send({ type: 'delete', id: it.id }));
@@ -474,6 +480,9 @@ async function renderSettings(box) {
       <h2>${t('Дані')}</h2>
       <div class="row"><div><b>${t('Експорт')}</b><p>${t('Увесь список з прогресом, нотатками й даними про тайтли в одному файлі JSON.')}</p></div>
         <div class="btns"><button class="primary" id="export">${t('Експортувати')}</button></div></div>
+      <div class="row"><div><b>${t('Імпорт з YummyAnime')}</b><p>${t('Перенеси свої списки з профілю YummyAnime: файл JSON з експорту списку. Перед імпортом обереш, що дивишся зараз.')}</p></div>
+        <div class="btns"><button id="ymImport">${t('Обрати файл')}</button></div></div>
+      <input type="file" id="ymFile" accept="application/json,.json" hidden>
       ${isStaff() ? `<p class="lead"><button class="link" id="toAdmin">${t('Імпорт, резервні копії й сайти — в адмін-панелі')}</button></p>` : ''}
     </section>
 
@@ -516,12 +525,31 @@ const QA_TOOLS = [
   ['wipe', t('Очистити список QA'), t('Видаляє всі тайтли цього акаунта.')]
 ];
 
+function releaseCard(r) {
+  const notes = r.localNotes ? (r.localNotes[getLang()] || r.localNotes.en || []) : [];
+  const published = r.latest && r.latest === r.current;
+  const newer = r.latest && !published && r.latest.localeCompare(r.current, undefined, { numeric: true }) > 0;
+  return `<section class="card">
+      <h2>${t('Релізи')}</h2>
+      <p class="lead">${t('Публікація пакує цю версію розширення в zip, кладе в сховище Supabase і показує всім користувачам плашку оновлення з описом змін.')}</p>
+      <div class="diag">${kv(t('Ця версія'), esc(r.current))}${kv(t('Опублікована'), esc(r.latest || '—'))}</div>
+      ${notes.length ? `<details class="relnotes" open><summary>${t('Опис змін для {v}', { v: esc(r.current) })}</summary><ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>`
+        : `<p class="auth-error">${t('Немає опису змін для {v} у release-notes.json', { v: esc(r.current) })}</p>`}
+      ${newer ? `<p class="auth-error">${t('Опублікована версія новіша за цю. Онови своє розширення перед публікацією.')}</p>` : ''}
+      <div class="btns">
+        <button class="primary" id="publish" ${!notes.length || newer ? 'disabled' : ''} data-again="${published ? 1 : ''}">${published ? t('Опублікувати {v} ще раз', { v: esc(r.current) }) : t('Опублікувати {v}', { v: esc(r.current) })}</button>
+        <button id="copyLink" ${r.latest ? '' : 'disabled'}>${t('Скопіювати посилання для друга')}</button>
+        <button id="checkUpd">${t('Перевірити оновлення')}</button>
+      </div>
+    </section>`;
+}
+
 function kv(label, value) { return `<div><span>${label}</span><b>${value}</b></div>`; }
 
 async function renderAdmin(box) {
   if (!isStaff()) { box.innerHTML = `<div class="empty">${t('Немає доступу. Адмін-панель доступна лише адміну та QA-акаунту.')}</div>`; return; }
-  let diag, backups = [];
-  try { [diag, { backups = [] }] = await Promise.all([send({ type: 'diag' }), send({ type: 'backups-list' })]); }
+  let diag, backups = [], rel = {};
+  try { [diag, { backups = [] }, rel] = await Promise.all([send({ type: 'diag' }), send({ type: 'backups-list' }), send({ type: 'update-status' })]); }
   catch (x) { box.innerHTML = `<div class="empty">${esc(x.message)}</div>`; return; }
   const s = state.settings;
   const qa = acct.role === 'qa';
@@ -553,11 +581,11 @@ async function renderAdmin(box) {
 
     </div>
     <div class="col">
+    ${acct.role === 'admin' ? releaseCard(rel) : ''}
     <section class="card">
       <h2>${t('Тестові події')}</h2>
       ${qa ? `<p class="lead">${t('Це QA-акаунт: події створюються в його власному списку й синхронізуються лише в нього.')}</p>`
-        : `<div class="qa-note"><b>${t('Тестові дані — лише в QA-акаунті')}</b>
-          <p>${t('Щоб не засмічувати свій список, створи окремий акаунт для тестів. Вийди, натисни «Створити акаунт» з іншою поштою, потім знову увійди як адмін і признач йому роль «QA» в таблиці «Користувачі». Після входу в QA-акаунт тут з’являться кнопки подій. Як адмін ти можеш лише переглянути анімації іконки.')}</p></div>`}
+        : `<p class="lead">${t('Події з даними доступні лише в QA-акаунті.')}</p>`}
       <div class="tools">
         <button data-qa="flash"><b>${t('«+1» на іконці')}</b><span>${t('Зелений спалах, як після автододавання.')}</span></button>
         <button data-qa="bell"><b>${t('Сповіщення на іконці')}</b><span>${t('Помаранчева крапка в правому верхньому куті.')}</span></button>
@@ -665,8 +693,29 @@ async function onSettingsClick(e) {
     return render(true);
   }
   if (b.id === 'toAdmin') return go('admin');
+  if (b.id === 'publish') {
+    if (b.dataset.again && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = t('Точно? Натисни ще раз'); return; }
+    b.disabled = true; b.textContent = t('Публікую…');
+    try {
+      const r = await send({ type: 'publish' });
+      toast(t('Опубліковано {v}, {kb} KB', { v: r.version, kb: Math.round(r.size / 1024) }));
+    } catch (x) { toast(t('Не вдалося:') + ' ' + x.message); }
+    return render(true);
+  }
+  if (b.id === 'copyLink') {
+    const { latestUrl } = await send({ type: 'release-links' });
+    await navigator.clipboard.writeText(latestUrl);
+    return toast(t('Посилання скопійовано. Воно завжди веде на найновішу версію.'));
+  }
+  if (b.id === 'checkUpd') {
+    const r = await send({ type: 'update-check' });
+    toast(r.error ? t('Не вдалося:') + ' ' + r.error : r.available ? t('Є новіша версія {v}', { v: r.available.version }) : t('Це найновіша версія'));
+    renderUpdate($('upd'));
+    return render(true);
+  }
   if (b.dataset.qa) return qaClick(b);
   if (b.id === 'export') return exportJson();
+  if (b.id === 'ymImport') return $('ymFile').click();
   if (b.id === 'import') return $('file').click();
   if (b.id === 'backupNow') { await send({ type: 'backup-now' }); toast(t('Копію зроблено')); return render(true); }
   if (b.id === 'refresh') {
@@ -746,6 +795,14 @@ $('content').addEventListener('change', async e => {
     await send({ type: 'settings', settings: { customSites: el.value.split(/\s+/).map(s => s.trim()).filter(Boolean) } });
     toast(t('Список сайтів збережено'));
   }
+  if (el.id === 'ymFile') {
+    const f = el.files[0];
+    el.value = '';
+    if (!f) return;
+    try { openImport(parseExport(JSON.parse(await f.text())), { toast, onDone: () => render(true) }); }
+    catch (err) { toast(t('Не вдалося прочитати файл:') + ' ' + err.message); }
+    return;
+  }
   if (el.id === 'file') {
     const f = el.files[0];
     if (!f) return;
@@ -806,6 +863,11 @@ $('nav').addEventListener('click', e => {
 });
 $('q').addEventListener('input', () => render(true));
 $('genre').addEventListener('change', () => render(true));
+$('favOnly').addEventListener('click', e => {
+  const b = e.currentTarget;
+  b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+  render(true);
+});
 $('sort').addEventListener('change', () => { try { localStorage.setItem('sort', $('sort').value); } catch {} render(true); });
 try { const s = localStorage.getItem('sort'); if (s) $('sort').value = s; } catch {}
 
@@ -837,3 +899,5 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => reco
 await render(true);
 if (params.get('id') && byId(params.get('id'))) openDrawer(params.get('id'));
 setInterval(() => render(), 60000);
+
+renderUpdate($('upd'));
