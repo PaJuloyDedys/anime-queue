@@ -24,6 +24,7 @@ const progress = p => !p ? `<span class="muted">${t('ще не почав')}</sp
 
 export async function renderFriends(box, header) {
   const p = params();
+  box.innerHTML = `<div class="empty">${t('Завантажую…')}</div>`;   // network-backed: never a blank page
   try {
     if (p.get('friend')) return await friendPage(box, header, p.get('friend'));
     if (p.get('list')) return await listPage(box, header, p.get('list'));
