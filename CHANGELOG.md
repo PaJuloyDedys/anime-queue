@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.1 - 2026-12-07
+- Red toolbar icon in YummyAnime coral; the badge shows how many titles you are watching (dark badge, the tooltip also mentions new episodes).
+- Episode strip redesign: gaps scale with the episode count, the current episode has an inner ring instead of an outer one, so cells no longer run into each other.
+
 ## 1.7.0 - 2026-12-07
 - YummyAnime on any of its domains, including the new `yummy-ani.me`: episode tracking, API data and auto-add work there again. The same title on different YummyAnime domains counts as one item.
 - Auto-add rules simplified: a title is added only when its tab is closed (the title that tab showed at that moment). Moving to another page in the same tab, including the site's "random anime" button, adds nothing.

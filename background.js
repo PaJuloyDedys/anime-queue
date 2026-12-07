@@ -39,12 +39,16 @@ function mutate(fn, opts = {}) {
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-// Toolbar badge: number of "watching" titles that got new, unwatched episodes.
+// Toolbar badge: how many titles are in "Watching"; the tooltip also mentions new episodes.
 function updateBadge(items) {
-  const n = items.filter(i => i.status === 'watching' && newEpisodes(i) > 0).length;
-  chrome.action.setBadgeText({ text: n ? String(n) : '' });
-  chrome.action.setBadgeBackgroundColor({ color: '#d6453d' });
-  chrome.action.setTitle({ title: n ? `Аніме-черга: нові серії в ${n} тайтл(ах)` : 'Аніме-черга' });
+  const watching = items.filter(i => i.status === 'watching');
+  const fresh = watching.filter(i => newEpisodes(i) > 0).length;
+  chrome.action.setBadgeText({ text: watching.length ? String(watching.length) : '' });
+  chrome.action.setBadgeBackgroundColor({ color: '#2f2f2f' });
+  chrome.action.setBadgeTextColor?.({ color: '#ffffff' });
+  chrome.action.setTitle({
+    title: `Аніме-черга: дивлюсь ${watching.length}` + (fresh ? `, нові серії в ${fresh}` : '')
+  });
 }
 
 
