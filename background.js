@@ -130,7 +130,9 @@ async function fetchMeta(url) {
   if (!a) return null;
   const ep = a.episodes || {};
   const count = Number(ep.count) || 0;
-  const aired = Number(ep.aired) || 0;
+  let aired = Number(ep.aired) || 0;
+  // The API sometimes reports aired=0 for finished shows: treat them as fully aired.
+  if (!aired && a.anime_status?.alias === 'released') aired = count;
   return {
     title: a.title || '',
     poster: absUrl(a.poster?.big || a.poster?.medium || a.poster?.fullsize),
@@ -392,7 +394,7 @@ async function onProgress(msg, tab) {
       if (it) setWatched(it, it.watched.filter(n => n !== msg.unwatched));
       else target.watched = target.watched.filter(n => n !== msg.unwatched);
     }
-    target.at = Date.now();
+    if (!it) target.at = Date.now();
     if (it) {
       it.episodeAt = Date.now();
       it.lastUrl = msg.url;
@@ -521,8 +523,24 @@ function buildMenus() {
   });
 }
 
+// Early versions could save non-title pages (e.g. a user profile) and a stray `at` field.
+// Non-title pages on known anime sites move to "deleted" so they can still be restored.
+async function cleanupLegacy() {
+  await mutate((items, settings) => {
+    for (const it of items) {
+      delete it.at;
+      if (it.status === 'deleted' || !isAnimeUrl(it.url, settings) || isTitleUrl(it.url, settings)) continue;
+      it.prevStatus = it.status;
+      it.status = 'deleted';
+      it.deletedAt = Date.now();
+      it.openTabId = null;
+    }
+  });
+}
+
 chrome.runtime.onInstalled.addListener(async () => {
   buildMenus();
+  await cleanupLegacy();
   await reconcile();
   injectIntoOpenTabs();
   chrome.alarms.create('meta', { periodInMinutes: 180 });

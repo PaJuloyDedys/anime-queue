@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.3.2 - 2026-12-07
 - Code comments, README and docs translated to English.
+- One-off cleanup on update: non-title pages saved by early versions (e.g. a user profile) move to *Deleted*.
+- Finished shows where the API reports 0 aired episodes are treated as fully aired.
+- Progress timestamps no longer leak into list items.
 
 ## 1.3.1 - 2026-12-07
 - Auto-add now also triggers when you navigate from one title to another in the same tab, including SPA navigation. Previously only closing the tab counted.
