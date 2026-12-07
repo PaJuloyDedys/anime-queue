@@ -22,7 +22,8 @@ const VIEWS = [
   ['stale', t('Застигло')],
   ['all', t('Усі тайтли')],
   ['deleted', t('Видалені')],
-  ['settings', t('Налаштування')]
+  ['settings', t('Налаштування')],
+  ['admin', t('Адмін-панель')]
 ];
 const SUBS = {
   home: '',
@@ -34,8 +35,11 @@ const SUBS = {
   stale: t('Тайтли в «Дивлюсь», які давно не відкривав.'),
   all: t('Усе, крім видаленого.'),
   deleted: t('Усе, що ти видаляв. Звідси можна повернути будь-який тайтл.'),
-  settings: t('Акаунт, вигляд, резервні копії й сайти.')
+  settings: t('Акаунт, вигляд і списки.'),
+  admin: t('Діагностика, резервні копії, сайти й тестові події. Видно лише адміну та QA.')
 };
+let acct = { signedIn: false, role: '' };
+const isStaff = () => acct.signedIn && (acct.role === 'admin' || acct.role === 'qa');
 
 // ---------- helpers ----------
 
@@ -415,14 +419,16 @@ document.addEventListener('keydown', e => {
 function renderNav() {
   const items = state.items;
   const stale = items.filter(i => isStale(i, state.settings));
-  const count = k => ['home', 'settings'].includes(k) ? '' : k === 'all' ? live().length : k === 'stale' ? stale.length : items.filter(i => i.status === k).length;
+  const count = k => ['home', 'settings', 'admin'].includes(k) ? '' : k === 'all' ? live().length : k === 'stale' ? stale.length : items.filter(i => i.status === k).length;
   const fresh = items.filter(i => i.status === 'watching' && newEpisodes(i) > 0).length;
   $('nav').innerHTML = VIEWS.map(([k, v]) => {
     if (k === 'stale' && !stale.length && view !== 'stale') return '';
+    if (k === 'admin' && !isStaff()) return '';
     const sep = ['watching', 'stale', 'deleted'].includes(k) ? '<div class="sep"></div>' : '';
     const extra = k === 'watching' && fresh ? `<span class="new" title="${t('Нові серії')}">+${fresh}</span>`
-      : k === 'settings' ? `<span class="gear" aria-hidden="true">${GEAR}</span>` : `<span>${count(k)}</span>`;
-    return `${sep}<button data-k="${k}" class="${k === 'stale' ? 'stale-nav' : ''}${k === 'settings' ? ' settings-nav' : ''}" aria-current="${k === view}">${v}${extra}</button>`;
+      : k === 'settings' ? `<span class="gear" aria-hidden="true">${GEAR}</span>`
+      : k === 'admin' ? `<span class="gear" aria-hidden="true">${SHIELD}</span>` : `<span>${count(k)}</span>`;
+    return `${sep}<button data-k="${k}" class="${k === 'stale' ? 'stale-nav' : ''}${k === 'settings' || k === 'admin' ? ' settings-nav' : ''}" aria-current="${k === view}">${v}${extra}</button>`;
   }).join('');
 
   const all = live();
@@ -443,6 +449,7 @@ function renderNav() {
   $('genre').hidden = !genres.size;
 }
 
+const SHIELD = '<svg viewBox="0 0 20 20" width="15" height="15"><path fill="currentColor" d="M10 2l6.5 2.5v5c0 4-2.8 7.2-6.5 8.5C6.3 16.7 3.5 13.5 3.5 9.5v-5L10 2zm-1 10.6l4.6-4.6-1.1-1.1L9 10.4 7.5 8.9 6.4 10l2.6 2.6z"/></svg>';
 const GEAR = '<svg viewBox="0 0 20 20" width="15" height="15"><path fill="currentColor" d="M11.3 2l.4 2.1c.5.2 1 .5 1.4.8l2-.8 1.3 2.3-1.6 1.4c.1.5.1 1.1 0 1.6l1.6 1.4-1.3 2.3-2-.8c-.4.3-.9.6-1.4.8L11.3 18H8.7l-.4-2.1c-.5-.2-1-.5-1.4-.8l-2 .8-1.3-2.3 1.6-1.4a5 5 0 0 1 0-1.6L3.6 6.2l1.3-2.3 2 .8c.4-.3.9-.6 1.4-.8L8.7 2h2.6zM10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>';
 
 // ---------- settings page ----------
@@ -459,8 +466,6 @@ async function renderSettings(box) {
   const resolved = resolveTheme(s, state.items);
   const all = live();
   const eps = all.reduce((n, i) => n + (i.watched || []).length, 0);
-  const { backups = [] } = await send({ type: 'backups-list' });
-  const acct = await send({ type: 'account-status' });
   box.innerHTML = `
   <div class="settings">
     <section class="card account" id="account">${accountHtml(acct, all.length, eps)}</section>
@@ -477,26 +482,10 @@ async function renderSettings(box) {
     </section>
 
     <section class="card">
-      <h2>${t('Дані й резервні копії')}</h2>
-      <div class="row"><div><b>${t('Експорт та імпорт')}</b><p>${t('Увесь список з прогресом, нотатками й даними про тайтли в одному файлі JSON. Імпорт додає записи й пропускає дублікати.')}</p></div>
-        <div class="btns"><button class="primary" id="export">${t('Експортувати')}</button><button id="import">${t('Імпортувати')}</button></div></div>
-      <input type="file" id="file" accept="application/json,.json" hidden>
-      <div class="row"><div><b>${t('Автоматичні копії')}</b><p>${t('Щодня та перед імпортом, очищенням чи оновленням розширення. Зберігаються останні 10.')}</p></div>
-        <div class="btns"><button id="backupNow">${t('Зробити копію зараз')}</button></div></div>
-      <ul class="backups">${backups.length ? backups.map(b => `
-        <li><span><b>${new Date(b.at).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b> ${esc(REASONS[b.reason] || b.reason)}, ${b.count} ${t('тайтл(ів)')}</span>
-          <span><button class="quiet" data-dl="${b.at}">${t('Завантажити')}</button><button class="quiet" data-restore="${b.at}">${t('Відновити')}</button></span></li>`).join('')
-        : `<li class="muted">${t('Копій ще немає.')}</li>`}</ul>
-      <div class="row"><div><b>${t('Дані з YummyAnime')}</b><p>${t('Кількість серій, дати виходу, рейтинги й описи оновлюються самі раз на 3 години.')}</p></div>
-        <div class="btns"><button id="refresh">${t('Оновити зараз')}</button></div></div>
-    </section>
-
-    <section class="card">
-      <h2>${t('Сайти')}</h2>
-      <p class="lead">${t('Розширення реагує лише на ці сайти. Повна підтримка (серії, дані про тайтл) поки тільки для YummyAnime.')}</p>
-      <div class="chips">${['YummyAnime', 'AnimeGO', 'AniLibria', 'Jut.su', 'AnimeVost', 'Anime365', 'HiAnime', 'Crunchyroll', 'Shikimori'].map(n => `<span class="tag plain">${n}</span>`).join('')}</div>
-      <label class="field">${t('Свої сайти, домен на рядок')}
-        <textarea id="customSites" rows="3" placeholder="${t('наприклад: anitube.in.ua')}">${esc((s.customSites || []).join('\n'))}</textarea></label>
+      <h2>${t('Дані')}</h2>
+      <div class="row"><div><b>${t('Експорт')}</b><p>${t('Увесь список з прогресом, нотатками й даними про тайтли в одному файлі JSON.')}</p></div>
+        <div class="btns"><button class="primary" id="export">${t('Експортувати')}</button></div></div>
+      ${isStaff() ? `<p class="lead"><button class="quiet" id="toAdmin">${t('Імпорт, резервні копії й сайти — в адмін-панелі')}</button></p>` : ''}
     </section>
 
     <section class="card">
@@ -508,9 +497,86 @@ async function renderSettings(box) {
   </div>`;
 }
 
+// ---------- admin panel ----------
+// Visible only to admin and QA. The role comes from the Supabase profile (re-read on load),
+// and the background re-checks it for every risky action, so hiding the UI is not the only guard.
+
+const QA_TOOLS = [
+  ['add', t('Фейкове автододавання'), t('Новий тайтл «QA Test N», ніби закрили вкладку.')],
+  ['episode', t('Нова серія'), t('Сповіщення про нову серію для випадкового тайтлу з «Дивлюсь».')],
+  ['season', t('Новий сезон'), t('Сповіщення про продовження з фейковим посиланням.')],
+  ['finished', t('Серіал завершено'), t('Сповіщення, що тайтл вийшов повністю.')],
+  ['rate', t('Запит оцінки'), t('Переводить тайтл у «Досмотрено», щоб з’явилась картка оцінки.')],
+  ['seed', t('Тестовий набір'), t('Додає 7 справжніх тайтлів з YummyAnime у різні списки.')],
+  ['clear-notes', t('Очистити сповіщення'), t('Прибирає всі сповіщення з дзвіночка.')],
+  ['wipe', t('Очистити список QA'), t('Видаляє всі тайтли цього акаунта.')]
+];
+
+function kv(label, value) { return `<div><span>${label}</span><b>${value}</b></div>`; }
+
+async function renderAdmin(box) {
+  if (!isStaff()) { box.innerHTML = `<div class="empty">${t('Немає доступу. Адмін-панель доступна лише адміну та QA-акаунту.')}</div>`; return; }
+  let diag, backups = [];
+  try { [diag, { backups = [] }] = await Promise.all([send({ type: 'diag' }), send({ type: 'backups-list' })]); }
+  catch (x) { box.innerHTML = `<div class="empty">${esc(x.message)}</div>`; return; }
+  const s = state.settings;
+  const qa = acct.role === 'qa';
+  const when = ts => ts ? new Date(ts).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+  box.innerHTML = `
+  <div class="settings">
+    <section class="card">
+      <h2>${t('Діагностика')}</h2>
+      <div class="diag">
+        ${kv(t('Версія'), esc(diag.version))}${kv(t('Роль'), ROLE[diag.role] || '—')}${kv(t('Мова'), esc(diag.lang || 'en'))}
+        ${kv(t('Тайтлів'), diag.total)}${Object.entries(STATUSES).map(([k, v]) => kv(v, diag.counts[k] || 0)).join('')}
+        ${kv(t('Сповіщень'), `${diag.activeNotes} / ${diag.notes}`)}${kv(t('Відкритих вкладок'), diag.openTabs)}
+        ${kv(t('Сховище'), `${(diag.bytes / 1024).toFixed(1)} KB`)}${kv(t('Синхронізація'), when(diag.lastSyncAt))}${kv(t('Дані з YummyAnime'), when(diag.lastMetaAt))}
+      </div>
+      ${diag.lastError ? `<p class="auth-error">${t('Остання помилка:')} ${esc(diag.lastError)}</p>` : ''}
+      <div class="btns"><button id="syncNow">${t('Синхронізувати')}</button><button id="refresh">${t('Оновити дані з YummyAnime')}</button></div>
+    </section>
+
+    <section class="card">
+      <h2>${t('Тестові події')}</h2>
+      ${qa ? `<p class="lead">${t('Це QA-акаунт: події створюються в його власному списку й синхронізуються лише в нього.')}</p>`
+        : `<div class="qa-note"><b>${t('Тестові дані — лише в QA-акаунті')}</b>
+          <p>${t('Щоб не засмічувати свій список, створи окремий акаунт для тестів. Вийди, натисни «Створити акаунт» з іншою поштою, потім знову увійди як адмін і признач йому роль «QA» в таблиці нижче. Після входу в QA-акаунт тут з’являться кнопки подій. Як адмін ти можеш лише переглянути анімації іконки.')}</p></div>`}
+      <div class="tools">
+        <button data-qa="flash"><b>${t('«+1» на іконці')}</b><span>${t('Зелений спалах, як після автододавання.')}</span></button>
+        <button data-qa="bell"><b>${t('Дзвіночок')}</b><span>${t('Похитування дзвіночка на іконці.')}</span></button>
+        ${QA_TOOLS.map(([k, label, hint]) => `<button data-qa="${k}" ${qa ? '' : 'disabled'} class="${k === 'wipe' ? 'danger-text' : ''}"><b>${label}</b><span>${hint}</span></button>`).join('')}
+      </div>
+    </section>
+
+    ${acct.role === 'admin' ? `<section class="card"><h2>${t('Користувачі')}</h2><p class="lead">${t('Адмін керує всім, QA тестує на власному списку, користувач бачить лише базові налаштування. Свою роль змінити не можна.')}</p><div id="users" class="users muted">${t('Завантажую…')}</div></section>` : ''}
+
+    <section class="card">
+      <h2>${t('Дані й резервні копії')}</h2>
+      <div class="row"><div><b>${t('Імпорт')}</b><p>${t('Додає записи з файлу JSON і пропускає дублікати. Перед імпортом робиться копія.')}</p></div>
+        <div class="btns"><button id="import">${t('Імпортувати')}</button></div></div>
+      <input type="file" id="file" accept="application/json,.json" hidden>
+      <div class="row"><div><b>${t('Автоматичні копії')}</b><p>${t('Щодня та перед імпортом, очищенням чи оновленням розширення. Зберігаються останні 10.')}</p></div>
+        <div class="btns"><button id="backupNow">${t('Зробити копію зараз')}</button></div></div>
+      <ul class="backups">${backups.length ? backups.map(b => `
+        <li><span><b>${new Date(b.at).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b> ${esc(REASONS[b.reason] || b.reason)}, ${b.count} ${t('тайтл(ів)')}</span>
+          <span><button class="quiet" data-dl="${b.at}">${t('Завантажити')}</button><button class="quiet" data-restore="${b.at}">${t('Відновити')}</button></span></li>`).join('')
+        : `<li class="muted">${t('Копій ще немає.')}</li>`}</ul>
+    </section>
+
+    <section class="card">
+      <h2>${t('Сайти')}</h2>
+      <p class="lead">${t('Розширення реагує лише на ці сайти. Повна підтримка (серії, дані про тайтл) поки тільки для YummyAnime.')}</p>
+      <div class="chips">${['YummyAnime', 'AnimeGO', 'AniLibria', 'Jut.su', 'AnimeVost', 'Anime365', 'HiAnime', 'Crunchyroll', 'Shikimori'].map(n => `<span class="tag plain">${n}</span>`).join('')}</div>
+      <label class="field">${t('Свої сайти, домен на рядок')}
+        <textarea id="customSites" rows="3" placeholder="${t('наприклад: anitube.in.ua')}">${esc((s.customSites || []).join('\n'))}</textarea></label>
+    </section>
+
+  </div>`;
+}
+
 // ---------- account ----------
 
-const ROLE = { admin: t('Адмін'), user: t('Користувач') };
+const ROLE = { admin: t('Адмін'), qa: 'QA', user: t('Користувач') };
 
 function accountHtml(a, count, eps) {
   if (!a.signedIn) return `
@@ -519,7 +585,6 @@ function accountHtml(a, count, eps) {
     <form class="auth" id="authForm" autocomplete="on">
       <label class="field">${t('Пошта')} <input type="email" id="authEmail" autocomplete="email" required></label>
       <label class="field">${t('Пароль')} <input type="password" id="authPass" autocomplete="current-password" minlength="6" required></label>
-      ${a.localCount ? `<label class="check"><input type="checkbox" id="authKeep" checked> ${t('Додати в акаунт')} ${a.localCount} ${t('тайтл(ів), збережені в цьому браузері без акаунта')}</label>` : ''}
       <p class="auth-error" id="authError" role="alert"></p>
       <div class="btns">
         <button class="primary" type="submit" data-auth="sign-in">${t('Увійти')}</button>
@@ -529,11 +594,11 @@ function accountHtml(a, count, eps) {
   const when = a.lastSyncAt ? new Date(a.lastSyncAt).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : t('ще не було');
   return `
     <h2>${t('Акаунт і синхронізація')}</h2>
-    <div class="row"><div><b>${esc(a.email)}</b> <span class="tag ${a.role === 'admin' ? 'soft' : 'plain'}">${ROLE[a.role] || a.role}</span>
+    <div class="row"><div><b>${esc(a.email)}</b> <span class="tag ${a.role === 'user' ? 'plain' : 'soft'}">${ROLE[a.role] || a.role}</span>
       <p>${t('Остання синхронізація:')} ${esc(when)}${t('. Далі сама кожні 30 хвилин і після змін. Після виходу список у цьому браузері очиститься, а тайтли залишаться в акаунті.')}</p>
       ${a.lastError ? `<p class="auth-error">${t('Остання помилка:')} ${esc(a.lastError)}</p>` : ''}</div>
       <div class="btns"><button class="primary" id="syncNow">${a.busy ? t('Синхронізую…') : t('Синхронізувати')}</button><button id="signOut">${t('Вийти')}</button></div></div>
-    ${a.role === 'admin' ? `<div class="admin"><b>${t('Користувачі')}</b><p>${t('Як адмін ти бачиш усіх і можеш змінювати ролі. Списки інших користувачів доступні тобі лише для читання.')}</p><div id="users" class="users muted">${t('Завантажую…')}</div></div>` : ''}`;
+    ${isStaff() ? `<p class="lead"><button class="quiet" id="toAdmin">${t('Відкрити адмін-панель')}</button></p>` : ''}`;
 }
 
 async function loadUsers() {
@@ -543,8 +608,8 @@ async function loadUsers() {
     const { users } = await send({ type: 'admin-users' });
     box.classList.remove('muted');
     box.innerHTML = `<table><thead><tr><th>${t('Пошта')}</th><th>${t('Тайтлів')}</th><th>${t('Роль')}</th><th>${t('З нами з')}</th></tr></thead><tbody>${users.map(u => `
-      <tr><td>${esc(u.email || u.display_name || u.id)}</td><td>${u.items}</td>
-      <td><select data-role="${u.id}" aria-label="${t('Роль')}">${Object.entries(ROLE).map(([k, v]) => `<option value="${k}" ${k === u.role ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
+      <tr><td>${esc(u.email || u.display_name || u.id)}${u.id === acct.userId ? ` <span class="muted">(${t('ти')})</span>` : ''}</td><td>${u.items}</td>
+      <td><select data-role="${u.id}" aria-label="${t('Роль')}" ${u.id === acct.userId ? `disabled title="${t('Свою роль змінити не можна')}"` : ''}>${Object.entries(ROLE).map(([k, v]) => `<option value="${k}" ${k === u.role ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
       <td>${new Date(u.created_at).toLocaleDateString(locale())}</td></tr>`).join('')}</tbody></table>`;
   } catch (e) { box.textContent = t('Не вдалося завантажити: ') + e.message; }
 }
@@ -558,7 +623,7 @@ async function onAuthSubmit(e) {
   const label = e.submitter.textContent;
   e.submitter.textContent = kind === 'sign-up' ? t('Створюю…') : t('Входжу…');
   try {
-    const r = await send({ type: kind, email: $('authEmail').value.trim(), password: $('authPass').value, keepLocal: $('authKeep') ? $('authKeep').checked : true });
+    const r = await send({ type: kind, email: $('authEmail').value.trim(), password: $('authPass').value });
     if (r.needsConfirm) err.textContent = t('Акаунт створено, але Supabase чекає підтвердження пошти. Вимкни «Confirm email» у налаштуваннях проєкту або підтверди лист.');
     else { toast(`${t('Готово: відправлено')} ${r.pushed ?? 0}${t(', отримано')} ${r.pulled ?? 0}`); render(true); }
   } catch (x) { err.textContent = x.message; }
@@ -591,6 +656,8 @@ async function onSettingsClick(e) {
     toast(t('Ти вийшов. Тайтли залишились в акаунті.'));
     return render(true);
   }
+  if (b.id === 'toAdmin') return go('admin');
+  if (b.dataset.qa) return qaClick(b);
   if (b.id === 'export') return exportJson();
   if (b.id === 'import') return $('file').click();
   if (b.id === 'backupNow') { await send({ type: 'backup-now' }); toast(t('Копію зроблено')); return render(true); }
@@ -635,9 +702,30 @@ async function exportJson() {
   toast(t('Файл збережено в «Завантаження»'));
 }
 
-$('content').addEventListener('click', e => { if (view === 'settings') onSettingsClick(e); });
+async function qaClick(b) {
+  const kind = b.dataset.qa;
+  if (kind === 'wipe' && !b.dataset.sure) {
+    b.dataset.sure = '1';
+    b.querySelector('b').textContent = t('Точно? Натисни ще раз');
+    return;
+  }
+  b.disabled = true;
+  try {
+    const r = await send({ type: 'qa', kind });
+    const done = {
+      flash: t('Дивись на іконку розширення'), bell: t('Дивись на іконку розширення'), add: t('Додано:'),
+      seed: t('Додано тестовий набір'), wipe: t('Список QA очищено'), 'clear-notes': t('Сповіщення очищено'),
+      rate: t('Картка оцінки чекає в попапі:')
+    };
+    toast(`${done[kind] || t('Сповіщення створено:')}${r.title ? ' ' + r.title : ''}`);
+  } catch (x) { toast(t('Не вдалося:') + ' ' + x.message); }
+  b.disabled = false;
+  if (!['flash', 'bell'].includes(kind)) render(true);
+}
+
+$('content').addEventListener('click', e => { if (view === 'settings' || view === 'admin') onSettingsClick(e); });
 $('content').addEventListener('change', async e => {
-  if (view !== 'settings') return;
+  if (view !== 'settings' && view !== 'admin') return;
   const el = e.target;
   if (el.dataset.role) {
     try { await send({ type: 'admin-set-role', id: el.dataset.role, role: el.value }); toast(t('Роль змінено')); }
@@ -674,14 +762,16 @@ async function render(force) {
   recolorSeason();
   if (openId) renderDrawer();
   if (editing && !force) return;
-  if (view === 'settings' && !force && document.activeElement?.closest?.('.settings')) return;
+  if ((view === 'settings' || view === 'admin') && !force && document.activeElement?.closest?.('.settings')) return;
+  acct = await send({ type: 'account-status', fresh: firstPaint });
+  if (view === 'admin' && !isStaff()) { view = 'settings'; history.replaceState(null, '', '?view=settings'); }
   renderNav();
   const label = Object.fromEntries(VIEWS)[view] || '';
   $('h1').textContent = label;
   $('sub').textContent = view === 'home'
     ? `${t('Зараз')} ${SEASON_NAMES[seasonOf()]}.${live().filter(i => i.status === 'watching').length ? ` ${t('У «Дивлюсь»')} ${live().filter(i => i.status === 'watching').length} ${t('тайтл(ів).')}` : ''}`
     : SUBS[view] || '';
-  $('ctrl').hidden = view === 'home' || view === 'settings';
+  $('ctrl').hidden = ['home', 'settings', 'admin'].includes(view);
   const box = $('content');
   box.innerHTML = '';
   box.classList.toggle('enter', firstPaint);
@@ -690,8 +780,8 @@ async function render(force) {
   else if (view === 'settings') {
     await renderSettings(box);
     $('authForm')?.addEventListener('submit', onAuthSubmit);
-    loadUsers();
   }
+  else if (view === 'admin') { await renderAdmin(box); loadUsers(); }
   else renderList(box);
 }
 

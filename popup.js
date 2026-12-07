@@ -148,7 +148,6 @@ function renderAcct() {
       <form id="authForm" style="display:grid;gap:8px">
         <input type="email" id="email" placeholder="${t('Пошта')}" autocomplete="email" required>
         <input type="password" id="pass" placeholder="${t('Пароль, від 6 символів')}" autocomplete="current-password" minlength="6" required>
-        ${n ? `<label class="check"><input type="checkbox" id="keep" checked> ${t('Додати в акаунт')} ${n} ${titlesWord(n)}${t(', збережені в цьому браузері без акаунта')}</label>` : ''}
         <div class="err" id="authErr" role="alert"></div>
         <div class="row"><button class="primary" type="submit" data-k="sign-in">${t('Увійти')}</button><button type="submit" data-k="sign-up">${t('Створити акаунт')}</button></div>
       </form>`;
@@ -189,7 +188,7 @@ async function onAuth(e) {
   const label = btn.textContent;
   btn.textContent = kind === 'sign-up' ? t('Створюю…') : t('Входжу…');
   try {
-    const r = await send({ type: kind, email: $('email').value.trim(), password: $('pass').value, keepLocal: $('keep') ? $('keep').checked : true });
+    const r = await send({ type: kind, email: $('email').value.trim(), password: $('pass').value });
     if (r.needsConfirm) { $('authErr').textContent = t('Акаунт створено, але потрібно підтвердити пошту: перевір лист.'); return; }
     acctOpen = false;
     toast(kind === 'sign-up' ? t('Акаунт створено') : `${t('Ти увійшов: отримано')} ${r.pulled ?? 0} ${t('записів')}`);

@@ -3,6 +3,7 @@ import { isAnimeUrl, isTitleUrl, ANIME_MATCHES, YUMMY_HOST } from './sites.js';
 import * as Sync from './sync.js';
 import * as Notes from './notes.js';
 import { t, setLang } from './i18n.js';
+import { setToolbarIcon } from './icon.js';
 
 // Minimum time a title page must stay open to be auto-added when its tab is closed.
 // Only guards against accidental clicks.
@@ -32,7 +33,7 @@ function mutate(fn, opts = {}) {
     if (!opts.remote) for (const id of before.keys()) if (!alive.has(id)) tombstones[id] = now;
     await chrome.storage.local.set({ items: s.items, progress: s.progress, tombstones });
     updateBadge(s.items);
-    Notes.resolveNotes(s.items).then(() => Notes.updateIcon());
+    Notes.resolveNotes(s.items).then(() => refreshIcon());
     if (!opts.remote && s.items.some(i => i.updatedAt === now)) scheduleSync();
     return out;
   });
@@ -42,26 +43,43 @@ function mutate(fn, opts = {}) {
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-// Toolbar badge: how many titles are in "Watching"; the tooltip also mentions new episodes.
-// A newly added title flashes a green "+1" for two seconds first.
-let flashUntil = 0;
-function flashAdded(n = 1) {
-  flashUntil = Date.now() + 2000;
-  chrome.action.setBadgeText({ text: `+${n}` });
-  chrome.action.setBadgeBackgroundColor({ color: '#1f9d55' });
-  setTimeout(() => getState().then(s => { flashUntil = 0; updateBadge(s.items); }), 2050);
+// Toolbar icon: the number of titles in "Watching" is printed on the ticket (no badge),
+// a green "+1" shows for two seconds after a title is added, and a bell appears for notifications.
+const icon = { count: 0, flash: false, bell: false, dot: false };
+let iconKey = '';
+
+async function refreshIcon({ animate = false } = {}) {
+  try {
+    Object.assign(icon, await Notes.bellState());
+    const label = icon.flash ? '+1' : icon.count ? String(icon.count) : null;
+    const opts = { label, labelColor: icon.flash ? '#1f9d55' : '#e8484d', bell: icon.bell, dot: icon.dot };
+    const key = JSON.stringify(opts);
+    if (animate && icon.bell) {
+      for (const a of [0.45, -0.45, 0.32, -0.32, 0.18, -0.18]) {
+        await setToolbarIcon({ ...opts, angle: a });
+        await new Promise(r => setTimeout(r, 110));
+      }
+    } else if (key === iconKey) return;
+    iconKey = key;
+    await setToolbarIcon(opts);
+    chrome.action.setBadgeText({ text: '' });
+  } catch (e) { console.warn('icon', e); }
+}
+
+function flashAdded() {
+  icon.flash = true;
+  refreshIcon();
+  setTimeout(() => { icon.flash = false; refreshIcon(); }, 2000);
 }
 
 function updateBadge(items) {
-  if (Date.now() < flashUntil) return;
   const watching = items.filter(i => i.status === 'watching');
   const fresh = watching.filter(i => newEpisodes(i) > 0).length;
-  chrome.action.setBadgeText({ text: watching.length ? String(watching.length) : '' });
-  chrome.action.setBadgeBackgroundColor({ color: '#2f2f2f' });
-  chrome.action.setBadgeTextColor?.({ color: '#ffffff' });
+  icon.count = watching.length;
   chrome.action.setTitle({
-    title: t('Аніме-черга: дивлюсь {n}', { n: watching.length }) + (fresh ? t(', нові серії в {n}', { n: fresh }) : '')
+    title: t('Tsuzuki: дивлюсь {n}', { n: watching.length }) + (fresh ? t(', нові серії в {n}', { n: fresh }) : '')
   });
+  refreshIcon();
 }
 
 
@@ -209,7 +227,7 @@ async function refreshMeta({ force = false, ids = null } = {}) {
           });
           if (fresh?.length) {
             const { items: now } = await getState();
-            if (await Notes.addNotes(fresh, now)) Notes.updateIcon({ animate: true });
+            if (await Notes.addNotes(fresh, now)) refreshIcon({ animate: true });
           }
           updated++;
         }
@@ -221,7 +239,7 @@ async function refreshMeta({ force = false, ids = null } = {}) {
   return { updated };
 }
 
-chrome.alarms.onAlarm.addListener(a => { if (a.name === 'meta') refreshMeta(); if (a.name === 'notes') Notes.updateIcon(); });
+chrome.alarms.onAlarm.addListener(a => { if (a.name === 'meta') refreshMeta(); if (a.name === 'notes') refreshIcon(); });
 
 
 
@@ -251,6 +269,110 @@ async function searchYummy(q) {
       known: known ? { id: known.id, status: known.status } : null
     };
   });
+}
+
+
+// --- Admin panel and QA tools ---
+// Roles come from the Supabase profile: admin (owner), qa (test account), user. RLS protects the
+// server side; these checks keep test tools from touching a real list by accident.
+
+async function role() { return (await Sync.getSession())?.role || ''; }
+const canAdmin = r => r === 'admin' || r === 'qa';
+
+async function diagnostics() {
+  const { items, settings, progress } = await getState();
+  const counts = {};
+  for (const i of items) counts[i.status] = (counts[i.status] || 0) + 1;
+  const notes = await Notes.getNotes();
+  const { tabCache = {} } = await chrome.storage.session.get('tabCache');
+  const bytes = await chrome.storage.local.getBytesInUse(null);
+  const meta = await Sync.getSyncMeta();
+  const lastMeta = Math.max(0, ...items.map(i => i.meta?.fetchedAt || 0));
+  return {
+    version: chrome.runtime.getManifest().version, lang: settings.lang, role: await role(),
+    counts, total: items.length, progress: Object.keys(progress).length,
+    notes: notes.length, activeNotes: notes.filter(Notes.isActive).length,
+    openTabs: Object.keys(tabCache).length, bytes,
+    lastSyncAt: meta.lastSyncAt || 0, lastError: meta.lastError || '', lastMetaAt: lastMeta
+  };
+}
+
+// Real YummyAnime titles used to seed a QA list.
+const QA_SEED = [
+  ['provozhayushchaya-posledniy-put-friren', 'watching'], ['klubnichnaya-trevoga', 'watching'],
+  ['nozaki-avtor-syodzyo-mangi', 'watching'], ['lilii-na-vetru-1', 'paused'],
+  ['chernyj-klever-tv', 'paused'], ['svadba-svetlyachkov-2026-11-30', 'planned'], ['ya-tiho-proshepchu', 'done']
+];
+
+async function previewBell() {
+  const label = icon.count ? String(icon.count) : null;
+  for (const a of [0.45, -0.45, 0.32, -0.32, 0.18, -0.18, 0]) {
+    await setToolbarIcon({ label, bell: true, dot: true, angle: a });
+    await new Promise(r => setTimeout(r, 110));
+  }
+  await new Promise(r => setTimeout(r, 1200));
+  iconKey = ''; refreshIcon();
+}
+
+async function qaAction(kind) {
+  const r = await role();
+  const visualOnly = kind === 'flash' || kind === 'bell';
+  if (visualOnly ? !canAdmin(r) : r !== 'qa') throw new Error(t('Лише для QA-акаунта'));
+  if (kind === 'flash') { flashAdded(); return {}; }
+  if (kind === 'bell') { previewBell(); return {}; }
+
+  const origin = await yummyOrigin();
+  const n = Math.floor(Math.random() * 900) + 100;
+  if (kind === 'add') {
+    await mutate(items => {
+      items.unshift(newItem({ title: `QA Test ${n}`, url: `${origin}/catalog/item/qa-test-${n}`, lastUrl: `${origin}/catalog/item/qa-test-${n}`, autoAdded: true, lastClosedAt: Date.now() }));
+    });
+    flashAdded();
+    return { title: `QA Test ${n}` };
+  }
+  if (kind === 'seed') {
+    for (const [slug, status] of QA_SEED) await addUrl(`${origin}/catalog/item/${slug}`, '', status);
+    return { added: QA_SEED.length };
+  }
+  if (kind === 'wipe') {
+    await mutate(items => { items.length = 0; }); // tombstones go to the QA account on the next sync
+    await chrome.storage.local.set({ notes: [] });
+    refreshIcon();
+    return {};
+  }
+  if (kind === 'clear-notes') { await chrome.storage.local.set({ notes: [] }); refreshIcon(); return {}; }
+
+  const { items } = await getState();
+  const pool = items.filter(i => i.status === 'watching' || i.status === 'paused');
+  const it = pool[Math.floor(Math.random() * pool.length)];
+  if (!it) throw new Error(t('Спершу додай тайтли в «Дивлюсь» (кнопка «Тестовий набір»)'));
+  if (kind === 'episode') {
+    // pretend the next episode just aired, so the note behaves exactly like a real one
+    let note = null;
+    await mutate(list => {
+      const x = list.find(i => i.id === it.id);
+      const seen = x.watched.length ? Math.max(...x.watched) : 0;
+      if (!seen) setWatched(x, [1]);
+      const s2 = Math.max(...x.watched);
+      x.meta = { ...(x.meta || {}), aired: s2 + 1, status: x.meta?.status || 'ongoing' };
+      x.airedAtWatch = s2;
+      if (x.total && x.total < s2 + 1) x.total = s2 + 1;
+      note = { kind: 'episode', itemId: x.id, ep: s2 + 1, from: s2 + 1, to: s2 + 1 };
+    });
+    await Notes.addNotes([note], (await getState()).items);
+  }
+  if (kind === 'season') {
+    await Notes.addNotes([{ kind: 'season', itemId: it.id, url: `${origin}/catalog/item/qa-sequel-${n}`, newTitle: `${it.title} — QA ${n}` }], items);
+  }
+  if (kind === 'finished') {
+    await Notes.addNotes([{ kind: 'finished', itemId: it.id, count: it.total || 12 }], items);
+  }
+  if (kind === 'rate') {
+    await mutate(list => { const x = list.find(i => i.id === it.id); x.status = 'done'; x.statusAt = Date.now(); x.myRating = 0; x.ratePromptDismissed = false; });
+    return { title: it.title };
+  }
+  refreshIcon({ animate: true });
+  return { title: it.title };
 }
 
 // --- Account and sync (Supabase) ---
@@ -314,7 +436,7 @@ async function accountStatus() {
   const meta = await Sync.getSyncMeta();
   const { items } = await getState();
   return {
-    signedIn: !!s, email: s?.user?.email || '', role: s?.role || '', lastSyncAt: meta.lastSyncAt || 0,
+    signedIn: !!s, email: s?.user?.email || '', userId: s?.user?.id || '', role: s?.role || '', lastSyncAt: meta.lastSyncAt || 0,
     lastError: meta.lastError || '', busy: !!syncing, localCount: items.filter(i => i.status !== 'deleted').length
   };
 }
@@ -656,8 +778,8 @@ async function reconcile() {
 
 function buildMenus() {
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({ id: 'park-page', title: t('Сховати вкладку в аніме-чергу'), contexts: ['page'], documentUrlPatterns: ANIME_MATCHES });
-    chrome.contextMenus.create({ id: 'add-page', title: t('Зберегти в аніме-чергу (не закривати)'), contexts: ['page'], documentUrlPatterns: ANIME_MATCHES });
+    chrome.contextMenus.create({ id: 'park-page', title: t('Сховати вкладку в Tsuzuki'), contexts: ['page'], documentUrlPatterns: ANIME_MATCHES });
+    chrome.contextMenus.create({ id: 'add-page', title: t('Зберегти в Tsuzuki (не закривати)'), contexts: ['page'], documentUrlPatterns: ANIME_MATCHES });
     chrome.contextMenus.create({ id: 'add-link', title: t('Додати в «В планах»'), contexts: ['link'], targetUrlPatterns: ANIME_MATCHES });
   });
 }
@@ -693,7 +815,7 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   chrome.alarms.create('backup', { periodInMinutes: 360 });
   chrome.alarms.create('sync', { periodInMinutes: 30 });
   chrome.alarms.create('notes', { periodInMinutes: 30 });
-  Notes.updateIcon();
+  refreshIcon();
   refreshMeta();
   syncNow('install').catch(() => {});
 });
@@ -703,7 +825,7 @@ chrome.runtime.onStartup.addListener(async () => {
   chrome.alarms.create('backup', { periodInMinutes: 360 });
   chrome.alarms.create('sync', { periodInMinutes: 30 });
   chrome.alarms.create('notes', { periodInMinutes: 30 });
-  Notes.updateIcon();
+  refreshIcon();
   dailyBackup();
   refreshMeta();
   syncNow('startup').catch(() => {});
@@ -794,7 +916,7 @@ async function handle(msg, sender) {
       for (let i = items.length - 1; i >= 0; i--) if (items[i].status === 'deleted') items.splice(i, 1);
       return { removed: before - items.length };
     });
-    case 'import': await makeBackup('before-import'); return mutate(items => {
+    case 'import': if (!canAdmin(await role())) throw new Error(t('Лише для адміна')); await makeBackup('before-import'); return mutate(items => {
       const incoming = Array.isArray(msg.items) ? msg.items : [];
       const keys = new Set(items.map(i => normUrl(i.url)));
       let added = 0;
@@ -831,7 +953,7 @@ async function handle(msg, sender) {
       const notes = await Notes.resolveNotes((await getState()).items);
       return { notes: notes.filter(Notes.isActive), snoozed: notes.filter(n => !n.dismissed && !Notes.isActive(n)).length };
     }
-    case 'notes-seen': await Notes.markAllSeen(); Notes.updateIcon(); return {};
+    case 'notes-seen': await Notes.markAllSeen(); refreshIcon(); return {};
     case 'note-action': {
       if (msg.action === 'dismiss') await Notes.updateNote(msg.id, { dismissed: true });
       if (msg.action === 'snooze') await Notes.updateNote(msg.id, { snoozeUntil: Notes.tomorrowMorning(), seen: false });
@@ -839,10 +961,15 @@ async function handle(msg, sender) {
         const n = await Notes.updateNote(msg.id, { dismissed: true });
         if (n?.url) await addUrl(n.url, n.newTitle || '', 'planned');
       }
-      Notes.updateIcon();
+      refreshIcon();
       return {};
     }
-    case 'account-status': return accountStatus();
+    case 'account-status': {
+      if (msg.fresh && (await Sync.getSession())) { try { await Sync.loadRole(); } catch {} }
+      return accountStatus();
+    }
+    case 'diag': if (!canAdmin(await role())) throw new Error(t('Лише для адміна')); return diagnostics();
+    case 'qa': return qaAction(msg.kind);
     case 'sign-up':
     case 'sign-in': {
       await makeBackup('before-sign-in');
@@ -866,8 +993,8 @@ async function handle(msg, sender) {
       return accountStatus();
     }
     case 'sync-now': { const r = await syncNow('manual'); return { ...r, ...(await accountStatus()) }; }
-    case 'admin-users': return { users: await Sync.listUsers() };
-    case 'admin-set-role': await Sync.setRole(msg.id, msg.role); return { ok: true };
+    case 'admin-users': if ((await role()) !== 'admin') throw new Error(t('Лише для адміна')); return { users: await Sync.listUsers() };
+    case 'admin-set-role': if ((await role()) !== 'admin') throw new Error(t('Лише для адміна')); await Sync.setRole(msg.id, msg.role); return { ok: true };
     case 'backup-now': return makeBackup('manual');
     case 'backups-list': {
       const { backups = [] } = await chrome.storage.local.get('backups');
@@ -878,6 +1005,7 @@ async function handle(msg, sender) {
       return { backup: backups.find(x => x.at === msg.at) || null };
     }
     case 'backup-restore': {
+      if (!canAdmin(await role())) throw new Error(t('Лише для адміна'));
       const { backups = [] } = await chrome.storage.local.get('backups');
       const snap = backups.find(x => x.at === msg.at);
       if (!snap) throw new Error(t('Копію не знайдено'));

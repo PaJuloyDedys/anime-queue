@@ -1,9 +1,9 @@
 {
   "appName": {
-    "message": "Anime Queue"
+    "message": "Tsuzuki"
   },
   "appDesc": {
-    "message": "Keep anime tabs in a queue, resume from the right episode, get notified about new episodes."
+    "message": "Tsuzuki (続き, “continuation”): keeps your anime tabs in a queue, resumes from the right episode and tells you about new ones."
   },
   "cmdPark": {
     "message": "Park the current tab in the queue"

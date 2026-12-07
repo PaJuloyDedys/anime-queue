@@ -60,12 +60,13 @@ create trigger anime_kv_keep_newest before insert or update on public.anime_kv
 -- ---------- Users and roles ----------
 -- Supabase Auth keeps the accounts (auth.users). profiles adds a display name and a role.
 -- The very first account to sign up becomes 'admin'; everyone after that is 'user'.
+-- 'qa' is a test account: it can use the admin panel's fake-event tools on its own list.
 
 create table if not exists public.profiles (
   id           uuid primary key references auth.users (id) on delete cascade,
   email        text,
   display_name text,
-  role         text not null default 'user' check (role in ('admin', 'user')),
+  role         text not null default 'user' check (role in ('admin', 'qa', 'user')),
   created_at   timestamptz not null default now()
 );
 
@@ -108,6 +109,10 @@ create policy "admin manages roles" on public.profiles
 drop policy if exists "admin reads items" on public.anime_items;
 create policy "admin reads items" on public.anime_items
   for select using (public.is_admin());
+
+-- Upgrade from 1.x: allow the 'qa' role on an existing table.
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles add constraint profiles_role_check check (role in ('admin', 'qa', 'user'));
 
 -- ---------- API access ----------
 -- Explicit grants, so the schema works even if the project was created without

@@ -114,68 +114,9 @@ export function tomorrowMorning() {
   return d.getTime();
 }
 
-// ---------- toolbar icon with a bell ----------
+// ---------- bell state for the toolbar icon (drawn by icon.js) ----------
 
-let baseBitmaps = null;
-async function bases() {
-  if (baseBitmaps) return baseBitmaps;
-  const load = async s => createImageBitmap(await (await fetch(chrome.runtime.getURL(`icons/${s}.png`))).blob());
-  baseBitmaps = { 16: await load(16), 32: await load(32) };
-  return baseBitmaps;
-}
-
-function drawBell(ctx, s, angle, dot) {
-  // small white disc in the top-right corner with a bell inside
-  const r = s * 0.3, cx = s - r - s * 0.02, cy = r + s * 0.02;
-  ctx.save();
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-  ctx.translate(cx, cy - r * 0.45);
-  ctx.rotate(angle);
-  ctx.fillStyle = '#2f2f2f';
-  const w = r * 1.05, h = r * 1.05;
-  ctx.beginPath();
-  ctx.moveTo(-w / 2, h * 0.75);
-  ctx.quadraticCurveTo(-w / 2, 0, 0, 0);
-  ctx.quadraticCurveTo(w / 2, 0, w / 2, h * 0.75);
-  ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.arc(0, h * 0.95, r * 0.16, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-  if (dot) {
-    ctx.fillStyle = '#e8484d';
-    ctx.beginPath(); ctx.arc(cx + r * 0.62, cy - r * 0.62, r * 0.34, 0, Math.PI * 2); ctx.fill();
-  }
-}
-
-async function frame(angle, bell, dot) {
-  const b = await bases();
-  const imageData = {};
-  for (const s of [16, 32]) {
-    const c = new OffscreenCanvas(s, s);
-    const ctx = c.getContext('2d');
-    ctx.drawImage(b[s], 0, 0, s, s);
-    if (bell) drawBell(ctx, s, angle, dot);
-    imageData[s] = ctx.getImageData(0, 0, s, s);
-  }
-  return imageData;
-}
-
-let lastIconState = '';
-export async function updateIcon({ animate = false } = {}) {
-  try {
-    const active = (await getNotes()).filter(isActive);
-    const bell = active.length > 0;
-    const dot = active.some(n => !n.seen);
-    const state = `${bell}|${dot}`;
-    if (!animate && state === lastIconState) return;
-    lastIconState = state;
-    if (!bell) { await chrome.action.setIcon({ path: { 16: 'icons/16.png', 32: 'icons/32.png' } }); return; }
-    if (animate) {
-      for (const a of [0.45, -0.45, 0.32, -0.32, 0.18, -0.18, 0]) {
-        await chrome.action.setIcon({ imageData: await frame(a, true, dot) });
-        await new Promise(r => setTimeout(r, 110));
-      }
-    }
-    await chrome.action.setIcon({ imageData: await frame(0, true, dot) });
-  } catch (e) { console.warn('icon', e); }
+export async function bellState() {
+  const active = (await getNotes()).filter(isActive);
+  return { bell: active.length > 0, dot: active.some(x => !x.seen) };
 }

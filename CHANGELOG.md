@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.0 - 2026-12-07
+- New name: **Tsuzuki** (続き, “continuation”). Same name in every language.
+- New icon: a white ticket on the coral square. The number of titles you are watching is printed on the ticket instead of the dark badge; a new title flashes a green +1 there, and notifications add a small bell (a yellow dot at 16 px).
+- Signing in always adds the titles saved in this browser to the account; the checkbox is gone.
+- Settings are split by role. Everyone gets account, appearance, lists and export. Import, backups, sites and data refresh moved to the new **admin panel**, visible only to the admin and the QA account.
+- Admin panel: diagnostics (version, role, counts per list, notifications, open tabs, storage, last sync and data refresh), sync and refresh buttons, the user list with roles (you can't change your own), import, backups, sites.
+- New role **QA** for a test account. Its admin panel has test events: fake auto-add, new episode, new season, finished series, rating prompt, a seed of 7 real YummyAnime titles, clear notifications, wipe the QA list. The admin can only preview the icon animations, so the real list stays clean.
+- The service worker re-checks the role for import, backup restore, diagnostics, user management and test events.
+- Database: `profiles.role` accepts `qa`; existing projects run `supabase/upgrade-2.0-qa-role.sql` once.
+
 ## 1.9.0 - 2026-12-07
 - Three interface languages: English (default for new installs), Ukrainian and Russian; switch in *Settings → Appearance → Language*. Existing installs keep Ukrainian.
 - Everything is translated: popup, dashboard, notifications, errors, toolbar tooltip, context menu, the on-page episode chip, and the extension name and description in `chrome://extensions` (`_locales`).
