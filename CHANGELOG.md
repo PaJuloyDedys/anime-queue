@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0 - 2026-12-07
+- Themes: Auto (picks the theme of the site most of your titles come from), Classic, YummyAnime (coral red with a dark side bar, colours taken from the site's own CSS) and Violet, each with light, dark and system modes. The popup follows the theme too.
+- Seasonal backgrounds chosen by date: snow in winter, sakura petals in spring, fireflies in summer, falling leaves in autumn. Drawn behind the content, paused in hidden tabs, off with "reduce motion".
+- New *Settings* page instead of collapsible panels: Appearance, Data and backups, Sites, Lists, Account.
+- Automatic backups: daily and before import, purge, restore or an extension update; the last 10 are kept and can be downloaded or restored.
+- "Add titles" button with a dialog for pasting links.
+- Subtle animations: tiles rise in on first load, posters lift on hover, dialogs pop in. Everything can be switched off.
+- Database schema: user profiles with admin/user roles; the first account becomes admin; admins can read all lists.
+
 ## 1.3.2 - 2026-12-07
 - Code comments, README and docs translated to English.
 - One-off cleanup on update: non-title pages saved by early versions (e.g. a user profile) move to *Deleted*.

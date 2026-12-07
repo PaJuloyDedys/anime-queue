@@ -2,7 +2,11 @@
 
 export const DEFAULT_SETTINGS = {
   staleDays: 14,   // days without activity before a "watching" title counts as stale
-  customSites: []  // extra anime site domains on top of the built-in pool
+  customSites: [], // extra anime site domains on top of the built-in pool
+  theme: 'auto',    // auto | classic | yummy | violet
+  mode: 'system',   // system | light | dark
+  season: 'auto',   // auto | winter | spring | summer | autumn | off
+  motion: true      // animations and seasonal particles
 };
 
 // Order matters: this is the tab order in the UI.

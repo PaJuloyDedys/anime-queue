@@ -194,6 +194,32 @@ async function refreshMeta({ force = false, ids = null } = {}) {
 
 chrome.alarms.onAlarm.addListener(a => { if (a.name === 'meta') refreshMeta(); });
 
+// --- Automatic backups: a daily snapshot plus one before every risky operation; the last 10 are kept ---
+
+const BACKUP_KEEP = 10;
+
+async function makeBackup(reason = 'auto') {
+  const { items, progress, settings } = await getState();
+  if (!items.length) return null;
+  const { backups = [] } = await chrome.storage.local.get('backups');
+  const snap = {
+    at: Date.now(), reason, count: items.filter(i => i.status !== 'deleted').length,
+    data: { items: items.map(({ openTabId, ...rest }) => rest), progress, settings }
+  };
+  backups.unshift(snap);
+  backups.length = Math.min(backups.length, BACKUP_KEEP);
+  await chrome.storage.local.set({ backups });
+  return { at: snap.at };
+}
+
+async function dailyBackup() {
+  const { backups = [] } = await chrome.storage.local.get('backups');
+  if (!backups.length || Date.now() - backups[0].at > 20 * 3600 * 1000) await makeBackup('auto');
+}
+
+chrome.alarms.onAlarm.addListener(a => { if (a.name === 'backup') dailyBackup(); });
+
+
 // After install/update, inject the episode tracker into already open YummyAnime tabs.
 async function injectIntoOpenTabs() {
   const tabs = await chrome.tabs.query({ url: chrome.runtime.getManifest().content_scripts[0].matches });
@@ -540,15 +566,19 @@ async function cleanupLegacy() {
 
 chrome.runtime.onInstalled.addListener(async () => {
   buildMenus();
+  await makeBackup('update');   // snapshot before any migration runs
   await cleanupLegacy();
   await reconcile();
   injectIntoOpenTabs();
   chrome.alarms.create('meta', { periodInMinutes: 180 });
+  chrome.alarms.create('backup', { periodInMinutes: 360 });
   refreshMeta();
 });
 chrome.runtime.onStartup.addListener(async () => {
   await reconcile();
   chrome.alarms.create('meta', { periodInMinutes: 180 });
+  chrome.alarms.create('backup', { periodInMinutes: 360 });
+  dailyBackup();
   refreshMeta();
 });
 
@@ -631,12 +661,12 @@ async function handle(msg, sender) {
       return { item: it };
     });
     // Permanent deletion: dashboard only, behind a confirmation.
-    case 'purge-deleted': return mutate(items => {
+    case 'purge-deleted': await makeBackup('before-purge'); return mutate(items => {
       const before = items.length;
       for (let i = items.length - 1; i >= 0; i--) if (items[i].status === 'deleted') items.splice(i, 1);
       return { removed: before - items.length };
     });
-    case 'import': return mutate(items => {
+    case 'import': await makeBackup('before-import'); return mutate(items => {
       const incoming = Array.isArray(msg.items) ? msg.items : [];
       const keys = new Set(items.map(i => normUrl(i.url)));
       let added = 0;
@@ -661,8 +691,35 @@ async function handle(msg, sender) {
       const next = { ...settings, ...msg.settings };
       next.staleDays = Math.max(1, Math.min(365, Number(next.staleDays) || 14));
       if (!Array.isArray(next.customSites)) next.customSites = [];
+      if (!['auto', 'classic', 'yummy', 'violet'].includes(next.theme)) next.theme = 'auto';
+      if (!['system', 'light', 'dark'].includes(next.mode)) next.mode = 'system';
+      if (!['auto', 'winter', 'spring', 'summer', 'autumn', 'off'].includes(next.season)) next.season = 'auto';
+      next.motion = next.motion !== false;
       await chrome.storage.local.set({ settings: next });
       return { settings: next };
+    }
+    case 'backup-now': return makeBackup('manual');
+    case 'backups-list': {
+      const { backups = [] } = await chrome.storage.local.get('backups');
+      return { backups: backups.map(({ at, reason, count }) => ({ at, reason, count })) };
+    }
+    case 'backup-get': {
+      const { backups = [] } = await chrome.storage.local.get('backups');
+      return { backup: backups.find(x => x.at === msg.at) || null };
+    }
+    case 'backup-restore': {
+      const { backups = [] } = await chrome.storage.local.get('backups');
+      const snap = backups.find(x => x.at === msg.at);
+      if (!snap) throw new Error('Копію не знайдено');
+      await makeBackup('before-restore');
+      return mutate((items, _s, progress) => {
+        const open = new Map(items.map(i => [i.id, i.openTabId]));
+        items.length = 0;
+        for (const it of snap.data.items) items.push({ ...it, openTabId: open.get(it.id) || null });
+        for (const k of Object.keys(progress)) delete progress[k];
+        Object.assign(progress, snap.data.progress || {});
+        return { restored: items.length };
+      });
     }
     case 'refresh-meta': return refreshMeta({ force: !!msg.force, ids: msg.ids || null });
     case 'open-dashboard': {

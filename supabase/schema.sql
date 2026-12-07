@@ -56,3 +56,56 @@ create trigger anime_items_keep_newest before insert or update on public.anime_i
 drop trigger if exists anime_kv_keep_newest on public.anime_kv;
 create trigger anime_kv_keep_newest before insert or update on public.anime_kv
   for each row execute function public.anime_keep_newest();
+
+-- ---------- Users and roles ----------
+-- Supabase Auth keeps the accounts (auth.users). profiles adds a display name and a role.
+-- The very first account to sign up becomes 'admin'; everyone after that is 'user'.
+
+create table if not exists public.profiles (
+  id           uuid primary key references auth.users (id) on delete cascade,
+  email        text,
+  display_name text,
+  role         text not null default 'user' check (role in ('admin', 'user')),
+  created_at   timestamptz not null default now()
+);
+
+alter table public.profiles enable row level security;
+
+-- security definer so policies can check the role without recursive RLS lookups
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and role = 'admin');
+$$;
+
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, email, display_name, role)
+  values (
+    new.id, new.email, split_part(new.email, '@', 1),
+    case when exists (select 1 from public.profiles) then 'user' else 'admin' end
+  );
+  return new;
+end $$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- Users see and edit their own profile; admins see everyone and may change roles.
+drop policy if exists "read own or admin" on public.profiles;
+create policy "read own or admin" on public.profiles
+  for select using (id = auth.uid() or public.is_admin());
+
+drop policy if exists "update own name" on public.profiles;
+create policy "update own name" on public.profiles
+  for update using (id = auth.uid()) with check (id = auth.uid() and role = (select role from public.profiles where id = auth.uid()));
+
+drop policy if exists "admin manages roles" on public.profiles;
+create policy "admin manages roles" on public.profiles
+  for update using (public.is_admin()) with check (public.is_admin());
+
+-- Admins can read (not change) everyone's lists, e.g. for support or stats.
+drop policy if exists "admin reads items" on public.anime_items;
+create policy "admin reads items" on public.anime_items
+  for select using (public.is_admin());

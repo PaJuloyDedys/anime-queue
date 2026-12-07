@@ -1,5 +1,6 @@
 import { getState, normUrl, cleanTitle, touched, isStale, ago, esc, send, stripHtml, progressText, resumeEpisode, newEpisodes, untilText, ICONS } from './store.js';
 import { isAnimeUrl, isTitleUrl } from './sites.js';
+import { applyTheme } from './theme.js';
 
 const $ = id => document.getElementById(id);
 const LISTS = [['watching', 'Дивлюсь'], ['paused', 'Відкладено'], ['planned', 'В планах'], ['deleted', 'Видалені']];
@@ -120,6 +121,7 @@ async function renderNow(items, settings) {
 
 async function render() {
   const { items, settings } = await getState();
+  applyTheme(settings, items);
   const counts = Object.fromEntries(LISTS.map(([k]) => [k, items.filter(i => i.status === k).length]));
 
   $('seg').innerHTML = LISTS.map(([k, v]) => k === 'deleted'

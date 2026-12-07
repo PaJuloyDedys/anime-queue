@@ -2,6 +2,7 @@ import {
   getState, touched, isStale, ago, esc, send, STATUSES, stripHtml, progressText, resumeEpisode,
   newEpisodes, untilText, hoursText, ICONS
 } from './store.js';
+import { THEMES, MODES, SEASONS, SEASON_NAMES, applyTheme, resolveTheme, resolveSeason, seasonOf, startSeason, recolorSeason } from './theme.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -17,7 +18,8 @@ const VIEWS = [
   ...Object.entries(STATUSES),
   ['stale', 'Застигло'],
   ['all', 'Усі тайтли'],
-  ['deleted', 'Видалені']
+  ['deleted', 'Видалені'],
+  ['settings', 'Налаштування']
 ];
 const SUBS = {
   home: '',
@@ -28,7 +30,8 @@ const SUBS = {
   dropped: 'Кинуте.',
   stale: 'Тайтли в «Дивлюсь», які давно не відкривав.',
   all: 'Усе, крім видаленого.',
-  deleted: 'Усе, що ти видаляв. Звідси можна повернути будь-який тайтл.'
+  deleted: 'Усе, що ти видаляв. Звідси можна повернути будь-який тайтл.',
+  settings: 'Вигляд, резервні копії, сайти й акаунт.'
 };
 
 // ---------- helpers ----------
@@ -107,7 +110,7 @@ function tile(it) {
 function tilesHtmlInto(container, list, big = false) {
   const g = document.createElement('div');
   g.className = 'tiles' + (big ? ' big' : '');
-  for (const it of list) g.append(tile(it));
+  list.forEach((it, i) => { const t = tile(it); t.style.setProperty('--i', Math.min(i, 24)); g.append(t); });
   container.append(g);
 }
 
@@ -395,13 +398,14 @@ document.addEventListener('keydown', e => {
 function renderNav() {
   const items = state.items;
   const stale = items.filter(i => isStale(i, state.settings));
-  const count = k => k === 'home' ? '' : k === 'all' ? live().length : k === 'stale' ? stale.length : items.filter(i => i.status === k).length;
+  const count = k => ['home', 'settings'].includes(k) ? '' : k === 'all' ? live().length : k === 'stale' ? stale.length : items.filter(i => i.status === k).length;
   const fresh = items.filter(i => i.status === 'watching' && newEpisodes(i) > 0).length;
   $('nav').innerHTML = VIEWS.map(([k, v]) => {
     if (k === 'stale' && !stale.length && view !== 'stale') return '';
-    const sep = k === 'watching' || k === 'stale' || k === 'deleted' ? '<div class="sep"></div>' : '';
-    const extra = k === 'watching' && fresh ? `<span class="new" title="Нові серії">+${fresh}</span>` : `<span>${count(k)}</span>`;
-    return `${sep}<button data-k="${k}" class="${k === 'stale' ? 'stale-nav' : ''}" aria-current="${k === view}">${v}${extra}</button>`;
+    const sep = ['watching', 'stale', 'deleted'].includes(k) ? '<div class="sep"></div>' : '';
+    const extra = k === 'watching' && fresh ? `<span class="new" title="Нові серії">+${fresh}</span>`
+      : k === 'settings' ? `<span class="gear" aria-hidden="true">${GEAR}</span>` : `<span>${count(k)}</span>`;
+    return `${sep}<button data-k="${k}" class="${k === 'stale' ? 'stale-nav' : ''}${k === 'settings' ? ' settings-nav' : ''}" aria-current="${k === view}">${v}${extra}</button>`;
   }).join('');
 
   const all = live();
@@ -422,20 +426,173 @@ function renderNav() {
   $('genre').hidden = !genres.size;
 }
 
+const GEAR = '<svg viewBox="0 0 20 20" width="15" height="15"><path fill="currentColor" d="M11.3 2l.4 2.1c.5.2 1 .5 1.4.8l2-.8 1.3 2.3-1.6 1.4c.1.5.1 1.1 0 1.6l1.6 1.4-1.3 2.3-2-.8c-.4.3-.9.6-1.4.8L11.3 18H8.7l-.4-2.1c-.5-.2-1-.5-1.4-.8l-2 .8-1.3-2.3 1.6-1.4a5 5 0 0 1 0-1.6L3.6 6.2l1.3-2.3 2 .8c.4-.3.9-.6 1.4-.8L8.7 2h2.6zM10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>';
+
+// ---------- settings page ----------
+
+function seg(name, options, current) {
+  return `<div class="segset" role="radiogroup" data-set="${name}">${Object.entries(options).map(([k, v]) =>
+    `<button role="radio" data-v="${k}" aria-checked="${k === current}">${v}</button>`).join('')}</div>`;
+}
+
+const REASONS = { auto: 'щоденна', manual: 'вручну', update: 'перед оновленням', 'before-import': 'перед імпортом', 'before-purge': 'перед очищенням', 'before-restore': 'перед відновленням' };
+
+async function renderSettings(box) {
+  const s = state.settings;
+  const resolved = resolveTheme(s, state.items);
+  const all = live();
+  const eps = all.reduce((n, i) => n + (i.watched || []).length, 0);
+  const { backups = [] } = await send({ type: 'backups-list' });
+  box.innerHTML = `
+  <div class="settings">
+    <section class="card">
+      <h2>Вигляд</h2>
+      <div class="row"><div><b>Тема</b><p>«Авто» бере тему сайту, з якого більшість твоїх тайтлів. Зараз: ${esc(THEMES[resolved])}.</p></div>
+        <div class="swatches" data-set="theme">${Object.entries(THEMES).map(([k, v]) =>
+          `<button class="swatch sw-${k}" data-v="${k}" aria-pressed="${k === (s.theme || 'auto')}"><i></i>${v}</button>`).join('')}</div></div>
+      <div class="row"><div><b>Режим</b><p>Світлий, темний або як у системі.</p></div>${seg('mode', MODES, s.mode || 'system')}</div>
+      <div class="row"><div><b>Сезонне оформлення</b><p>Сніг, сакура, світлячки чи листя на фоні. «Авто» змінює сезон за датою, зараз ${SEASON_NAMES[seasonOf()]}.</p></div>${seg('season', SEASONS, s.season || 'auto')}</div>
+      <div class="row"><div><b>Анімації</b><p>Вимикає рух в інтерфейсі й сезонні частинки.</p></div>
+        <label class="switch"><input type="checkbox" id="motion" ${s.motion !== false ? 'checked' : ''}><span></span></label></div>
+    </section>
+
+    <section class="card">
+      <h2>Дані й резервні копії</h2>
+      <div class="row"><div><b>Експорт та імпорт</b><p>Увесь список з прогресом, нотатками й даними про тайтли в одному файлі JSON. Імпорт додає записи й пропускає дублікати.</p></div>
+        <div class="btns"><button class="primary" id="export">Експортувати</button><button id="import">Імпортувати</button></div></div>
+      <input type="file" id="file" accept="application/json,.json" hidden>
+      <div class="row"><div><b>Автоматичні копії</b><p>Щодня та перед імпортом, очищенням чи оновленням розширення. Зберігаються останні 10.</p></div>
+        <div class="btns"><button id="backupNow">Зробити копію зараз</button></div></div>
+      <ul class="backups">${backups.length ? backups.map(b => `
+        <li><span><b>${new Date(b.at).toLocaleString('uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b> ${esc(REASONS[b.reason] || b.reason)}, ${b.count} тайтл(ів)</span>
+          <span><button class="quiet" data-dl="${b.at}">Завантажити</button><button class="quiet" data-restore="${b.at}">Відновити</button></span></li>`).join('')
+        : '<li class="muted">Копій ще немає.</li>'}</ul>
+      <div class="row"><div><b>Дані з YummyAnime</b><p>Кількість серій, дати виходу, рейтинги й описи оновлюються самі раз на 3 години.</p></div>
+        <div class="btns"><button id="refresh">Оновити зараз</button></div></div>
+    </section>
+
+    <section class="card">
+      <h2>Сайти</h2>
+      <p class="lead">Розширення реагує лише на ці сайти. Повна підтримка (серії, дані про тайтл) поки тільки для YummyAnime.</p>
+      <div class="chips">${['YummyAnime', 'AnimeGO', 'AniLibria', 'Jut.su', 'AnimeVost', 'Anime365', 'HiAnime', 'Crunchyroll', 'Shikimori'].map(n => `<span class="tag plain">${n}</span>`).join('')}</div>
+      <label class="field">Свої сайти, домен на рядок
+        <textarea id="customSites" rows="3" placeholder="наприклад: anitube.in.ua">${esc((s.customSites || []).join('\n'))}</textarea></label>
+    </section>
+
+    <section class="card">
+      <h2>Списки</h2>
+      <div class="row"><div><b>«Давно не відкривав»</b><p>Через скільки днів тайтл у «Дивлюсь» вважається застиглим.</p></div>
+        <label class="num"><input id="staleDays" type="number" min="1" max="365" value="${s.staleDays}"> дн</label></div>
+    </section>
+
+    <section class="card soon">
+      <h2>Акаунт і синхронізація</h2>
+      <p class="lead">Скоро: вхід, синхронізація між пристроями та окремі списки для кожного користувача. Перший акаунт стане адміном.</p>
+      <p class="lead">Зараз усе зберігається в цьому браузері: <b>${all.length}</b> тайтл(ів), <b>${eps}</b> переглянутих серій. Під час першого входу все це вивантажиться в базу, нічого не загубиться.</p>
+    </section>
+  </div>`;
+}
+
+async function onSettingsClick(e) {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const set = b.closest('[data-set]')?.dataset.set;
+  if (set && b.dataset.v) {
+    await send({ type: 'settings', settings: { [set]: b.dataset.v } });
+    return;
+  }
+  if (b.id === 'export') return exportJson();
+  if (b.id === 'import') return $('file').click();
+  if (b.id === 'backupNow') { await send({ type: 'backup-now' }); toast('Копію зроблено'); return render(true); }
+  if (b.id === 'refresh') {
+    toast('Оновлюю дані з YummyAnime…');
+    const r = await send({ type: 'refresh-meta', force: true });
+    return toast(r.busy ? 'Оновлення вже йде, зачекай хвилинку' : `Оновлено тайтлів: ${r.updated}`);
+  }
+  if (b.dataset.dl) {
+    const { backup } = await send({ type: 'backup-get', at: +b.dataset.dl });
+    if (backup) download(`anime-queue-backup-${new Date(backup.at).toISOString().slice(0, 16).replace(':', '-')}.json`,
+      { version: 3, app: chrome.runtime.getManifest().version, exportedAt: new Date(backup.at).toISOString(), ...backup.data });
+    return;
+  }
+  if (b.dataset.restore) {
+    if (!b.dataset.sure) {
+      b.dataset.sure = '1';
+      b.textContent = 'Точно? Натисни ще раз';
+      b.classList.add('danger-text');
+      return;
+    }
+    const r = await send({ type: 'backup-restore', at: +b.dataset.restore });
+    toast(`Відновлено: ${r.restored} записів. Попередній стан теж збережено копією.`);
+    return render(true);
+  }
+}
+
+function download(name, obj) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function exportJson() {
+  const { items, settings, progress } = await getState();
+  download(`anime-queue-${new Date().toISOString().slice(0, 10)}.json`, {
+    version: 3, app: chrome.runtime.getManifest().version, exportedAt: new Date().toISOString(), settings, progress,
+    items: items.map(({ openTabId, ...rest }) => rest)
+  });
+  toast('Файл збережено в «Завантаження»');
+}
+
+$('content').addEventListener('click', e => { if (view === 'settings') onSettingsClick(e); });
+$('content').addEventListener('change', async e => {
+  if (view !== 'settings') return;
+  const t = e.target;
+  if (t.id === 'motion') await send({ type: 'settings', settings: { motion: t.checked } });
+  if (t.id === 'staleDays') await send({ type: 'settings', settings: { staleDays: t.value } });
+  if (t.id === 'customSites') {
+    await send({ type: 'settings', settings: { customSites: t.value.split(/\s+/).map(s => s.trim()).filter(Boolean) } });
+    toast('Список сайтів збережено');
+  }
+  if (t.id === 'file') {
+    const f = t.files[0];
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      const r = await send({ type: 'import', items: data.items || data });
+      toast(`Імпортовано: ${r.added}`);
+    } catch (err) { toast('Не вдалося прочитати файл: ' + err.message); }
+    t.value = '';
+  }
+});
+
+// ---------- render ----------
+
+let firstPaint = true;
+
 async function render(force) {
   state = await getState();
+  applyTheme(state.settings, state.items);
+  startSeason(resolveSeason(state.settings));
+  recolorSeason();
   if (openId) renderDrawer();
   if (editing && !force) return;
+  if (view === 'settings' && !force && document.activeElement?.closest?.('.settings')) return;
   renderNav();
   const label = Object.fromEntries(VIEWS)[view] || '';
   $('h1').textContent = label;
-  $('sub').textContent = SUBS[view] || '';
-  $('ctrl').hidden = view === 'home';
+  $('sub').textContent = view === 'home'
+    ? `Зараз ${SEASON_NAMES[seasonOf()]}.${live().filter(i => i.status === 'watching').length ? ` У «Дивлюсь» ${live().filter(i => i.status === 'watching').length} тайтл(ів).` : ''}`
+    : SUBS[view] || '';
+  $('ctrl').hidden = view === 'home' || view === 'settings';
   const box = $('content');
   box.innerHTML = '';
-  if (view === 'home') renderHome(box); else renderList(box);
-  if (document.activeElement !== $('staleDays')) $('staleDays').value = state.settings.staleDays;
-  if (document.activeElement !== $('customSites')) $('customSites').value = (state.settings.customSites || []).join('\n');
+  box.classList.toggle('enter', firstPaint);
+  firstPaint = false;
+  if (view === 'home') renderHome(box);
+  else if (view === 'settings') await renderSettings(box);
+  else renderList(box);
 }
 
 function go(k) {
@@ -454,7 +611,12 @@ $('genre').addEventListener('change', () => render(true));
 $('sort').addEventListener('change', () => { try { localStorage.setItem('sort', $('sort').value); } catch {} render(true); });
 try { const s = localStorage.getItem('sort'); if (s) $('sort').value = s; } catch {}
 
-$('bulkAdd').addEventListener('click', async () => {
+// ---------- add dialog ----------
+
+$('openAdd').addEventListener('click', () => { $('addDialog').showModal(); $('bulk').focus(); });
+$('addForm').addEventListener('submit', async e => {
+  if (e.submitter?.value !== 'add') return;
+  e.preventDefault();
   const urls = $('bulk').value.split(/\s+/).map(s => s.trim()).filter(s => /^https?:\/\//i.test(s));
   if (!urls.length) return toast('Не бачу жодного посилання, що починається з http');
   let added = 0;
@@ -463,42 +625,17 @@ $('bulkAdd').addEventListener('click', async () => {
     if (!r.existed) added++;
   }
   $('bulk').value = '';
+  $('addDialog').close();
   toast(`Додано: ${added}${urls.length - added ? `, вже були в списку: ${urls.length - added}` : ''}`);
 });
 
-$('customSites').addEventListener('change', () => send({ type: 'settings', settings: {
-  customSites: $('customSites').value.split(/\s+/).map(s => s.trim()).filter(Boolean) } }).then(() => toast('Список сайтів збережено')));
-$('staleDays').addEventListener('change', () => send({ type: 'settings', settings: { staleDays: $('staleDays').value } }));
-$('refresh').addEventListener('click', async () => {
-  toast('Оновлюю дані з YummyAnime…');
-  const r = await send({ type: 'refresh-meta', force: true });
-  toast(r.busy ? 'Оновлення вже йде, зачекай хвилинку' : `Оновлено тайтлів: ${r.updated}`);
-});
-
-$('export').addEventListener('click', async () => {
-  const { items, settings, progress } = await getState();
-  const data = JSON.stringify({ version: 3, app: chrome.runtime.getManifest().version, exportedAt: new Date().toISOString(), settings, progress,
-    items: items.map(({ openTabId, ...rest }) => rest) }, null, 2);
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
-  a.download = `anime-queue-${new Date().toISOString().slice(0, 10)}.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-});
-$('import').addEventListener('click', () => $('file').click());
-$('file').addEventListener('change', async e => {
-  const f = e.target.files[0];
-  if (!f) return;
-  try {
-    const data = JSON.parse(await f.text());
-    const r = await send({ type: 'import', items: data.items || data });
-    toast(`Імпортовано: ${r.added}`);
-  } catch (err) { toast('Не вдалося прочитати файл: ' + err.message); }
-  e.target.value = '';
-});
-
 $('ver').textContent = `Версія ${chrome.runtime.getManifest().version}`;
-chrome.storage.onChanged.addListener((_c, area) => { if (area === 'local') render(); });
+chrome.storage.onChanged.addListener((ch, area) => {
+  if (area !== 'local') return;
+  if (ch.settings) return render(true); // appearance changes apply immediately
+  if (ch.items || ch.progress) render();
+});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => recolorSeason());
 await render(true);
 if (params.get('id') && byId(params.get('id'))) openDrawer(params.get('id'));
 setInterval(() => render(), 60000);

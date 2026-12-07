@@ -12,37 +12,9 @@
 <div class="layout">
   <aside class="side">
     <a class="wordmark brand" href="?view=home">Аніме-черга</a>
-    <nav id="nav" aria-label="Списки"></nav>
-
+    <button class="primary add-btn" id="openAdd">+ Додати тайтли</button>
+    <nav id="nav" aria-label="Розділи"></nav>
     <section class="stats" id="stats" aria-label="Статистика"></section>
-
-    <details class="tool">
-      <summary>Додати посиланнями</summary>
-      <textarea id="bulk" placeholder="Встав одне чи кілька посилань, кожне з нового рядка"></textarea>
-      <div class="row2">
-        <select id="bulkStatus" aria-label="Куди додати">
-          <option value="planned">В планах</option>
-          <option value="watching">Дивлюсь</option>
-          <option value="paused">Відкладено</option>
-          <option value="done">Переглянуто</option>
-        </select>
-        <button class="primary" id="bulkAdd">Додати</button>
-      </div>
-    </details>
-
-    <details class="tool">
-      <summary>Налаштування</summary>
-      <label class="set">Застигло через <input id="staleDays" type="number" min="1" max="365"> дн</label>
-      <label class="hint" for="customSites">Свої аніме-сайти, домен на рядок. Вбудовані: YummyAnime, AnimeGO, AniLibria, Jut.su, AnimeVost, Anime365, HiAnime, Crunchyroll, Shikimori.</label>
-      <textarea id="customSites" placeholder="наприклад: anitube.in.ua"></textarea>
-      <div class="row2">
-        <button id="export">Експорт</button>
-        <button id="import">Імпорт</button>
-      </div>
-      <input type="file" id="file" accept="application/json,.json" hidden>
-      <button id="refresh" class="quiet">Оновити дані з YummyAnime</button>
-    </details>
-
     <footer class="ver" id="ver"></footer>
   </aside>
 
@@ -70,6 +42,26 @@
 
 <div class="scrim" id="scrim" hidden></div>
 <aside class="drawer" id="drawer" aria-hidden="true" role="dialog" aria-label="Тайтл"></aside>
+
+<dialog id="addDialog" aria-labelledby="addTitle">
+  <form method="dialog" id="addForm">
+    <h2 id="addTitle">Додати тайтли</h2>
+    <p class="hint">Встав одне чи кілька посилань на сторінки аніме, кожне з нового рядка. Назву, постер і кількість серій з YummyAnime розширення підтягне саме.</p>
+    <textarea id="bulk" rows="6" placeholder="https://yummyani.me/catalog/item/…"></textarea>
+    <label class="field">У список
+      <select id="bulkStatus">
+        <option value="planned">В планах</option>
+        <option value="watching">Дивлюсь</option>
+        <option value="paused">Відкладено</option>
+        <option value="done">Переглянуто</option>
+      </select>
+    </label>
+    <div class="dlg-acts">
+      <button value="cancel" formnovalidate>Скасувати</button>
+      <button class="primary" id="bulkAdd" value="add">Додати</button>
+    </div>
+  </form>
+</dialog>
 
 <script type="module" src="dashboard.js"></script>
 </body>

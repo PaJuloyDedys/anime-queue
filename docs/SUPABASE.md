@@ -19,6 +19,10 @@ Status: foundation in place, not yet enabled in the extension.
 4. Authentication → Providers → Email: enabled.
 5. Next extension release: a *Sync* panel with sign-up / sign-in, a "Sync now" button, and automatic sync every 30 minutes and after changes.
 
+## Users and roles
+- `profiles` stores a display name and a role (`admin` or `user`) for every account in Supabase Auth.
+- The first account to sign up becomes admin; admins can read every list and change roles, users only see their own data.
+- On first sign-in the extension uploads everything stored locally, and automatic backups keep a copy in the browser either way.
+
 ## Later
-- Multiple users: each person signs up in the extension and gets a private list; Supabase Auth stores the accounts.
 - Mobile: the same dashboard served as a regular website that reads from Supabase. The layout is already responsive.

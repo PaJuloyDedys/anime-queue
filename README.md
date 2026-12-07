@@ -2,7 +2,7 @@
 
 A Chrome extension that keeps your anime tabs in a queue, tracks which episodes you have watched, and tells you when new ones air. Built around [YummyAnime](https://yummyani.me), with basic support for other anime sites.
 
-Current version: **1.3.2**. See [CHANGELOG.md](CHANGELOG.md) for the history.
+Current version: **1.4.0**. See [CHANGELOG.md](CHANGELOG.md) for the history.
 
 > The extension UI is in Ukrainian; code, comments and docs are in English.
 
@@ -15,7 +15,8 @@ Current version: **1.3.2**. See [CHANGELOG.md](CHANGELOG.md) for the history.
 - **New-episode alerts.** Episode counts, air dates, ratings, genres and descriptions come from the YummyAnime API. The toolbar badge shows how many titles got a new episode since you last watched.
 - **Dashboard.** A full-width page with an *Overview* (continue watching, ongoing schedule, stale titles, a random pick from your plans), a poster grid per list, and a side drawer with the episode strip, notes, description and the franchise watch order.
 - **Only anime sites.** Tabs outside the built-in site pool (or your own domains from settings) are ignored.
-- **Backup.** Export and import everything as JSON.
+- **Themes and seasons.** Auto, Classic, YummyAnime and Violet themes with light and dark modes, plus seasonal backgrounds that change by date.
+- **Backups.** Daily automatic snapshots (last 10 kept), restore in one click, JSON export and import.
 
 ## Install (developer mode)
 
@@ -46,6 +47,7 @@ Cross-device sync via Supabase is in progress, see [docs/SUPABASE.md](docs/SUPAB
 | `popup.html/js` | Toolbar popup |
 | `dashboard.html/css/js` | Dashboard page |
 | `store.js` | Shared data helpers and UI fragments |
+| `theme.js` | Themes, colour modes, seasonal particles |
 | `sites.js` | Anime site pool and URL rules |
 | `sync.js`, `supabase/schema.sql` | Supabase sync foundation (not enabled yet) |
 | `style.css`, `fonts/`, `icons/` | Shared styles, Onest and Unbounded fonts (SIL OFL), icons |

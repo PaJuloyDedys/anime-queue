@@ -19,43 +19,99 @@
   unicode-range: U+0000-00FF, U+2000-206F;
 }
 
+/* ---------- Themes ----------
+   data-theme: classic | yummy | violet   (set by theme.js)
+   data-mode:  system | light | dark
+   Every theme defines the full token set for both modes. */
+
+/* Classic (indigo), light */
 :root {
-  --paper: #eef0f6;
-  --surface: #ffffff;
-  --ink: #1e2140;
-  --muted: #6b6f8c;
-  --line: #dcdfeb;
-  --accent: #3442c4;
-  --accent-ink: #ffffff;
-  --accent-soft: #e4e7fc;
-  --pip: #d6d9e7;
-  --warn: #9a5d0c;
-  --warn-soft: #fbefd9;
-  --danger: #c23b33;
-  --live: #1b8f5a;
+  --paper: #eef0f6; --surface: #ffffff; --ink: #1e2140; --muted: #6b6f8c; --line: #dcdfeb;
+  --accent: #3442c4; --accent-ink: #ffffff; --accent-soft: #e4e7fc; --pip: #d6d9e7;
+  --warn: #9a5d0c; --warn-soft: #fbefd9; --danger: #c23b33; --live: #1b8f5a; --new: #d6453d;
   --shadow: 0 1px 2px rgba(30, 33, 64, .06), 0 4px 14px rgba(30, 33, 64, .06);
+  --side-bg: transparent; --side-ink: var(--ink); --side-muted: var(--muted); --side-line: var(--line);
+  --side-surface: var(--surface); --side-active-bg: var(--surface); --side-active-ink: var(--ink); --side-count: var(--accent);
+  --particle: 150, 165, 210;
   color-scheme: light;
   font-family: "Onest", system-ui, sans-serif;
   font-feature-settings: "tnum" 1;
 }
+/* Classic, dark */
+:root[data-mode="dark"] {
+  --paper: #14162a; --surface: #1d2038; --ink: #e8e9f5; --muted: #9a9dbb; --line: #2e3252;
+  --accent: #8d98ff; --accent-ink: #101231; --accent-soft: #2a2f5c; --pip: #353a5e;
+  --warn: #e9b35d; --warn-soft: #3a2f1c; --danger: #ff8a80; --live: #4fd69a; --new: #ff6b5e;
+  --shadow: none; --particle: 225, 230, 255;
+  color-scheme: dark;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #14162a;
-    --surface: #1d2038;
-    --ink: #e8e9f5;
-    --muted: #9a9dbb;
-    --line: #2e3252;
-    --accent: #8d98ff;
-    --accent-ink: #101231;
-    --accent-soft: #2a2f5c;
-    --pip: #353a5e;
-    --warn: #e9b35d;
-    --warn-soft: #3a2f1c;
-    --danger: #ff8a80;
-    --live: #4fd69a;
-    --shadow: none;
+  :root:not([data-mode="light"]):not([data-mode="dark"]) {
+    --paper: #14162a; --surface: #1d2038; --ink: #e8e9f5; --muted: #9a9dbb; --line: #2e3252;
+    --accent: #8d98ff; --accent-ink: #101231; --accent-soft: #2a2f5c; --pip: #353a5e;
+    --warn: #e9b35d; --warn-soft: #3a2f1c; --danger: #ff8a80; --live: #4fd69a; --new: #ff6b5e;
+    --shadow: none; --particle: 225, 230, 255;
     color-scheme: dark;
   }
+}
+
+/* YummyAnime: coral red, dark grey side bar (colours taken from the site's own CSS) */
+:root[data-theme="yummy"] {
+  --paper: #e9e9e9; --surface: #ffffff; --ink: #2e2e2e; --muted: #6f6f6f; --line: #d8d8d8;
+  --accent: #d9363e; --accent-ink: #ffffff; --accent-soft: #fde4e4; --pip: #dcdcdc;
+  --live: #1f9d55; --new: #d9363e;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 4px 14px rgba(0, 0, 0, .07);
+  --side-bg: #303030; --side-ink: #f1f1f1; --side-muted: #a9a9a9; --side-line: #444;
+  --side-surface: #3a3a3a; --side-active-bg: #ff6666; --side-active-ink: #ffffff; --side-count: #ffffff;
+  --particle: 160, 170, 190;
+  color-scheme: light;
+}
+:root[data-theme="yummy"][data-mode="dark"] {
+  --paper: #1e1e1e; --surface: #2a2a2a; --ink: #eeeeee; --muted: #a3a3a3; --line: #3d3d3d;
+  --accent: #ff6b6b; --accent-ink: #1e1e1e; --accent-soft: #4a2a2a; --pip: #464646;
+  --live: #3cce7b; --new: #ff6b6b; --shadow: none;
+  --side-bg: #161616; --side-surface: #262626; --side-line: #333; --side-active-bg: #ff6666; --side-active-ink: #1e1e1e;
+  --particle: 235, 235, 240;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="yummy"]:not([data-mode="light"]):not([data-mode="dark"]) {
+    --paper: #1e1e1e; --surface: #2a2a2a; --ink: #eeeeee; --muted: #a3a3a3; --line: #3d3d3d;
+    --accent: #ff6b6b; --accent-ink: #1e1e1e; --accent-soft: #4a2a2a; --pip: #464646;
+    --live: #3cce7b; --new: #ff6b6b; --shadow: none;
+    --side-bg: #161616; --side-surface: #262626; --side-line: #333; --side-active-bg: #ff6666; --side-active-ink: #1e1e1e;
+    --particle: 235, 235, 240;
+    color-scheme: dark;
+  }
+}
+
+/* Violet */
+:root[data-theme="violet"] {
+  --paper: #f1eef8; --surface: #ffffff; --ink: #251a3d; --muted: #6e6585; --line: #e0daee;
+  --accent: #7c3aed; --accent-ink: #ffffff; --accent-soft: #ede5fd; --pip: #dcd4ee;
+  --side-bg: transparent; --side-ink: var(--ink); --side-muted: var(--muted); --side-line: var(--line);
+  --side-surface: var(--surface); --side-active-bg: var(--surface); --side-active-ink: var(--ink); --side-count: var(--accent);
+  --particle: 170, 150, 215;
+  color-scheme: light;
+}
+:root[data-theme="violet"][data-mode="dark"] {
+  --paper: #17121f; --surface: #211a2e; --ink: #ece8f5; --muted: #a79fba; --line: #342a47;
+  --accent: #b794ff; --accent-ink: #1b1328; --accent-soft: #33264f; --pip: #3d3254; --shadow: none;
+  --particle: 230, 220, 255;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="violet"]:not([data-mode="light"]):not([data-mode="dark"]) {
+    --paper: #17121f; --surface: #211a2e; --ink: #ece8f5; --muted: #a79fba; --line: #342a47;
+    --accent: #b794ff; --accent-ink: #1b1328; --accent-soft: #33264f; --pip: #3d3254; --shadow: none;
+    --particle: 230, 220, 255;
+    color-scheme: dark;
+  }
+}
+
+/* Animations can be switched off in settings */
+:root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after {
+  animation: none !important; transition: none !important;
 }
 
 * { box-sizing: border-box; }
@@ -114,7 +170,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 .pip.ghost { background: transparent; box-shadow: inset 0 0 0 1px var(--pip); }
 .strip.open-ended { mask-image: linear-gradient(90deg, #000 70%, transparent); }
 .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 6px; white-space: nowrap; }
-.tag.new { background: #d6453d; color: #fff; }
+.tag.new { background: var(--new); color: #fff; }
 .tag.soft { background: var(--accent-soft); color: var(--accent); }
 .tag.plain { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--muted); font-weight: 500; }
 .pip.cur { box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 3px var(--accent); }
