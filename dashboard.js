@@ -468,7 +468,23 @@ async function renderSettings(box) {
   const eps = all.reduce((n, i) => n + (i.watched || []).length, 0);
   box.innerHTML = `
   <div class="settings">
+    <div class="col">
     <section class="card account" id="account">${accountHtml(acct, all.length, eps)}</section>
+    <section class="card">
+      <h2>${t('Дані')}</h2>
+      <div class="row"><div><b>${t('Експорт')}</b><p>${t('Увесь список з прогресом, нотатками й даними про тайтли в одному файлі JSON.')}</p></div>
+        <div class="btns"><button class="primary" id="export">${t('Експортувати')}</button></div></div>
+      ${isStaff() ? `<p class="lead"><button class="link" id="toAdmin">${t('Імпорт, резервні копії й сайти — в адмін-панелі')}</button></p>` : ''}
+    </section>
+
+    <section class="card">
+      <h2>${t('Списки')}</h2>
+      <div class="row"><div><b>${t('«Давно не відкривав»')}</b><p>${t('Через скільки днів тайтл у «Дивлюсь» вважається застиглим.')}</p></div>
+        <label class="num"><input id="staleDays" type="number" min="1" max="365" value="${s.staleDays}"> ${t('дн')}</label></div>
+    </section>
+
+    </div>
+    <div class="col">
     <section class="card">
       <h2>${t('Вигляд')}</h2>
       <div class="row"><div><b>${t('Мова')}</b><p>Language / Мова / Язык</p></div>${seg('lang', LANGS, s.lang || 'en')}</div>
@@ -481,19 +497,7 @@ async function renderSettings(box) {
         <label class="switch"><input type="checkbox" id="motion" ${s.motion !== false ? 'checked' : ''}><span></span></label></div>
     </section>
 
-    <section class="card">
-      <h2>${t('Дані')}</h2>
-      <div class="row"><div><b>${t('Експорт')}</b><p>${t('Увесь список з прогресом, нотатками й даними про тайтли в одному файлі JSON.')}</p></div>
-        <div class="btns"><button class="primary" id="export">${t('Експортувати')}</button></div></div>
-      ${isStaff() ? `<p class="lead"><button class="quiet" id="toAdmin">${t('Імпорт, резервні копії й сайти — в адмін-панелі')}</button></p>` : ''}
-    </section>
-
-    <section class="card">
-      <h2>${t('Списки')}</h2>
-      <div class="row"><div><b>${t('«Давно не відкривав»')}</b><p>${t('Через скільки днів тайтл у «Дивлюсь» вважається застиглим.')}</p></div>
-        <label class="num"><input id="staleDays" type="number" min="1" max="365" value="${s.staleDays}"> ${t('дн')}</label></div>
-    </section>
-
+    </div>
   </div>`;
 }
 
@@ -524,6 +528,7 @@ async function renderAdmin(box) {
   const when = ts => ts ? new Date(ts).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
   box.innerHTML = `
   <div class="settings">
+    <div class="col">
     <section class="card">
       <h2>${t('Діагностика')}</h2>
       <div class="diag">
@@ -536,19 +541,29 @@ async function renderAdmin(box) {
       <div class="btns"><button id="syncNow">${t('Синхронізувати')}</button><button id="refresh">${t('Оновити дані з YummyAnime')}</button></div>
     </section>
 
+    ${acct.role === 'admin' ? `<section class="card"><h2>${t('Користувачі')}</h2><p class="lead">${t('Адмін керує всім, QA тестує на власному списку, користувач бачить лише базові налаштування. Свою роль змінити не можна.')}</p><div id="users" class="users muted">${t('Завантажую…')}</div></section>` : ''}
+
+    <section class="card">
+      <h2>${t('Сайти')}</h2>
+      <p class="lead">${t('Розширення реагує лише на ці сайти. Повна підтримка (серії, дані про тайтл) поки тільки для YummyAnime.')}</p>
+      <div class="chips">${['YummyAnime', 'AnimeGO', 'AniLibria', 'Jut.su', 'AnimeVost', 'Anime365', 'HiAnime', 'Crunchyroll', 'Shikimori'].map(n => `<span class="tag plain">${n}</span>`).join('')}</div>
+      <label class="field">${t('Свої сайти, домен на рядок')}
+        <textarea id="customSites" rows="3" placeholder="${t('наприклад: anitube.in.ua')}">${esc((s.customSites || []).join('\n'))}</textarea></label>
+    </section>
+
+    </div>
+    <div class="col">
     <section class="card">
       <h2>${t('Тестові події')}</h2>
       ${qa ? `<p class="lead">${t('Це QA-акаунт: події створюються в його власному списку й синхронізуються лише в нього.')}</p>`
         : `<div class="qa-note"><b>${t('Тестові дані — лише в QA-акаунті')}</b>
-          <p>${t('Щоб не засмічувати свій список, створи окремий акаунт для тестів. Вийди, натисни «Створити акаунт» з іншою поштою, потім знову увійди як адмін і признач йому роль «QA» в таблиці нижче. Після входу в QA-акаунт тут з’являться кнопки подій. Як адмін ти можеш лише переглянути анімації іконки.')}</p></div>`}
+          <p>${t('Щоб не засмічувати свій список, створи окремий акаунт для тестів. Вийди, натисни «Створити акаунт» з іншою поштою, потім знову увійди як адмін і признач йому роль «QA» в таблиці «Користувачі». Після входу в QA-акаунт тут з’являться кнопки подій. Як адмін ти можеш лише переглянути анімації іконки.')}</p></div>`}
       <div class="tools">
         <button data-qa="flash"><b>${t('«+1» на іконці')}</b><span>${t('Зелений спалах, як після автододавання.')}</span></button>
-        <button data-qa="bell"><b>${t('Дзвіночок')}</b><span>${t('Похитування дзвіночка на іконці.')}</span></button>
+        <button data-qa="bell"><b>${t('Сповіщення на іконці')}</b><span>${t('Помаранчева крапка в правому верхньому куті.')}</span></button>
         ${QA_TOOLS.map(([k, label, hint]) => `<button data-qa="${k}" ${qa ? '' : 'disabled'} class="${k === 'wipe' ? 'danger-text' : ''}"><b>${label}</b><span>${hint}</span></button>`).join('')}
       </div>
     </section>
-
-    ${acct.role === 'admin' ? `<section class="card"><h2>${t('Користувачі')}</h2><p class="lead">${t('Адмін керує всім, QA тестує на власному списку, користувач бачить лише базові налаштування. Свою роль змінити не можна.')}</p><div id="users" class="users muted">${t('Завантажую…')}</div></section>` : ''}
 
     <section class="card">
       <h2>${t('Дані й резервні копії')}</h2>
@@ -563,14 +578,7 @@ async function renderAdmin(box) {
         : `<li class="muted">${t('Копій ще немає.')}</li>`}</ul>
     </section>
 
-    <section class="card">
-      <h2>${t('Сайти')}</h2>
-      <p class="lead">${t('Розширення реагує лише на ці сайти. Повна підтримка (серії, дані про тайтл) поки тільки для YummyAnime.')}</p>
-      <div class="chips">${['YummyAnime', 'AnimeGO', 'AniLibria', 'Jut.su', 'AnimeVost', 'Anime365', 'HiAnime', 'Crunchyroll', 'Shikimori'].map(n => `<span class="tag plain">${n}</span>`).join('')}</div>
-      <label class="field">${t('Свої сайти, домен на рядок')}
-        <textarea id="customSites" rows="3" placeholder="${t('наприклад: anitube.in.ua')}">${esc((s.customSites || []).join('\n'))}</textarea></label>
-    </section>
-
+    </div>
   </div>`;
 }
 
@@ -598,7 +606,7 @@ function accountHtml(a, count, eps) {
       <p>${t('Остання синхронізація:')} ${esc(when)}${t('. Далі сама кожні 30 хвилин і після змін. Після виходу список у цьому браузері очиститься, а тайтли залишаться в акаунті.')}</p>
       ${a.lastError ? `<p class="auth-error">${t('Остання помилка:')} ${esc(a.lastError)}</p>` : ''}</div>
       <div class="btns"><button class="primary" id="syncNow">${a.busy ? t('Синхронізую…') : t('Синхронізувати')}</button><button id="signOut">${t('Вийти')}</button></div></div>
-    ${isStaff() ? `<p class="lead"><button class="quiet" id="toAdmin">${t('Відкрити адмін-панель')}</button></p>` : ''}`;
+    ${isStaff() ? `<p class="lead"><button class="link" id="toAdmin">${t('Відкрити адмін-панель')}</button></p>` : ''}`;
 }
 
 async function loadUsers() {

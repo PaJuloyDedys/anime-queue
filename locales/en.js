@@ -357,7 +357,7 @@ export default {
  "Відкрити адмін-панель": "Open the admin panel",
  "Відкритих вкладок": "Open tabs",
  "Дані": "Data",
- "Дзвіночок": "Bell",
+ "Сповіщення на іконці": "Icon notification",
  "Дивись на іконку розширення": "Look at the extension icon",
  "Додано тестовий набір": "Test set added",
  "Додає 7 справжніх тайтлів з YummyAnime у різні списки.": "Adds 7 real YummyAnime titles across the lists.",
@@ -377,7 +377,7 @@ export default {
  "Очистити список QA": "Clear the QA list",
  "Очистити сповіщення": "Clear notifications",
  "Переводить тайтл у «Досмотрено», щоб з’явилась картка оцінки.": "Moves a title to Completed so the rating card shows up.",
- "Похитування дзвіночка на іконці.": "The bell wiggle on the icon.",
+ "Помаранчева крапка в правому верхньому куті.": "Orange dot in the top-right corner.",
  "Прибирає всі сповіщення з дзвіночка.": "Removes every notification from the bell.",
  "Свою роль змінити не можна": "You can't change your own role",
  "Серіал завершено": "Series finished",
@@ -397,6 +397,6 @@ export default {
  "Увесь список з прогресом, нотатками й даними про тайтли в одному файлі JSON.": "Your whole list with progress, notes and title data in one JSON file.",
  "Фейкове автододавання": "Fake auto-add",
  "Це QA-акаунт: події створюються в його власному списку й синхронізуються лише в нього.": "This is the QA account: events are created in its own list and sync only there.",
- "Щоб не засмічувати свій список, створи окремий акаунт для тестів. Вийди, натисни «Створити акаунт» з іншою поштою, потім знову увійди як адмін і признач йому роль «QA» в таблиці нижче. Після входу в QA-акаунт тут з’являться кнопки подій. Як адмін ти можеш лише переглянути анімації іконки.": "To keep your own list clean, make a separate account for tests. Sign out, choose “Create account” with another email, sign back in as admin and give it the QA role in the table below. Signed in as QA, you'll see the event buttons here. As admin you can only preview the icon animations.",
+ "Щоб не засмічувати свій список, створи окремий акаунт для тестів. Вийди, натисни «Створити акаунт» з іншою поштою, потім знову увійди як адмін і признач йому роль «QA» в таблиці «Користувачі». Після входу в QA-акаунт тут з’являться кнопки подій. Як адмін ти можеш лише переглянути анімації іконки.": "To keep your own list clean, make a separate account for tests. Sign out, choose “Create account” with another email, sign back in as admin and give it the QA role in the Users table. Signed in as QA, you'll see the event buttons here. As admin you can only preview the icon animations.",
  "ти": "you"
 };

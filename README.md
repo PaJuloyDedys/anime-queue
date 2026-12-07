@@ -4,7 +4,7 @@
 
 A Chrome extension that keeps your anime tabs in a queue, tracks which episodes you have watched, and tells you when new ones air. Built around [YummyAnime](https://yummyani.me), with basic support for other anime sites.
 
-Current version: **2.0.0**. See [CHANGELOG.md](CHANGELOG.md) for the history.
+Current version: **2.0.1**. See [CHANGELOG.md](CHANGELOG.md) for the history.
 
 > The interface is available in English, Ukrainian and Russian (Settings → Appearance → Language). Code, comments and docs are in English.
 
@@ -14,7 +14,7 @@ Current version: **2.0.0**. See [CHANGELOG.md](CHANGELOG.md) for the history.
 - **Lists.** Watching, Paused, Planned, Completed, Dropped, plus a *Deleted* list that keeps everything you removed, so nothing is ever lost by accident.
 - **Episode tracking on YummyAnime.** The extension reads the selected episode from the Kodik player URL and counts an episode as watched when the player reports 85%+ played or the end of the episode, when you move on to the next episode after 3+ minutes, after 20 minutes on the page, or when you mark it manually. Watched episodes get a dot right on the site's episode buttons.
 - **Resume.** Opening a title from the extension jumps straight to the episode you stopped at.
-- **New-episode alerts.** Episode counts, air dates, ratings, genres and descriptions come from the YummyAnime API. The toolbar icon (a ticket) shows how many titles you are watching right on it, flashes a green +1 when a title is added and shows a small bell for notifications.
+- **New-episode alerts.** Episode counts, air dates, ratings, genres and descriptions come from the YummyAnime API. The toolbar icon (a ticket) has a small white pill in the bottom-right corner with how many titles you are watching (green +1 when a title is added) and an orange dot in the top-right corner for notifications.
 - **Dashboard.** A full-width page with an *Overview* (continue watching, ongoing schedule, stale titles, a random pick from your plans), a poster grid per list, and a side drawer with the episode strip, notes, description and the franchise watch order.
 - **Only anime sites.** Tabs outside the built-in site pool (or your own domains from settings) are ignored.
 - **Notifications.** A quiet bell for new episodes, new franchise entries and finished ongoings; episode alerts clear themselves once you watch.
@@ -64,7 +64,7 @@ The first account to sign up becomes `admin`. To test without cluttering the adm
 | `dashboard.html/css/js` | Dashboard page |
 | `store.js` | Shared data helpers and UI fragments |
 | `notes.js` | Notifications and the toolbar bell |
-| `icon.js` | Toolbar icon drawn in code: ticket with the watching count, +1 flash, bell |
+| `icon.js` | Toolbar icon drawn in code: ticket, count pill, +1 flash, notification dot |
 | `i18n.js`, `locales/`, `_locales/` | Interface languages; the Ukrainian source text is the key, `locales/<lang>.js` holds translations |
 | `theme.js`, `theme-boot.js` | Themes, colour modes, seasonal particles; theme applied before first paint |
 | `sites.js` | Anime site pool and URL rules |

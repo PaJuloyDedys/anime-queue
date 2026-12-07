@@ -7,7 +7,8 @@
 <style>
   body { width: 400px; overflow-x: hidden; }
   header { display: flex; align-items: center; gap: 6px; padding: 12px 12px 4px 16px; }
-  header .wordmark { font-size: 15px; flex: 1; }
+  header .wordmark { font-size: 15px; flex: 1; display: flex; align-items: center; gap: 7px; }
+  header .wordmark img { width: 20px; height: 20px; border-radius: 5px; }
 
   /* account button and panel */
   .me { display: inline-flex; align-items: center; gap: 7px; max-width: 190px; padding: 4px 10px 4px 4px; border-radius: 99px; font-size: 12.5px; }
@@ -107,7 +108,7 @@
 </head>
 <body>
   <header>
-    <span class="wordmark">Tsuzuki</span>
+    <span class="wordmark"><img src="icons/48.png" alt="">Tsuzuki</span>
     <button class="icon-btn bell" id="bell" hidden title="Сповіщення" aria-label="Сповіщення"></button>
     <button class="me out" id="me" aria-expanded="false" aria-controls="acct">Увійти</button>
     <button class="icon-btn" id="dash" title="Відкрити дашборд" aria-label="Відкрити дашборд"></button>

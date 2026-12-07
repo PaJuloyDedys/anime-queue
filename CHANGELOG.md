@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.1 - 2026-12-07
+- Toolbar icon: the watching count moved off the red ticket into a small white pill in the bottom-right corner (green "+1" right after an add); notifications are an orange dot in the top-right corner instead of a bell.
+- The ticket icon now also sits next to the Tsuzuki wordmark in the dashboard and popup.
+- Settings and admin panel are laid out in two independent columns, so cards no longer leave gaps under shorter neighbours; single column under 1100 px.
+- "Open the admin panel" and similar links look like links.
+
 ## 2.0.0 - 2026-12-07
 - New name: **Tsuzuki** (続き, “continuation”). Same name in every language.
 - New icon: a white ticket on the coral square. The number of titles you are watching is printed on the ticket instead of the dark badge; a new title flashes a green +1 there, and notifications add a small bell (a yellow dot at 16 px).
