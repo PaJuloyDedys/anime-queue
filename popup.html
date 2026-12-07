@@ -2,11 +2,36 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8">
+<script src="theme-boot.js"></script>
 <link rel="stylesheet" href="style.css">
 <style>
   body { width: 400px; overflow-x: hidden; }
-  header { display: flex; align-items: center; padding: 14px 12px 10px 16px; }
+  header { display: flex; align-items: center; gap: 6px; padding: 12px 12px 4px 16px; }
   header .wordmark { font-size: 15px; flex: 1; }
+
+  /* account button and panel */
+  .me { display: inline-flex; align-items: center; gap: 7px; max-width: 190px; padding: 4px 10px 4px 4px; border-radius: 99px; font-size: 12.5px; }
+  .me .av { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 700; flex: none; text-transform: uppercase; }
+  .me span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .me.out { padding: 6px 12px; }
+  .summary { display: flex; justify-content: space-between; gap: 10px; padding: 0 16px 10px; font-size: 12.5px; color: var(--muted); }
+  .summary b { color: var(--ink); font-weight: 600; }
+  .summary > span:first-child { white-space: nowrap; }
+  .summary .sync { min-width: 0; }
+  .summary .sync { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .summary .sync.ok::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--live); margin-right: 6px; vertical-align: 1px; }
+  .summary .sync.err { color: var(--danger); }
+  .panel { margin: 0 12px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; box-shadow: var(--shadow); display: grid; gap: 8px; }
+  .panel h3 { margin: 0; font-size: 14px; }
+  .panel p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+  .panel input[type=email], .panel input[type=password] { width: 100%; }
+  .panel .check { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; color: var(--ink); }
+  .panel .check input { margin-top: 2px; accent-color: var(--accent); }
+  .panel .row { display: flex; gap: 6px; }
+  .panel .row > * { flex: 1; }
+  .panel .err { color: var(--danger); font-size: 12.5px; min-height: 0; }
+  .panel .who { display: flex; align-items: center; gap: 8px; overflow: hidden; }
+  .panel .who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .now {
     margin: 0 12px 12px; background: var(--surface); border-radius: 12px; padding: 12px;
@@ -47,8 +72,11 @@
 <body>
   <header>
     <span class="wordmark">Аніме-черга</span>
+    <button class="me out" id="me" aria-expanded="false" aria-controls="acct">Увійти</button>
     <button class="icon-btn" id="dash" title="Відкрити дашборд" aria-label="Відкрити дашборд"></button>
   </header>
+  <div class="summary" id="summary"></div>
+  <section class="panel" id="acct" hidden></section>
 
   <section class="now" id="now" hidden>
     <div class="what" id="what"></div>

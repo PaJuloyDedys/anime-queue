@@ -2,7 +2,7 @@
 import { hostOf } from './store.js';
 
 export const THEMES = {
-  auto: 'Авто',
+  auto: 'Авто',      // YummyAnime unless most titles come from other sites
   classic: 'Класична',
   yummy: 'YummyAnime',
   violet: 'Фіолетова'
@@ -16,9 +16,10 @@ const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').match
 // "Auto" picks the theme of the site most of your titles come from.
 export function resolveTheme(settings, items = []) {
   if (settings.theme && settings.theme !== 'auto') return settings.theme;
+  // YummyAnime unless most titles come from other sites
   const live = items.filter(i => i.status !== 'deleted');
   const yummy = live.filter(i => /yummy-?ani/i.test(hostOf(i.url))).length;
-  return live.length && yummy >= live.length / 2 ? 'yummy' : 'classic';
+  return !live.length || yummy >= live.length / 2 ? 'yummy' : 'classic';
 }
 
 export function seasonOf(date = new Date()) {
@@ -39,6 +40,7 @@ export function applyTheme(settings, items) {
   r.dataset.theme = resolveTheme(settings, items);
   r.dataset.mode = settings.mode || 'system';
   r.dataset.motion = settings.motion === false ? 'off' : 'on';
+  try { localStorage.setItem('aq-theme', JSON.stringify({ theme: r.dataset.theme, mode: r.dataset.mode, motion: r.dataset.motion })); } catch {}
 }
 
 // ---------- seasonal particles (drawn behind the content) ----------

@@ -100,6 +100,121 @@ function row(it, settings) {
   return li;
 }
 
+
+// ---------- account ----------
+
+let acctOpen = false;
+let acct = { signedIn: false };
+let forceOut = false;
+
+function titlesWord(n) {
+  const a = n % 10, b = n % 100;
+  if (a === 1 && b !== 11) return 'тайтл';
+  if (a >= 2 && a <= 4 && (b < 12 || b > 14)) return 'тайтли';
+  return 'тайтлів';
+}
+
+function renderSummary(items) {
+  const live = items.filter(i => i.status !== 'deleted');
+  const watching = live.filter(i => i.status === 'watching').length;
+  let sync;
+  if (!acct.signedIn) sync = '<span class="sync" title="Список зберігається лише в цьому браузері. Увійди, щоб він синхронізувався.">без акаунта</span>';
+  else if (acct.lastError) sync = '<span class="sync err" title="' + esc(acct.lastError) + '">помилка синхронізації</span>';
+  else sync = `<span class="sync ok">${acct.busy ? 'синхронізую…' : acct.lastSyncAt ? 'синхронізовано ' + esc(ago(acct.lastSyncAt)) : 'ще не синхронізовано'}</span>`;
+  $('summary').innerHTML = `<span>Дивлюсь <b>${watching}</b> ${titlesWord(watching)}, усього <b>${live.length}</b></span>${sync}`;
+}
+
+function renderMe() {
+  const me = $('me');
+  if (acct.signedIn) {
+    me.className = 'me';
+    me.innerHTML = `<span class="av">${esc((acct.email || '?')[0])}</span><span>${esc(acct.email)}</span>`;
+    me.title = 'Акаунт';
+  } else {
+    me.className = 'me out';
+    me.textContent = 'Увійти';
+    me.title = 'Увійти або створити акаунт';
+  }
+  me.setAttribute('aria-expanded', String(acctOpen));
+}
+
+function renderAcct() {
+  const box = $('acct');
+  box.hidden = !acctOpen;
+  if (!acctOpen) return;
+  if (!acct.signedIn) {
+    const n = acct.localCount || 0;
+    box.innerHTML = `
+      <h3>Вхід в акаунт</h3>
+      <p>Тайтли акаунта підтягнуться з бази й синхронізуватимуться між пристроями.</p>
+      <form id="authForm" style="display:grid;gap:8px">
+        <input type="email" id="email" placeholder="Пошта" autocomplete="email" required>
+        <input type="password" id="pass" placeholder="Пароль, від 6 символів" autocomplete="current-password" minlength="6" required>
+        ${n ? `<label class="check"><input type="checkbox" id="keep" checked> Додати в акаунт ${n} ${titlesWord(n)}, збережені в цьому браузері без акаунта</label>` : ''}
+        <div class="err" id="authErr" role="alert"></div>
+        <div class="row"><button class="primary" type="submit" data-k="sign-in">Увійти</button><button type="submit" data-k="sign-up">Створити акаунт</button></div>
+      </form>`;
+    $('authForm').addEventListener('submit', onAuth);
+    $('email').focus();
+  } else {
+    box.innerHTML = `
+      <div class="who"><b>${esc(acct.email)}</b><span class="tag ${acct.role === 'admin' ? 'soft' : 'plain'}">${acct.role === 'admin' ? 'Адмін' : 'Користувач'}</span></div>
+      <p>${acct.lastSyncAt ? 'Остання синхронізація ' + esc(ago(acct.lastSyncAt)) + '.' : 'Ще не синхронізовано.'} Після виходу список у цьому браузері очиститься, а тайтли залишаться в акаунті.</p>
+      <div class="err" id="outErr" role="alert">${forceOut ? 'Не вдалося синхронізувати. Якщо вийти зараз, останні зміни залишаться лише в резервній копії цього браузера.' : ''}</div>
+      <div class="row"><button id="syncBtn">${acct.busy ? 'Синхронізую…' : 'Синхронізувати'}</button><button id="outBtn" class="${forceOut ? 'danger-text' : ''}">${forceOut ? 'Вийти все одно' : 'Вийти'}</button></div>`;
+    $('syncBtn').onclick = async () => {
+      $('syncBtn').textContent = 'Синхронізую…';
+      try { const r = await send({ type: 'sync-now' }); toast(`Синхронізовано: відправлено ${r.pushed ?? 0}, отримано ${r.pulled ?? 0}`); }
+      catch (e) { toast('Не вдалося: ' + e.message); }
+      refreshAcct();
+    };
+    $('outBtn').onclick = async () => {
+      $('outBtn').disabled = true;
+      $('outBtn').textContent = 'Виходжу…';
+      try {
+        const r = await send({ type: 'sign-out', force: forceOut });
+        if (r.needsForce) { forceOut = true; return refreshAcct(); }
+        forceOut = false; acctOpen = false;
+        toast('Ти вийшов. Тайтли залишились в акаунті.');
+      } catch (e) { toast('Не вдалося: ' + e.message); }
+      refreshAcct();
+    };
+  }
+}
+
+async function onAuth(e) {
+  e.preventDefault();
+  const btn = e.submitter;
+  const kind = btn?.dataset.k || 'sign-in';
+  $('authErr').textContent = '';
+  btn.disabled = true;
+  const label = btn.textContent;
+  btn.textContent = kind === 'sign-up' ? 'Створюю…' : 'Входжу…';
+  try {
+    const r = await send({ type: kind, email: $('email').value.trim(), password: $('pass').value, keepLocal: $('keep') ? $('keep').checked : true });
+    if (r.needsConfirm) { $('authErr').textContent = 'Акаунт створено, але потрібно підтвердити пошту: перевір лист.'; return; }
+    acctOpen = false;
+    toast(kind === 'sign-up' ? 'Акаунт створено' : `Ти увійшов: отримано ${r.pulled ?? 0} записів`);
+    refreshAcct();
+  } catch (x) { $('authErr').textContent = x.message; }
+  finally { btn.disabled = false; btn.textContent = label; }
+}
+
+async function refreshAcct() {
+  try { acct = await send({ type: 'account-status' }); } catch { acct = { signedIn: false }; }
+  renderMe();
+  renderAcct();
+  render();
+}
+
+$('me').addEventListener('click', async () => {
+  acctOpen = !acctOpen;
+  forceOut = false;
+  if (acctOpen) { try { acct = await send({ type: 'account-status' }); } catch {} } // fresh local count
+  renderMe();
+  renderAcct();
+});
+
 async function renderNow(items, settings) {
   const box = $('now');
   // The current-tab card only appears on anime sites from the pool.
@@ -122,6 +237,7 @@ async function renderNow(items, settings) {
 async function render() {
   const { items, settings } = await getState();
   applyTheme(settings, items);
+  renderSummary(items);
   const counts = Object.fromEntries(LISTS.map(([k]) => [k, items.filter(i => i.status === k).length]));
 
   $('seg').innerHTML = LISTS.map(([k, v]) => k === 'deleted'
@@ -144,7 +260,8 @@ async function render() {
       planned: 'Список «В планах» порожній.<br>Правий клік на посиланні аніме-сайту додає тайтл сюди.',
       deleted: 'Видалених немає.<br>Усе, що видаляєш, збирається тут, і його можна повернути.'
     }[list];
-    ul.innerHTML = `<div class="empty">${q ? 'Нічого не знайдено.' : empty}</div>`;
+    const hint = !q && !acct.signedIn && !items.length ? '<br><br>Вже маєш акаунт? Натисни <b>Увійти</b> вгорі, і тайтли підтягнуться.' : '';
+    ul.innerHTML = `<div class="empty">${q ? 'Нічого не знайдено.' : empty + hint}</div>`;
   }
   for (const it of shown) ul.append(row(it, settings));
 
@@ -180,7 +297,9 @@ $('parkAll').onclick = async () => {
 };
 $('dash').onclick = async () => { await send({ type: 'open-dashboard' }); window.close(); };
 $('q').oninput = render;
-chrome.storage.onChanged.addListener(render);
+chrome.storage.onChanged.addListener((ch) => {
+  if (ch.syncMeta || ch.syncSession) refreshAcct(); else render();
+});
 
 [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
-render();
+refreshAcct();

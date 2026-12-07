@@ -240,10 +240,27 @@ function scheduleSync() {
 
 chrome.alarms.onAlarm.addListener(a => { if (a.name === 'sync') syncNow('alarm').catch(() => {}); });
 
+
+// Empties this browser's copy of the list WITHOUT creating tombstones,
+// so nothing is deleted in the account on the next sync.
+async function wipeLocal({ keepBackups = true } = {}) {
+  await mutate((items, _s, progress) => {
+    items.length = 0;
+    for (const k of Object.keys(progress)) delete progress[k];
+  }, { remote: true });
+  await chrome.storage.local.set({ tombstones: {} });
+  if (!keepBackups) await chrome.storage.local.remove('backups');
+  await chrome.storage.session.set({ tabCache: {}, resumeTabs: {} });
+}
+
 async function accountStatus() {
   const s = await Sync.getSession();
   const meta = await Sync.getSyncMeta();
-  return { signedIn: !!s, email: s?.user?.email || '', role: s?.role || '', lastSyncAt: meta.lastSyncAt || 0, lastError: meta.lastError || '', busy: !!syncing };
+  const { items } = await getState();
+  return {
+    signedIn: !!s, email: s?.user?.email || '', role: s?.role || '', lastSyncAt: meta.lastSyncAt || 0,
+    lastError: meta.lastError || '', busy: !!syncing, localCount: items.filter(i => i.status !== 'deleted').length
+  };
 }
 
 // --- Automatic backups: a daily snapshot plus one before every risky operation; the last 10 are kept ---
@@ -760,12 +777,23 @@ async function handle(msg, sender) {
       await makeBackup('before-sign-in');
       const r = msg.type === 'sign-up' ? await Sync.signUp(msg.email, msg.password) : await Sync.signIn(msg.email, msg.password);
       if (r.needsConfirm) return r;
-      await Sync.setSyncMeta({ lastPushAt: 0, lastPullAt: '1970-01-01T00:00:00Z' }); // first sync uploads everything
+      // Titles saved without an account: add them to the account, or start from what the account has.
+      if (msg.keepLocal === false) await wipeLocal();
+      await Sync.setSyncMeta({ lastPushAt: 0, lastPullAt: '1970-01-01T00:00:00Z' }); // first sync uploads/downloads everything
       chrome.alarms.create('sync', { periodInMinutes: 30 });
       const s = await syncNow('sign-in');
       return { ...r, ...s, ...(await accountStatus()) };
     }
-    case 'sign-out': await Sync.signOut(); return accountStatus();
+    // Signing out pushes pending changes, then clears this browser: the titles live in the account.
+    case 'sign-out': {
+      let synced = true, error = '';
+      try { await syncNow('sign-out'); } catch (e) { synced = false; error = String(e.message || e); }
+      if (!synced && !msg.force) return { needsForce: true, syncError: error };
+      if (!synced) await makeBackup('before-sign-out');   // keep unsynced changes recoverable
+      await wipeLocal({ keepBackups: !synced });
+      await Sync.signOut();
+      return accountStatus();
+    }
     case 'sync-now': { const r = await syncNow('manual'); return { ...r, ...(await accountStatus()) }; }
     case 'admin-users': return { users: await Sync.listUsers() };
     case 'admin-set-role': await Sync.setRole(msg.id, msg.role); return { ok: true };

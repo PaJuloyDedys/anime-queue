@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.0 - 2026-12-07
+- Account in the popup: sign in, create an account, sync and sign out without opening the dashboard.
+- Signing out syncs pending changes and then clears this browser's copy; the titles stay in the account and come back on the next sign-in. If the server can't be reached, sign-out asks first and keeps a local backup.
+- Signing in from a browser that has titles saved without an account offers a choice: add them to the account or start from the account's list.
+- Popup header shows how many titles you are watching, the total, and the sync status.
+- YummyAnime red is the default theme; the last used theme is applied before the first paint, so pages no longer flash blue.
+
 ## 1.5.0 - 2026-12-07
 - Accounts and sync via Supabase: sign up / sign in with email and password in *Settings → Account*.
 - The first sign-in uploads everything stored in the browser; after that sync runs every 30 minutes and 15 seconds after any change.

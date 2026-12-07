@@ -497,10 +497,11 @@ const ROLE = { admin: 'Адмін', user: 'Користувач' };
 function accountHtml(a, count, eps) {
   if (!a.signedIn) return `
     <h2>Акаунт і синхронізація</h2>
-    <p class="lead">Увійди, щоб твій список зберігався в базі й синхронізувався між пристроями. Під час першого входу сюди вивантажаться всі ${count} тайтл(ів) і ${eps} переглянутих серій з цього браузера. Перший акаунт стає адміном.</p>
+    <p class="lead">Без акаунта список живе лише в цьому браузері. Увійди, щоб тайтли зберігались у базі, підтягувались на будь-якому пристрої й синхронізувались. Перший акаунт стає адміном.</p>
     <form class="auth" id="authForm" autocomplete="on">
       <label class="field">Пошта <input type="email" id="authEmail" autocomplete="email" required></label>
       <label class="field">Пароль <input type="password" id="authPass" autocomplete="current-password" minlength="6" required></label>
+      ${a.localCount ? `<label class="check"><input type="checkbox" id="authKeep" checked> Додати в акаунт ${a.localCount} тайтл(ів), збережені в цьому браузері без акаунта</label>` : ''}
       <p class="auth-error" id="authError" role="alert"></p>
       <div class="btns">
         <button class="primary" type="submit" data-auth="sign-in">Увійти</button>
@@ -511,7 +512,7 @@ function accountHtml(a, count, eps) {
   return `
     <h2>Акаунт і синхронізація</h2>
     <div class="row"><div><b>${esc(a.email)}</b> <span class="tag ${a.role === 'admin' ? 'soft' : 'plain'}">${ROLE[a.role] || a.role}</span>
-      <p>Остання синхронізація: ${esc(when)}. Далі сама кожні 30 хвилин і після змін.</p>
+      <p>Остання синхронізація: ${esc(when)}. Далі сама кожні 30 хвилин і після змін. Після виходу список у цьому браузері очиститься, а тайтли залишаться в акаунті.</p>
       ${a.lastError ? `<p class="auth-error">Остання помилка: ${esc(a.lastError)}</p>` : ''}</div>
       <div class="btns"><button class="primary" id="syncNow">${a.busy ? 'Синхронізую…' : 'Синхронізувати'}</button><button id="signOut">Вийти</button></div></div>
     ${a.role === 'admin' ? '<div class="admin"><b>Користувачі</b><p>Як адмін ти бачиш усіх і можеш змінювати ролі. Списки інших користувачів доступні тобі лише для читання.</p><div id="users" class="users muted">Завантажую…</div></div>' : ''}`;
@@ -539,7 +540,7 @@ async function onAuthSubmit(e) {
   const label = e.submitter.textContent;
   e.submitter.textContent = kind === 'sign-up' ? 'Створюю…' : 'Входжу…';
   try {
-    const r = await send({ type: kind, email: $('authEmail').value.trim(), password: $('authPass').value });
+    const r = await send({ type: kind, email: $('authEmail').value.trim(), password: $('authPass').value, keepLocal: $('authKeep') ? $('authKeep').checked : true });
     if (r.needsConfirm) err.textContent = 'Акаунт створено, але Supabase чекає підтвердження пошти. Вимкни «Confirm email» у налаштуваннях проєкту або підтверди лист.';
     else { toast(`Готово: відправлено ${r.pushed ?? 0}, отримано ${r.pulled ?? 0}`); render(true); }
   } catch (x) { err.textContent = x.message; }
@@ -560,7 +561,18 @@ async function onSettingsClick(e) {
     catch (x) { toast('Не вдалося: ' + x.message); }
     return render(true);
   }
-  if (b.id === 'signOut') { await send({ type: 'sign-out' }); toast('Ти вийшов. Дані лишились у цьому браузері.'); return render(true); }
+  if (b.id === 'signOut') {
+    const force = b.dataset.force === '1';
+    b.disabled = true; b.textContent = 'Виходжу…';
+    const r = await send({ type: 'sign-out', force });
+    if (r.needsForce) {
+      b.disabled = false; b.dataset.force = '1'; b.classList.add('danger-text');
+      b.textContent = 'Вийти все одно';
+      return toast('Не вдалося синхронізувати. Якщо вийти зараз, останні зміни залишаться лише в резервній копії.');
+    }
+    toast('Ти вийшов. Тайтли залишились в акаунті.');
+    return render(true);
+  }
   if (b.id === 'export') return exportJson();
   if (b.id === 'import') return $('file').click();
   if (b.id === 'backupNow') { await send({ type: 'backup-now' }); toast('Копію зроблено'); return render(true); }

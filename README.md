@@ -2,7 +2,7 @@
 
 A Chrome extension that keeps your anime tabs in a queue, tracks which episodes you have watched, and tells you when new ones air. Built around [YummyAnime](https://yummyani.me), with basic support for other anime sites.
 
-Current version: **1.5.0**. See [CHANGELOG.md](CHANGELOG.md) for the history.
+Current version: **1.6.0**. See [CHANGELOG.md](CHANGELOG.md) for the history.
 
 > The extension UI is in Ukrainian; code, comments and docs are in English.
 
@@ -35,7 +35,7 @@ YummyAnime (full support: API metadata and episode tracking), AnimeGO, AniLibria
 
 Everything lives in `chrome.storage.local`, the extension's own storage inside your Chrome profile. It is not cookies or the site's localStorage: websites cannot see or wipe it, and clearing cookies does not touch it. It is only lost if you remove the extension or the profile, so export a backup now and then.
 
-With an account (Settings → Account) the list also lives in Supabase and syncs between devices; see [docs/SUPABASE.md](docs/SUPABASE.md).
+Without an account the list lives only in this browser. With an account (popup → Sign in, or Settings → Account) it lives in Supabase, syncs between devices, and signing out clears the local copy; see [docs/SUPABASE.md](docs/SUPABASE.md).
 
 ## Project structure
 
@@ -47,7 +47,7 @@ With an account (Settings → Account) the list also lives in Supabase and syncs
 | `popup.html/js` | Toolbar popup |
 | `dashboard.html/css/js` | Dashboard page |
 | `store.js` | Shared data helpers and UI fragments |
-| `theme.js` | Themes, colour modes, seasonal particles |
+| `theme.js`, `theme-boot.js` | Themes, colour modes, seasonal particles; theme applied before first paint |
 | `sites.js` | Anime site pool and URL rules |
 | `sync.js`, `config.js`, `supabase/schema.sql` | Supabase accounts, sync and database schema |
 | `style.css`, `fonts/`, `icons/` | Shared styles, Onest and Unbounded fonts (SIL OFL), icons |

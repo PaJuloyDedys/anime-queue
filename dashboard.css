@@ -271,3 +271,6 @@ dialog .field { display: grid; gap: 6px; color: var(--muted); font-size: 13px; m
 .users th { text-align: left; color: var(--muted); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .users td { padding: 6px 8px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .users select { padding: 3px 6px; font-size: 13px; }
+
+.auth .check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin-top: 6px; }
+.auth .check input { margin-top: 3px; accent-color: var(--accent); }
