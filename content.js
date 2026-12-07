@@ -19,6 +19,19 @@
   let ready = false;        // got the initial state from the extension
   let alive = true;
 
+  // Tiny dictionary for the on-page chip (this is a classic script, it can't import i18n.js).
+  const L = {
+    en: { ep: 'Episode {e}', of: ' of {n}', listed: 'In queue', saved: 'Progress saved', seen: 'watched {n}', done: 'Watched ✓', mark: 'Mark as watched',
+          unmarkT: 'Unmark this episode', markT: 'Count this episode manually', resume: 'Resume from {n}', hide: 'Hide until reload' },
+    uk: { ep: 'Серія {e}', of: ' з {n}', listed: 'В черзі', saved: 'Прогрес збережено', seen: 'переглянуто {n}', done: 'Переглянуто ✓', mark: 'Позначити переглянутою',
+          unmarkT: 'Зняти позначку з цієї серії', markT: 'Зарахувати серію вручну', resume: 'Продовжити з {n}', hide: 'Сховати плашку до перезавантаження' },
+    ru: { ep: 'Серия {e}', of: ' из {n}', listed: 'В очереди', saved: 'Прогресс сохранён', seen: 'просмотрено {n}', done: 'Просмотрено ✓', mark: 'Отметить просмотренной',
+          unmarkT: 'Снять отметку с этой серии', markT: 'Засчитать серию вручную', resume: 'Продолжить с {n}', hide: 'Скрыть до перезагрузки' }
+  };
+  let lang = 'en';
+  const tr = (k, v = {}) => (L[lang] || L.en)[k].replace(/\{(\w)\}/g, (_, x) => v[x] ?? '');
+  try { chrome.storage.local.get('settings').then(r => { lang = r.settings?.lang || 'en'; render(); }); } catch {}
+
   const isTitlePage = () => /\/catalog\/item\//.test(location.pathname);
 
   function call(msg) {
@@ -103,7 +116,7 @@
     .x{background:transparent;color:#b8bbe0;padding:4px 6px}
   </style>
   <div class="chip" part="chip"><div class="t"><span id="l1"></span><small id="l2"></small></div>
-  <button id="resume" class="off" hidden></button><button id="mark"></button><button class="x" id="hide" title="Сховати плашку до перезавантаження">✕</button></div>`;
+  <button id="resume" class="off" hidden></button><button id="mark"></button><button class="x" id="hide">✕</button></div>`;
   let chipHidden = false;
   root.getElementById('resume').onclick = () => { resumeDone = false; resumeTo(resumeTarget); };
   root.getElementById('hide').onclick = () => { chipHidden = true; host.remove(); };
@@ -120,17 +133,18 @@
     if (!host.isConnected) document.body.append(host);
     const total = state.total || totalEpisodes();
     const seen = state.watched.length;
-    root.getElementById('l1').textContent = `Серія ${ep}${total ? ` з ${total}` : ''}`;
+    root.getElementById('hide').title = tr('hide');
+    root.getElementById('l1').textContent = tr('ep', { e: ep }) + (total ? tr('of', { n: total }) : '');
     root.getElementById('l2').textContent =
-      `${state.tracked ? 'В черзі' : 'Прогрес збережено'}: переглянуто ${seen}${total ? ` з ${total}` : ''}`;
+      `${tr(state.tracked ? 'listed' : 'saved')}: ${tr('seen', { n: seen })}${total ? tr('of', { n: total }) : ''}`;
     const m = root.getElementById('mark');
     const done = state.watched.includes(ep);
-    m.textContent = done ? 'Переглянуто ✓' : 'Позначити переглянутою';
+    m.textContent = tr(done ? 'done' : 'mark');
     m.className = done ? 'off' : '';
-    m.title = done ? 'Зняти позначку з цієї серії' : 'Зарахувати серію вручну';
+    m.title = tr(done ? 'unmarkT' : 'markT');
     const rb = root.getElementById('resume');
     rb.hidden = !(resumeTarget && resumeTarget !== ep);
-    rb.textContent = `Продовжити з ${resumeTarget}`;
+    rb.textContent = tr('resume', { n: resumeTarget });
   }
 
   async function markWatched(n) {

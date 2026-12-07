@@ -35,8 +35,7 @@ export function diffMeta(item, prev, next, items) {
   if (following && next.aired > (prev.aired || 0) && newEpisodes(item) > 0) {
     const from = (prev.aired || 0) + 1, to = next.aired;
     out.push({
-      kind: 'episode', itemId: item.id, ep: to,
-      text: from === to ? `Вийшла ${to} серія` : `Вийшли серії ${from}–${to}`
+      kind: 'episode', itemId: item.id, ep: to, from, to
     });
   }
 
@@ -47,12 +46,12 @@ export function diffMeta(item, prev, next, items) {
       if (known.has(o.url)) continue;
       const url = `${origin}/catalog/item/${o.url}`;
       if (items.some(i => normUrl(i.url) === normUrl(url))) continue;
-      out.push({ kind: 'season', itemId: item.id, url, newTitle: o.title, text: `У франшизі з'явилось: ${o.title}` });
+      out.push({ kind: 'season', itemId: item.id, url, newTitle: o.title });
     }
   }
 
   if (following && prev.status === 'ongoing' && next.status === 'released') {
-    out.push({ kind: 'finished', itemId: item.id, text: `Вийшов повністю: ${next.count || next.aired} серій` });
+    out.push({ kind: 'finished', itemId: item.id, count: next.count || next.aired });
   }
   return out;
 }

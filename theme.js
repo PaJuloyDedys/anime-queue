@@ -1,15 +1,16 @@
 // Theme, colour mode, seasonal decoration and motion preferences.
 import { hostOf } from './store.js';
+import { t } from './i18n.js';
 
 export const THEMES = {
-  auto: 'Авто',      // YummyAnime unless most titles come from other sites
-  classic: 'Класична',
+  auto: t('Авто'),      // YummyAnime unless most titles come from other sites
+  classic: t('Класична'),
   yummy: 'YummyAnime',
-  violet: 'Фіолетова'
+  violet: t('Фіолетова')
 };
-export const MODES = { system: 'Як у системі', light: 'Світлий', dark: 'Темний' };
-export const SEASONS = { auto: 'Авто за датою', winter: 'Зима', spring: 'Весна', summer: 'Літо', autumn: 'Осінь', off: 'Вимкнено' };
-export const SEASON_NAMES = { winter: 'зима', spring: 'весна', summer: 'літо', autumn: 'осінь' };
+export const MODES = { system: t('Як у системі'), light: t('Світлий'), dark: t('Темний') };
+export const SEASONS = { auto: t('Авто за датою'), winter: t('Зима'), spring: t('Весна'), summer: t('Літо'), autumn: t('Осінь'), off: t('Вимкнено') };
+export const SEASON_NAMES = { winter: t('зима'), spring: t('весна'), summer: t('літо'), autumn: t('осінь') };
 
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 

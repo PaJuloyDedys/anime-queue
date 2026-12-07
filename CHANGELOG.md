@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.0 - 2026-12-07
+- Three interface languages: English (default for new installs), Ukrainian and Russian; switch in *Settings → Appearance → Language*. Existing installs keep Ukrainian.
+- Everything is translated: popup, dashboard, notifications, errors, toolbar tooltip, context menu, the on-page episode chip, and the extension name and description in `chrome://extensions` (`_locales`).
+- How it works: the Ukrainian text in the code is the key, `t('…')` returns the current language; dictionaries live in `locales/en.js` and `locales/ru.js`. A new language is one more dictionary.
+- Fix: the "add titles from this browser" checkbox in the account card no longer stretches.
+
 ## 1.8.0 - 2026-12-07
 - Notifications, quiet and in-extension only: a new episode of a title you watch or paused, something new in its franchise (with "add to plans"), an ongoing that finished airing. A small bell appears on the toolbar icon and wiggles once when something arrives; the popup has a bell that opens the list.
 - Episode notifications disappear by themselves once you watch up to the latest episode. "Remind tomorrow" hides a notification until 10:00 the next day; ✕ removes it (the "+N new" tag on the title stays).

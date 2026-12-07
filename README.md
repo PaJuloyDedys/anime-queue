@@ -2,9 +2,9 @@
 
 A Chrome extension that keeps your anime tabs in a queue, tracks which episodes you have watched, and tells you when new ones air. Built around [YummyAnime](https://yummyani.me), with basic support for other anime sites.
 
-Current version: **1.8.0**. See [CHANGELOG.md](CHANGELOG.md) for the history.
+Current version: **1.9.0**. See [CHANGELOG.md](CHANGELOG.md) for the history.
 
-> The extension UI is in Ukrainian; code, comments and docs are in English.
+> The interface is available in English, Ukrainian and Russian (Settings â†’ Appearance â†’ Language). Code, comments and docs are in English.
 
 ## Features
 
@@ -51,6 +51,7 @@ Without an account the list lives only in this browser. With an account (popup â
 | `dashboard.html/css/js` | Dashboard page |
 | `store.js` | Shared data helpers and UI fragments |
 | `notes.js` | Notifications and the toolbar bell |
+| `i18n.js`, `locales/`, `_locales/` | Interface languages; the Ukrainian source text is the key, `locales/<lang>.js` holds translations |
 | `theme.js`, `theme-boot.js` | Themes, colour modes, seasonal particles; theme applied before first paint |
 | `sites.js` | Anime site pool and URL rules |
 | `sync.js`, `config.js`, `supabase/schema.sql` | Supabase accounts, sync and database schema |
@@ -59,3 +60,9 @@ Without an account the list lives only in this browser. With an account (popup â
 ## Versioning
 
 Versions follow `MAJOR.MINOR.PATCH`. Every release bumps `manifest.json`, gets a `CHANGELOG.md` entry and a git tag `vX.Y.Z`.
+
+## Adding a language
+
+1. Copy `locales/en.js` to `locales/<code>.js` and translate the values (keys stay Ukrainian).
+2. Import it in `i18n.js`, add it to `DICTS` and to `LANGS`, and add plural forms to `FORMS`.
+3. Add `_locales/<code>/messages.json` for the extension name and description, and the chip strings in `content.js`.

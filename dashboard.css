@@ -274,7 +274,7 @@ dialog .field { display: grid; gap: 6px; color: var(--muted); font-size: 13px; m
 .users select { padding: 3px 6px; font-size: 13px; }
 
 .auth .check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin-top: 6px; }
-.auth .check input { margin-top: 3px; accent-color: var(--accent); }
+.auth .check input { margin-top: 3px; accent-color: var(--accent); width: auto; flex: none; }
 
 /* my rating */
 .stars10 { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; max-width: 420px; }

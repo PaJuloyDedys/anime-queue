@@ -2,6 +2,7 @@ import { getState, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate
 import { isAnimeUrl, isTitleUrl, ANIME_MATCHES, YUMMY_HOST } from './sites.js';
 import * as Sync from './sync.js';
 import * as Notes from './notes.js';
+import { t, setLang } from './i18n.js';
 
 // Minimum time a title page must stay open to be auto-added when its tab is closed.
 // Only guards against accidental clicks.
@@ -59,7 +60,7 @@ function updateBadge(items) {
   chrome.action.setBadgeBackgroundColor({ color: '#2f2f2f' });
   chrome.action.setBadgeTextColor?.({ color: '#ffffff' });
   chrome.action.setTitle({
-    title: `Аніме-черга: дивлюсь ${watching.length}` + (fresh ? `, нові серії в ${fresh}` : '')
+    title: t('Аніме-черга: дивлюсь {n}', { n: watching.length }) + (fresh ? t(', нові серії в {n}', { n: fresh }) : '')
   });
 }
 
@@ -237,7 +238,7 @@ async function yummyOrigin() {
 async function searchYummy(q) {
   const origin = await yummyOrigin();
   const r = await fetch(`${origin}/api/search?q=${encodeURIComponent(q)}&limit=8`, { credentials: 'omit' });
-  if (!r.ok) throw new Error('Пошук не відповів (' + r.status + ')');
+  if (!r.ok) throw new Error(t('Пошук не відповів ({n})', { n: r.status }));
   const list = (await r.json()).response || [];
   const { items } = await getState();
   return list.map(a => {
@@ -476,7 +477,7 @@ async function openItem(id) {
   let created = null;
   const r = await mutate(async items => {
     const it = items.find(i => i.id === id);
-    if (!it) throw new Error('Запис не знайдено');
+    if (!it) throw new Error(t('Запис не знайдено'));
     if (it.openTabId) {
       try {
         const t = await chrome.tabs.get(it.openTabId);
@@ -655,9 +656,9 @@ async function reconcile() {
 
 function buildMenus() {
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({ id: 'park-page', title: 'Сховати вкладку в аніме-чергу', contexts: ['page'], documentUrlPatterns: ANIME_MATCHES });
-    chrome.contextMenus.create({ id: 'add-page', title: 'Зберегти в аніме-чергу (не закривати)', contexts: ['page'], documentUrlPatterns: ANIME_MATCHES });
-    chrome.contextMenus.create({ id: 'add-link', title: 'Додати в «В планах»', contexts: ['link'], targetUrlPatterns: ANIME_MATCHES });
+    chrome.contextMenus.create({ id: 'park-page', title: t('Сховати вкладку в аніме-чергу'), contexts: ['page'], documentUrlPatterns: ANIME_MATCHES });
+    chrome.contextMenus.create({ id: 'add-page', title: t('Зберегти в аніме-чергу (не закривати)'), contexts: ['page'], documentUrlPatterns: ANIME_MATCHES });
+    chrome.contextMenus.create({ id: 'add-link', title: t('Додати в «В планах»'), contexts: ['link'], targetUrlPatterns: ANIME_MATCHES });
   });
 }
 
@@ -676,7 +677,13 @@ async function cleanupLegacy() {
   });
 }
 
-chrome.runtime.onInstalled.addListener(async () => {
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  if (reason === 'update') {
+    const { settings } = await chrome.storage.local.get('settings');
+    if (settings && !settings.lang) await chrome.storage.local.set({ settings: { ...settings, lang: 'uk' } });
+  }
+  const st = await getState();
+  setLang(st.settings.lang || 'en');
   buildMenus();
   await makeBackup('update');   // snapshot before any migration runs
   await cleanupLegacy();
@@ -725,7 +732,7 @@ chrome.commands.onCommand.addListener(async cmd => {
 });
 
 async function addUrl(url, title, status = 'watching') {
-  if (!/^https?:/i.test(url || '')) throw new Error('Потрібне посилання http(s)');
+  if (!/^https?:/i.test(url || '')) throw new Error(t('Потрібне посилання http(s)'));
   return mutate((items, _s, progress) => {
     const key = normUrl(url);
     const ex = items.find(i => normUrl(i.url) === key);
@@ -873,7 +880,7 @@ async function handle(msg, sender) {
     case 'backup-restore': {
       const { backups = [] } = await chrome.storage.local.get('backups');
       const snap = backups.find(x => x.at === msg.at);
-      if (!snap) throw new Error('Копію не знайдено');
+      if (!snap) throw new Error(t('Копію не знайдено'));
       await makeBackup('before-restore');
       return mutate((items, _s, progress) => {
         const open = new Map(items.map(i => [i.id, i.openTabId]));
@@ -893,7 +900,7 @@ async function handle(msg, sender) {
       else await chrome.tabs.create({ url });
       return {};
     }
-    default: throw new Error('Невідома дія: ' + msg.type);
+    default: throw new Error('Unknown action: ' + msg.type);
   }
 }
 
@@ -902,4 +909,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   return true;
 });
 
-getState().then(s => updateBadge(s.items));
+getState().then(s => { setLang(s.settings.lang || 'en'); updateBadge(s.items); });
+chrome.storage.onChanged.addListener((ch, area) => {
+  if (area !== 'local' || !ch.settings) return;
+  const next = ch.settings.newValue?.lang || 'en';
+  if (next !== (ch.settings.oldValue?.lang || 'en')) { setLang(next); buildMenus(); getState().then(s => updateBadge(s.items)); }
+});

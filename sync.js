@@ -10,6 +10,7 @@
 
 import { SUPABASE } from './config.js';
 import { normUrl } from './store.js';
+import { t } from './i18n.js';
 
 const SES_KEY = 'syncSession';    // { access_token, refresh_token, expires_at, user: { id, email }, role }
 const META_KEY = 'syncMeta';      // { lastPushAt, lastPullAt (ISO), lastSyncAt, lastError }
@@ -41,7 +42,7 @@ const AUTH_ERRORS = {
 async function authCall(path, body) {
   const r = await fetch(`${SUPABASE.url}/auth/v1/${path}`, { method: 'POST', headers: headers(), body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(AUTH_ERRORS[j.error_code] || j.msg || j.error_description || j.message || `Помилка входу (${r.status})`);
+  if (!r.ok) throw new Error(AUTH_ERRORS[j.error_code] ? t(AUTH_ERRORS[j.error_code]) : (j.msg || j.error_description || j.message || t('Помилка входу ({n})', { n: r.status })));
   return j;
 }
 
@@ -81,13 +82,13 @@ export async function signOut() {
 
 async function token() {
   let s = await getSession();
-  if (!s) throw new Error('Потрібно увійти');
+  if (!s) throw new Error(t('Потрібно увійти'));
   if (Date.now() > s.expires_at - 60000) {
     try {
       s = await saveSession(await authCall('token?grant_type=refresh_token', { refresh_token: s.refresh_token }));
     } catch {
       await chrome.storage.local.remove(SES_KEY);
-      throw new Error('Сесія завершилась, увійди ще раз');
+      throw new Error(t('Сесія завершилась, увійди ще раз'));
     }
   }
   return s.access_token;
@@ -97,7 +98,7 @@ async function rest(path, { method = 'GET', body, prefer } = {}) {
   const h = headers(await token());
   if (prefer) h.Prefer = prefer;
   const r = await fetch(`${SUPABASE.url}/rest/v1/${path}`, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
-  if (!r.ok) throw new Error(`Сервер відповів ${r.status}: ${(await r.text()).slice(0, 160)}`);
+  if (!r.ok) throw new Error(t('Сервер відповів {n}:', { n: r.status }) + ' ' + (await r.text()).slice(0, 160));
   const txt = await r.text();
   return txt ? JSON.parse(txt) : null;
 }

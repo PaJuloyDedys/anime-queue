@@ -1,0 +1,11 @@
+{
+  "appName": {
+    "message": "Anime Queue"
+  },
+  "appDesc": {
+    "message": "Keep anime tabs in a queue, resume from the right episode, get notified about new episodes."
+  },
+  "cmdPark": {
+    "message": "Park the current tab in the queue"
+  }
+}

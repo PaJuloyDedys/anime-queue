@@ -1,4 +1,5 @@
 // Shared helpers for background, popup and dashboard.
+import { t, plural } from './i18n.js';
 
 export const DEFAULT_SETTINGS = {
   staleDays: 14,   // days without activity before a "watching" title counts as stale
@@ -6,19 +7,20 @@ export const DEFAULT_SETTINGS = {
   theme: 'auto',    // auto | classic | yummy | violet
   mode: 'system',   // system | light | dark
   season: 'auto',   // auto | winter | spring | summer | autumn | off
-  motion: true      // animations and seasonal particles
+  motion: true,     // animations and seasonal particles
+  lang: 'en'        // en | uk | ru
 };
 
 // Order matters: this is the tab order in the UI.
 export const STATUSES = {
-  watching: 'Дивлюсь',
-  paused: 'Відкладено',
-  planned: 'В планах',
-  done: 'Переглянуто',
-  dropped: 'Кинув'
+  watching: t('Дивлюсь'),
+  paused: t('Відкладено'),
+  planned: t('В планах'),
+  done: t('Переглянуто'),
+  dropped: t('Кинув')
 };
 
-export const DELETED = 'Видалені';
+export const DELETED = t('Видалені');
 
 export async function getState() {
   const { items = [], settings = {}, progress = {} } = await chrome.storage.local.get(['items', 'settings', 'progress']);
@@ -87,23 +89,23 @@ export function isStale(it, settings) {
 export function ago(ts) {
   if (!ts) return '';
   const s = Math.round((Date.now() - ts) / 1000);
-  if (s < 60) return 'щойно';
+  if (s < 60) return t('щойно');
   const m = Math.round(s / 60);
-  if (m < 60) return `${m} хв тому`;
+  if (m < 60) return `${m} ${t('хв тому')}`;
   const h = Math.round(m / 60);
-  if (h < 24) return `${h} год тому`;
+  if (h < 24) return `${h} ${t('год тому')}`;
   const d = Math.round(h / 24);
-  if (d < 30) return `${d} дн тому`;
-  return `${Math.round(d / 30)} міс тому`;
+  if (d < 30) return `${d} ${t('дн тому')}`;
+  return `${Math.round(d / 30)} ${t('міс тому')}`;
 }
 
 // Strips tab-title suffixes like "— смотреть аниме онлайн… | YummyAnime".
 export function cleanTitle(s) {
   if (!s) return '';
-  let t = String(s).replace(/\s+/g, ' ').trim();
-  t = t.replace(/\s*[—–|-]?\s*(смотреть|дивитися|watch)(\s.*)?$/i, '');
-  t = t.split(/\s[|—–-]\s/)[0];
-  return t.trim();
+  let out = String(s).replace(/\s+/g, ' ').trim();
+  out = out.replace(/\s*[—–|-]?\s*(смотреть|дивитися|watch)(\s.*)?$/i, '');
+  out = out.split(/\s[|—–-]\s/)[0];
+  return out.trim();
 }
 
 export function esc(s) {
@@ -127,7 +129,7 @@ export function stripHtml(it, { interactive = false, max = 60, numbers = false }
       const cls = w.has(n) ? 'on' : '';
       const cur = n === it.current ? ' cur' : '';
       cells += interactive
-        ? `<button class="pip ${cls}${cur}" data-ep="${n}" title="Серія ${n}" aria-label="Серія ${n}${w.has(n) ? ', переглянуто' : ''}">${numbers ? n : ''}</button>`
+        ? `<button class="pip ${cls}${cur}" data-ep="${n}" title="${t('Серія')} ${n}" aria-label="${t('Серія')} ${n}${w.has(n) ? t(', переглянуто') : ''}">${numbers ? n : ''}</button>`
         : `<i class="pip ${cls}${cur}"></i>`;
     }
     return `<div class="strip" style="--n:${total}">${cells}</div>`;
@@ -143,7 +145,7 @@ export function stripHtml(it, { interactive = false, max = 60, numbers = false }
     const cls = w.has(n) ? 'on' : 'ghost';
     const cur = n === it.current ? ' cur' : '';
     cells += interactive
-      ? `<button class="pip ${cls}${cur}" data-ep="${n}" title="Серія ${n}" aria-label="Серія ${n}">${numbers ? n : ''}</button>`
+      ? `<button class="pip ${cls}${cur}" data-ep="${n}" title="${t('Серія')} ${n}" aria-label="${t('Серія')} ${n}">${numbers ? n : ''}</button>`
       : `<i class="pip ${cls}${cur}"></i>`;
   }
   return `<div class="strip open-ended" style="--n:${upto}">${cells}</div>`;
@@ -162,21 +164,21 @@ export function newEpisodes(it) {
 export function untilText(ts) {
   if (!ts) return '';
   const d = ts - Date.now();
-  if (d <= 0) return 'має вийти сьогодні';
+  if (d <= 0) return t('має вийти сьогодні');
   const h = Math.round(d / 3600000);
-  if (h < 24) return `через ${h} год`;
-  return `через ${Math.round(h / 24)} дн`;
+  if (h < 24) return `${t('через')} ${h} ${t('год')}`;
+  return `${t('через')} ${Math.round(h / 24)} ${t('дн')}`;
 }
 
 export function hoursText(sec) {
   const h = sec / 3600;
-  return h >= 10 ? `${Math.round(h)} год` : `${Math.round(h * 10) / 10} год`;
+  return h >= 10 ? `${Math.round(h)} ${t('год')}` : `${Math.round(h * 10) / 10} ${t('год')}`;
 }
 
 export function progressText(it) {
   const seen = (it.watched || []).length;
-  if (it.total) return seen ? `${seen} з ${it.total}` : `0 з ${it.total}`;
-  return seen ? `${seen} перегл.` : 'ще не почато';
+  if (it.total) return seen ? `${seen} ${t('з')} ${it.total}` : `${t('0 з')} ${it.total}`;
+  return seen ? `${seen} ${t('перегл.')}` : t('ще не почато');
 }
 
 export const ICONS = {
