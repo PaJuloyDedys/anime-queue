@@ -5,6 +5,8 @@
 //              have watched up to the latest aired episode (no "mark as read" that makes you forget)
 //   season   - something new appeared in the franchise watch order (sequel, special, movie)
 //   finished - an ongoing title finished airing
+//   recommend - a friend recommended a title (with an optional message)
+//   shared   - a friend added a title to a shared list
 // Actions: open / add to plans, "remind tomorrow" (snooze), dismiss.
 // The toolbar icon shows a small bell while there is anything active, and wiggles once when
 // something new arrives.
@@ -82,6 +84,11 @@ export async function addNotes(fresh, items) {
 export async function resolveNotes(items) {
   const notes = await getNotes();
   const keep = notes.filter(n => {
+    if (n.kind === 'recommend' || n.kind === 'shared') {
+      if (n.dismissed && Date.now() - n.at > 30 * DAY) return false;
+      // already in my lists: nothing left to do
+      return !items.some(i => normUrl(i.url) === normUrl(n.url) && i.status !== 'deleted') || n.kind === 'recommend' && !n.dismissed && !n.handled;
+    }
     const it = items.find(i => i.id === n.itemId);
     if (!it || it.status === 'deleted') return false;
     if (n.kind === 'episode') return newEpisodes(it) > 0 && ['watching', 'paused'].includes(it.status);

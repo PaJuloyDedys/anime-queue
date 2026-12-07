@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.2.0 - 2026-12-07
+- Friends: every account has a friend code (*Friends* page in the dashboard). Enter a friend's code to send a request; once accepted, you are friends. Your display name can be changed there.
+- Shared lists: create a list with one or more friends; a title added by any member appears for everyone, with each member's progress side by side (from their own lists). Add titles from your lists, YummyAnime search or a link; "Add to plans" for titles you don't have yet.
+- Recommendations: *Recommend* in the title card sends a title with an optional note to one or more friends. It arrives in their bell and on the Friends page with "Add to plans" / "Not interested"; you see whether they took it.
+- Friend's lists: read-only view of a friend's lists and favourites, with their progress and scores; notes and reviews stay private (served by a database function that leaves them out).
+- New titles in shared lists and new recommendations are checked with every sync and show up in the bell.
+- Fix: sync pulled rows by row-level security only, so an admin account would also have pulled other users' titles. Pulls now always filter by the signed-in user.
+- Database: run `supabase/upgrade-2.2-friends.sql` once (friend codes, friendships, shared lists, recommendations, with RLS and security-definer functions).
+
 ## 2.1.0 - 2026-12-07
 - Import from YummyAnime: pick the list export (JSON) in *Settings → Data*. Completed and Planned carry over as they are; for "Watching" you tick what you really watch now, the rest goes to Planned. Favourites and scores come along; titles already in Tsuzuki keep their list. Titles are looked up by their YummyAnime id, with posters and episode counts.
 - Favourites ♥: heart on posters, a toggle in the title card, and a "favourites only" filter in lists.

@@ -94,13 +94,28 @@ async function token() {
   return s.access_token;
 }
 
-async function rest(path, { method = 'GET', body, prefer } = {}) {
+export async function rest(path, { method = 'GET', body, prefer } = {}) {
   const h = headers(await token());
   if (prefer) h.Prefer = prefer;
   const r = await fetch(`${SUPABASE.url}/rest/v1/${path}`, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
   if (!r.ok) throw new Error(t('Сервер відповів {n}:', { n: r.status }) + ' ' + (await r.text()).slice(0, 160));
   const txt = await r.text();
   return txt ? JSON.parse(txt) : null;
+}
+
+// Postgres functions (security definer, they check auth.uid() themselves).
+const RPC_ERRORS = {
+  friend_code_not_found: 'Користувача з таким кодом не знайдено',
+  own_friend_code: 'Це твій власний код',
+  'not a friend': 'Ця людина ще не у твоїх друзях',
+  'not a member': 'Ти не в цьому списку'
+};
+export async function rpc(name, args = {}) {
+  try { return await rest(`rpc/${name}`, { method: 'POST', body: args }); }
+  catch (e) {
+    const code = Object.keys(RPC_ERRORS).find(k => e.message.includes(k));
+    throw code ? new Error(t(RPC_ERRORS[code])) : e;
+  }
 }
 
 // --- releases (Supabase Storage + releases table) ---
@@ -224,9 +239,13 @@ export async function syncOnce({ getLocal, applyRemote }) {
   }
 
   // pull
+  // Always filter by our own id: RLS lets an admin read every user's rows, and those must
+  // never be merged into the admin's own list.
+  const me = (await getSession())?.user?.id;
+  if (!me) throw new Error(t('Потрібно увійти'));
   let pulled = 0, lastPullAt = meta.lastPullAt;
   for (;;) {
-    const page = await rest(`anime_items?select=id,data,updated_at,deleted,server_updated_at&server_updated_at=gt.${encodeURIComponent(lastPullAt)}&order=server_updated_at.asc&limit=500`);
+    const page = await rest(`anime_items?select=id,data,updated_at,deleted,server_updated_at&user_id=eq.${me}&server_updated_at=gt.${encodeURIComponent(lastPullAt)}&order=server_updated_at.asc&limit=500`);
     if (!page.length) break;
     await applyRemote((localItems, localTombstones) => mergeRemote(localItems, localTombstones, page));
     pulled += page.length;

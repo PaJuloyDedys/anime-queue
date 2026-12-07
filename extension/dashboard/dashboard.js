@@ -1,5 +1,6 @@
 import { renderUpdate } from '../shared/update-ui.js';
 import { parseExport, openImport } from './import-yummy.js';
+import { initFriends, renderFriends, onFriendsClick, onFriendsSubmit, recommendDialog, shareDialog } from './friends-view.js';
 import {
   getState, touched, isStale, ago, esc, send, STATUSES, stripHtml, progressText, resumeEpisode,
   newEpisodes, untilText, hoursText, ICONS
@@ -24,6 +25,7 @@ const VIEWS = [
   ['stale', t('Застигло')],
   ['all', t('Усі тайтли')],
   ['deleted', t('Видалені')],
+  ['friends', t('Друзі')],
   ['settings', t('Налаштування')],
   ['admin', t('Адмін-панель')]
 ];
@@ -302,6 +304,7 @@ function renderDrawer() {
         <div class="chips">${chipsHtml(it, { full: true })}</div>
         ${del ? `<button class="primary" data-a="restore">${t('Повернути зі «Видалених»')}</button>`
           : `<div class="hero-acts"><button class="primary" data-a="open">${it.openTabId ? t('Перейти до вкладки') : caughtUp(it) ? t('Відкрити сторінку') : `${t('Продовжити з серії')} ${next}`}</button>
+             ${acct.signedIn ? `<button data-a="recommend" title="${t('Порадити другу')}">${t('Порадити')}</button><button data-a="share" title="${t('У спільний список')}">${t('У спільний')}</button>` : ''}
              <button class="fav-btn" data-a="fav" aria-pressed="${!!it.fav}" title="${it.fav ? t('Прибрати з улюбленого') : t('В улюблене')}" aria-label="${t('Улюблене')}">♥</button></div>`}
       </div>
     </div>
@@ -387,6 +390,8 @@ $('drawer').addEventListener('click', async e => {
     toast(`${t('Додано в «В планах»:')} ${b.dataset.title}`);
   }
   if (b.dataset.a === 'open') send({ type: 'open', id: it.id });
+  if (b.dataset.a === 'recommend') return recommendDialog(it);
+  if (b.dataset.a === 'share') return shareDialog(it);
   if (b.dataset.a === 'fav') { await upd(it.id, { fav: !it.fav }); toast(it.fav ? t('Прибрано з улюбленого') : t('Додано в улюблене')); }
   if (b.dataset.a === 'restore') {
     const r = await send({ type: 'restore', id: it.id });
@@ -425,16 +430,18 @@ document.addEventListener('keydown', e => {
 function renderNav() {
   const items = state.items;
   const stale = items.filter(i => isStale(i, state.settings));
-  const count = k => ['home', 'settings', 'admin'].includes(k) ? '' : k === 'all' ? live().length : k === 'stale' ? stale.length : items.filter(i => i.status === k).length;
+  const count = k => ['home', 'settings', 'admin', 'friends'].includes(k) ? '' : k === 'all' ? live().length : k === 'stale' ? stale.length : items.filter(i => i.status === k).length;
   const fresh = items.filter(i => i.status === 'watching' && newEpisodes(i) > 0).length;
   $('nav').innerHTML = VIEWS.map(([k, v]) => {
     if (k === 'stale' && !stale.length && view !== 'stale') return '';
     if (k === 'admin' && !isStaff()) return '';
+    if (k === 'friends' && !acct.signedIn) return '';
     const sep = ['watching', 'stale', 'deleted'].includes(k) ? '<div class="sep"></div>' : '';
     const extra = k === 'watching' && fresh ? `<span class="new" title="${t('Нові серії')}">+${fresh}</span>`
       : k === 'settings' ? `<span class="gear" aria-hidden="true">${GEAR}</span>`
-      : k === 'admin' ? `<span class="gear" aria-hidden="true">${SHIELD}</span>` : `<span>${count(k)}</span>`;
-    return `${sep}<button data-k="${k}" class="${k === 'stale' ? 'stale-nav' : ''}${k === 'settings' || k === 'admin' ? ' settings-nav' : ''}" aria-current="${k === view}">${v}${extra}</button>`;
+      : k === 'admin' ? `<span class="gear" aria-hidden="true">${SHIELD}</span>`
+      : k === 'friends' ? `<span class="gear" aria-hidden="true">${PEOPLE}</span>` : `<span>${count(k)}</span>`;
+    return `${sep}<button data-k="${k}" class="${k === 'stale' ? 'stale-nav' : ''}${['settings', 'admin', 'friends'].includes(k) ? ' settings-nav' : ''}" aria-current="${k === view}">${v}${extra}</button>`;
   }).join('');
 
   const all = live();
@@ -455,6 +462,7 @@ function renderNav() {
   $('genre').hidden = !genres.size;
 }
 
+const PEOPLE = '<svg viewBox="0 0 20 20" width="15" height="15"><path fill="currentColor" d="M7 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm6.5 0a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM1 16c0-2.8 2.7-5 6-5s6 2.2 6 5v1H1v-1zm13 1v-1c0-1.6-.6-3-1.7-4 .4-.1.8-.1 1.2-.1 2.5 0 4.5 1.8 4.5 4.1v1H14z"/></svg>';
 const SHIELD = '<svg viewBox="0 0 20 20" width="15" height="15"><path fill="currentColor" d="M10 2l6.5 2.5v5c0 4-2.8 7.2-6.5 8.5C6.3 16.7 3.5 13.5 3.5 9.5v-5L10 2zm-1 10.6l4.6-4.6-1.1-1.1L9 10.4 7.5 8.9 6.4 10l2.6 2.6z"/></svg>';
 const GEAR = '<svg viewBox="0 0 20 20" width="15" height="15"><path fill="currentColor" d="M11.3 2l.4 2.1c.5.2 1 .5 1.4.8l2-.8 1.3 2.3-1.6 1.4c.1.5.1 1.1 0 1.6l1.6 1.4-1.3 2.3-2-.8c-.4.3-.9.6-1.4.8L11.3 18H8.7l-.4-2.1c-.5-.2-1-.5-1.4-.8l-2 .8-1.3-2.3 1.6-1.4a5 5 0 0 1 0-1.6L3.6 6.2l1.3-2.3 2 .8c.4-.3.9-.6 1.4-.8L8.7 2h2.6zM10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>';
 
@@ -780,7 +788,12 @@ async function qaClick(b) {
   if (!['flash', 'bell'].includes(kind)) render(true);
 }
 
-$('content').addEventListener('click', e => { if (view === 'settings' || view === 'admin') onSettingsClick(e); });
+$('content').addEventListener('click', e => {
+  if (view === 'settings' || view === 'admin') onSettingsClick(e);
+  if (view === 'friends') onFriendsClick(e);
+});
+$('content').addEventListener('submit', e => { if (view === 'friends') onFriendsSubmit(e); });
+initFriends({ toast, render, items: () => state.items });
 $('content').addEventListener('change', async e => {
   if (view !== 'settings' && view !== 'admin') return;
   const el = e.target;
@@ -827,7 +840,8 @@ async function render(force) {
   recolorSeason();
   if (openId) renderDrawer();
   if (editing && !force) return;
-  if ((view === 'settings' || view === 'admin') && !force && document.activeElement?.closest?.('.settings')) return;
+  if (view === 'friends' && !force) return;   // network-backed page: refresh only on demand
+  if ((view === 'settings' || view === 'admin' || view === 'friends') && !force && document.activeElement?.closest?.('.settings')) return;
   acct = await send({ type: 'account-status', fresh: firstPaint });
   if (view === 'admin' && !isStaff()) { view = 'settings'; history.replaceState(null, '', '?view=settings'); }
   renderNav();
@@ -836,7 +850,7 @@ async function render(force) {
   $('sub').textContent = view === 'home'
     ? `${t('Зараз')} ${SEASON_NAMES[seasonOf()]}.${live().filter(i => i.status === 'watching').length ? ` ${t('У «Дивлюсь»')} ${live().filter(i => i.status === 'watching').length} ${t('тайтл(ів).')}` : ''}`
     : SUBS[view] || '';
-  $('ctrl').hidden = ['home', 'settings', 'admin'].includes(view);
+  $('ctrl').hidden = ['home', 'settings', 'admin', 'friends'].includes(view);
   const box = $('content');
   box.innerHTML = '';
   box.classList.toggle('enter', firstPaint);
@@ -847,6 +861,10 @@ async function render(force) {
     $('authForm')?.addEventListener('submit', onAuthSubmit);
   }
   else if (view === 'admin') { await renderAdmin(box); loadUsers(); }
+  else if (view === 'friends') {
+    if (!acct.signedIn) { box.innerHTML = `<div class="empty">${t('Друзі доступні після входу в акаунт.')}</div>`; return; }
+    await renderFriends(box, (h, sub) => { $('h1').textContent = h; $('sub').textContent = sub; });
+  }
   else renderList(box);
 }
 

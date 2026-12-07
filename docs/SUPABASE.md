@@ -15,7 +15,7 @@ Status: live since 1.5.0. Project URL and publishable key are in `config.js`.
 ## Enabling it
 1. Create a Free project at supabase.com.
 2. SQL Editor: paste `supabase/schema.sql` and run it.
-   Already set up before? Run only the `supabase/upgrade-*.sql` files newer than your version instead (2.0: QA role, 2.1: releases).
+   Already set up before? Run only the `supabase/upgrade-*.sql` files newer than your version instead (2.0: QA role, 2.1: releases, 2.2: friends).
 3. Settings → API: copy the Project URL and the `anon` key. These are safe to ship in the extension: RLS protects the data.
 4. Authentication → Providers → Email: enabled.
 5. Next extension release: a *Sync* panel with sign-up / sign-in, a "Sync now" button, and automatic sync every 30 minutes and after changes.

@@ -5,6 +5,7 @@ import * as Notes from './notes.js';
 import { t, setLang } from '../shared/i18n.js';
 import { setToolbarIcon } from './icon.js';
 import * as Release from './release.js';
+import * as Friends from './friends.js';
 
 // Minimum time a title page must stay open to be auto-added when its tab is closed.
 // Only guards against accidental clicks.
@@ -420,7 +421,14 @@ function scheduleSync() {
   syncTimer = setTimeout(() => syncNow('change').catch(() => {}), 15000);
 }
 
-chrome.alarms.onAlarm.addListener(a => { if (a.name === 'sync') syncNow('alarm').catch(() => {}); });
+chrome.alarms.onAlarm.addListener(a => { if (a.name === 'sync') { syncNow('alarm').catch(() => {}); pollFriends(); } });
+
+async function pollFriends() {
+  try {
+    const fresh = await Friends.poll();
+    if (fresh.length && await Notes.addNotes(fresh, (await getState()).items)) refreshIcon({ animate: true });
+  } catch {}
+}
 
 
 // Empties this browser's copy of the list WITHOUT creating tombstones,
@@ -843,6 +851,7 @@ chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
   refreshMeta();
   syncNow('install').catch(() => {});
   Release.checkForUpdate().catch(() => {});
+  pollFriends();
 });
 chrome.runtime.onStartup.addListener(async () => {
   await reconcile();
@@ -1044,8 +1053,13 @@ async function handle(msg, sender) {
       if (msg.action === 'dismiss') await Notes.updateNote(msg.id, { dismissed: true });
       if (msg.action === 'snooze') await Notes.updateNote(msg.id, { snoozeUntil: Notes.tomorrowMorning(), seen: false });
       if (msg.action === 'plan') {
-        const n = await Notes.updateNote(msg.id, { dismissed: true });
-        if (n?.url) await addUrl(n.url, n.newTitle || '', 'planned');
+        const n = await Notes.updateNote(msg.id, { dismissed: true, handled: true });
+        if (n?.url) await addUrl(n.url, n.newTitle || n.title || '', 'planned');
+        if (n?.recId) Friends.answer(n.recId, 'planned').catch(() => {});
+      }
+      if (msg.action === 'dismiss') {
+        const n = (await Notes.getNotes()).find(x => x.id === msg.id);
+        if (n?.recId) Friends.answer(n.recId, 'dismissed').catch(() => {});
       }
       refreshIcon();
       return {};
@@ -1056,6 +1070,29 @@ async function handle(msg, sender) {
     }
     case 'diag': if (!canAdmin(await role())) throw new Error(t('Лише для адміна')); return diagnostics();
     case 'qa': return qaAction(msg.kind);
+    // friends
+    case 'friends': return Friends.overview();
+    case 'friend-add': return Friends.addFriend(msg.code);
+    case 'friend-respond': await Friends.respond(msg.id, msg.accept); return {};
+    case 'friend-remove': await Friends.removeFriend(msg.id); return {};
+    case 'set-name': await Friends.setName(msg.name); return {};
+    case 'friend-items': return { items: await Friends.friendItems(msg.id) };
+    case 'list-create': return { id: await Friends.createList(msg.name, msg.members || []) };
+    case 'list-member': await Friends.addMember(msg.id, msg.member); return {};
+    case 'list-leave': await Friends.leaveList(msg.id); return {};
+    case 'list-detail': return Friends.listDetail(msg.id, (await getState()).items);
+    case 'list-add': await Friends.addToList(msg.id, msg.item); return {};
+    case 'list-remove': await Friends.removeFromList(msg.id, msg.key); return {};
+    case 'recommend': await Friends.recommend(msg.to, msg.item, msg.message); return {};
+    case 'rec-answer': {
+      if (msg.status === 'planned') await addUrl(msg.url, msg.title || '', 'planned');
+      await Friends.answer(msg.id, msg.status);
+      const notes = await Notes.getNotes();
+      for (const n of notes.filter(n => n.recId === msg.id)) await Notes.updateNote(n.id, { dismissed: true, handled: true });
+      refreshIcon();
+      return {};
+    }
+    case 'friends-poll': await pollFriends(); return {};
     case 'update-status': return updateStatus();
     case 'release-links': return { latestUrl: Sync.publicFileUrl('tsuzuki-latest.zip') };
     case 'update-check': await Release.checkForUpdate(); return updateStatus();
