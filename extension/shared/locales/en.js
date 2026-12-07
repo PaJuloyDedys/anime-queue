@@ -526,5 +526,7 @@ export default {
  "Користувача з таким кодом не знайдено": "No user with this code",
  "Це твій власний код": "That's your own code",
  "Ця людина ще не у твоїх друзях": "This person isn't your friend yet",
- "Ти не в цьому списку": "You're not in this list"
+ "Ти не в цьому списку": "You're not in this list",
+ "Немає з’єднання з сервером акаунтів (supabase.co). Перевір інтернет; якщо провайдер блокує сайт, допоможе VPN.": "Can't reach the account server (supabase.co). Check your internet; if your provider blocks the site, a VPN helps.",
+ "Спробувати ще раз": "Try again"
 };

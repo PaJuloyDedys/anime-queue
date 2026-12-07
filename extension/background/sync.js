@@ -40,7 +40,9 @@ const AUTH_ERRORS = {
 };
 
 async function authCall(path, body) {
-  const r = await fetch(`${SUPABASE.url}/auth/v1/${path}`, { method: 'POST', headers: headers(), body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+  let r;
+  try { r = await fetch(`${SUPABASE.url}/auth/v1/${path}`, { method: 'POST', headers: headers(), body: JSON.stringify(body), signal: AbortSignal.timeout(20000) }); }
+  catch (e) { throw netError(e); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(AUTH_ERRORS[j.error_code] ? t(AUTH_ERRORS[j.error_code]) : (j.msg || j.error_description || j.message || t('Помилка входу ({n})', { n: r.status })));
   return j;
@@ -86,7 +88,8 @@ async function token() {
   if (Date.now() > s.expires_at - 60000) {
     try {
       s = await saveSession(await authCall('token?grant_type=refresh_token', { refresh_token: s.refresh_token }));
-    } catch {
+    } catch (e) {
+      if (e.network) throw e;   // offline or blocked: keep the session, try again later
       await chrome.storage.local.remove(SES_KEY);
       throw new Error(t('Сесія завершилась, увійди ще раз'));
     }
@@ -94,10 +97,29 @@ async function token() {
   return s.access_token;
 }
 
+// "Failed to fetch" / timeouts mean the network didn't let us reach Supabase at all.
+export const NET_ERROR = 'Немає з’єднання з сервером акаунтів (supabase.co). Перевір інтернет; якщо провайдер блокує сайт, допоможе VPN.';
+function netError(e) {
+  const err = new Error(t(NET_ERROR) + ` (${e.name === 'TimeoutError' ? 'timeout' : e.message})`);
+  err.network = true;
+  return err;
+}
+
 export async function rest(path, { method = 'GET', body, prefer } = {}) {
   const h = headers(await token());
   if (prefer) h.Prefer = prefer;
-  const r = await fetch(`${SUPABASE.url}/rest/v1/${path}`, { method, headers: h, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(20000) });
+  // Reads and upserts are safe to repeat: on a dropped connection try twice more before giving up.
+  const retry = method === 'GET' || method === 'PATCH' || /merge-duplicates|ignore-duplicates/.test(prefer || '') || /^rpc\/(my_|list_|friend_)/.test(path);
+  let r;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      r = await fetch(`${SUPABASE.url}/rest/v1/${path}`, { method, headers: h, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(20000) });
+      break;
+    } catch (e) {
+      if (!retry || attempt >= 2) throw netError(e);
+      await new Promise(res => setTimeout(res, 1200 * (attempt + 1)));
+    }
+  }
   if (!r.ok) throw new Error(t('Сервер відповів {n}:', { n: r.status }) + ' ' + (await r.text()).slice(0, 160));
   const txt = await r.text();
   return txt ? JSON.parse(txt) : null;

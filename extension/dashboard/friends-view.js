@@ -30,7 +30,9 @@ export async function renderFriends(box, header) {
     if (p.get('list')) return await listPage(box, header, p.get('list'));
     return await overviewPage(box, header);
   } catch (x) {
-    box.innerHTML = `<div class="empty">${t('Не вдалося завантажити друзів:')} ${esc(x.message)}<br><br>${t('Якщо це перший запуск після оновлення, адміну треба виконати supabase/upgrade-2.2-friends.sql.')}</div>`;
+    const schema = /\b404\b|PGRST20|does not exist/.test(x.message);   // functions missing on the server
+    box.innerHTML = `<div class="empty">${t('Не вдалося завантажити друзів:')} ${esc(x.message)}${schema ? `<br><br>${t('Якщо це перший запуск після оновлення, адміну треба виконати supabase/upgrade-2.2-friends.sql.')}` : ''}
+      <br><br><button class="primary" data-retry>${t('Спробувати ще раз')}</button></div>`;
   }
 }
 
@@ -196,6 +198,7 @@ export async function onFriendsClick(e) {
   if (b.id === 'copyCode') { await navigator.clipboard.writeText(cache?.me.code || ''); return ctx.toast(t('Код скопійовано')); }
   if (b.id === 'saveName') return run(() => send({ type: 'set-name', name: document.getElementById('myName').value }), t('Ім’я збережено'));
   if ('back' in d) return nav('');
+  if ('retry' in d) return ctx.render(true);
   if (d.friend) return nav('friend=' + d.friend);
   if (d.list) return nav('list=' + d.list);
   if (d.tab) { const p = params(); p.set('s', d.tab); history.replaceState(null, '', '?' + p); return ctx.render(true); }

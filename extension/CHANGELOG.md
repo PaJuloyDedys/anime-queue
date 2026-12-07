@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.2 - 2026-12-08
+- Supabase reads and upserts are retried twice on a dropped connection; network failures show "can't reach the account server (supabase.co)" with a VPN hint instead of "Failed to fetch".
+- A network failure while refreshing the token no longer signs you out.
+- Friends page: a loading state, a "Try again" button, and the "run upgrade-2.2-friends.sql" hint only when the server actually lacks the functions.
+
 ## 2.2.1 - 2026-12-08
 - Fix: the dashboard waited for Supabase (re-reading the account role) before drawing anything, so after a language switch or on a slow or unreachable connection it stayed blank. It now draws from local data at once and refreshes the role in the background.
 - Supabase requests time out after 20 seconds instead of hanging.
