@@ -1,22 +1,22 @@
 import { getState, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate, newEpisodes, cleanTitle } from './store.js';
 import { isAnimeUrl, isTitleUrl, ANIME_MATCHES } from './sites.js';
 
-// Скільки секунд сторінка тайтлу має бути відкрита, щоб після закриття (або переходу на іншу сторінку)
-// потрапити в список. Захищає лише від випадкових кліків.
+// Minimum time a title page must stay open to be auto-added to the list when it is closed
+// (or navigated away from). Only guards against accidental clicks.
 const AUTO_ADD_MIN_MS = 8 * 1000;
 
-// Усі зміни даних ідуть через одну чергу, щоб popup, дашборд, сайт і події вкладок не перезаписували одне одного.
+// All data changes go through one queue so popup, dashboard, content script and tab events never overwrite each other.
 let queue = Promise.resolve();
-// Відбиток запису без «живих» полів — щоб помітити справжні зміни для синхронізації.
+// Item fingerprint without volatile fields: used to detect real changes for sync.
 const fingerprint = it => { const { openTabId, updatedAt, ...rest } = it; return JSON.stringify(rest); };
 
-// opts.remote = true: зміни прийшли з синхронізації — не чіпаємо updatedAt і не ставимо «надгробки».
+// opts.remote = true: changes came from sync, so don't bump updatedAt or write tombstones.
 function mutate(fn, opts = {}) {
   const p = queue.then(async () => {
     const s = await getState();
     const before = new Map(s.items.map(i => [i.id, fingerprint(i)]));
     const out = await fn(s.items, s.settings, s.progress);
-    // updatedAt — час останньої зміни запису; по ньому синхронізація вирішує, яка версія новіша.
+    // updatedAt = last local change time; sync uses it to decide which version wins.
     const now = Date.now();
     const alive = new Set();
     for (const it of s.items) {
@@ -24,7 +24,7 @@ function mutate(fn, opts = {}) {
       if (!opts.remote && before.get(it.id) !== fingerprint(it)) it.updatedAt = now;
       if (!it.updatedAt) it.updatedAt = it.addedAt || now;
     }
-    // Остаточно стерті записи лишають «надгробок», щоб інші пристрої теж їх стерли.
+    // Purged items leave a tombstone so other devices delete them too.
     const { tombstones = {} } = await chrome.storage.local.get('tombstones');
     if (!opts.remote) for (const id of before.keys()) if (!alive.has(id)) tombstones[id] = now;
     await chrome.storage.local.set({ items: s.items, progress: s.progress, tombstones });
@@ -37,7 +37,7 @@ function mutate(fn, opts = {}) {
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-// Значок на іконці: скільки тайтлів у «Дивлюсь» мають нові, ще не переглянуті серії.
+// Toolbar badge: number of "watching" titles that got new, unwatched episodes.
 function updateBadge(items) {
   const n = items.filter(i => i.status === 'watching' && newEpisodes(i) > 0).length;
   chrome.action.setBadgeText({ text: n ? String(n) : '' });
@@ -62,14 +62,14 @@ function newItem(fields) {
   };
 }
 
-// Повернути з «Видалених», якщо тайтл знову з'явився.
+// Bring an item back from "deleted" when the title shows up again.
 function undelete(it) {
   if (it.status !== 'deleted') return;
   it.status = 'watching';
   it.deletedAt = 0;
 }
 
-// Якщо сайт уже відстежувався до додавання в список — переносимо збережений прогрес.
+// If the title was tracked before being added to the list, carry its progress over.
 function absorbProgress(it, progress) {
   const key = normUrl(it.url);
   const p = progress[key];
@@ -98,12 +98,12 @@ async function pageInfo(tabId) {
     });
     return r?.result || {};
   } catch {
-    return {}; // немає доступу до сторінки
+    return {}; // no access to the page
   }
 }
 
 
-// --- Дані про тайтл з API YummyAnime: кількість серій, скільки вийшло, дата наступної, рейтинг, жанри ---
+// --- Title metadata from the YummyAnime API: episode count, aired, next air date, rating, genres ---
 
 const META_TTL = 6 * 3600 * 1000;
 
@@ -152,7 +152,7 @@ async function fetchMeta(url) {
 }
 
 function applyMeta(it, meta) {
-  if (it.airedAtWatch === undefined) it.airedAtWatch = meta.aired; // що вийшло до додавання — не «нове»
+  if (it.airedAtWatch === undefined) it.airedAtWatch = meta.aired; // episodes aired before adding are not "new"
   it.meta = meta;
   const total = meta.count || meta.aired;
   if (total) it.total = total;
@@ -163,7 +163,7 @@ function applyMeta(it, meta) {
 let metaRunning = false, metaPending = null;
 async function refreshMeta({ force = false, ids = null } = {}) {
   if (metaRunning) {
-    // запам'ятати запит і виконати після поточного оновлення
+    // queue the request and run it after the current refresh
     metaPending = metaPending
       ? { force: metaPending.force || force, ids: metaPending.ids && ids ? [...new Set([...metaPending.ids, ...ids])] : null }
       : { force, ids };
@@ -183,16 +183,16 @@ async function refreshMeta({ force = false, ids = null } = {}) {
           updated++;
         }
       } catch (e) { console.warn('meta', it.url, e.message); }
-      await new Promise(r => setTimeout(r, 350)); // не навантажувати сайт
+      await new Promise(r => setTimeout(r, 350)); // be gentle with the site
     }
   } finally { metaRunning = false; }
-  if (metaPending) { const p = metaPending; metaPending = null; refreshMeta(p); } // запити, що прийшли під час оновлення
+  if (metaPending) { const p = metaPending; metaPending = null; refreshMeta(p); } // requests that arrived during the refresh
   return { updated };
 }
 
 chrome.alarms.onAlarm.addListener(a => { if (a.name === 'meta') refreshMeta(); });
 
-// Після встановлення/оновлення підключити скрипт серій до вже відкритих вкладок YummyAnime.
+// After install/update, inject the episode tracker into already open YummyAnime tabs.
 async function injectIntoOpenTabs() {
   const tabs = await chrome.tabs.query({ url: chrome.runtime.getManifest().content_scripts[0].matches });
   for (const t of tabs) {
@@ -200,7 +200,7 @@ async function injectIntoOpenTabs() {
   }
 }
 
-// --- Кеш відкритих вкладок з тайтлами: після закриття вкладки Chrome уже не каже, що в ній було ---
+// --- Cache of open title tabs: once a tab is closed Chrome no longer tells us what was in it ---
 
 async function getTabCache() {
   const { tabCache = {} } = await chrome.storage.session.get('tabCache');
@@ -236,7 +236,7 @@ async function rememberTab(tab, settings) {
   });
 }
 
-// Додати/оновити запис із вкладки. close=true — одразу закрити вкладку.
+// Add or update an item from a tab. close=true also closes the tab.
 async function addFromTab(tab, close) {
   const { settings } = await getState();
   if (!isAnimeUrl(tab.url, settings)) return { skipped: true };
@@ -268,7 +268,7 @@ async function addFromTab(tab, close) {
   return res;
 }
 
-// Закрити вкладки, не закриваючи вікно повністю.
+// Close tabs without closing their window entirely.
 async function safeCloseTabs(ids) {
   if (!ids.length) return;
   const set = new Set(ids);
@@ -283,7 +283,7 @@ async function safeCloseTabs(ids) {
   await chrome.tabs.remove(ids).catch(() => {});
 }
 
-// Ховає вкладки з тайтлами на аніме-сайтах (головні сторінки й каталоги не чіпає).
+// Parks all title tabs on anime sites (home and catalog pages are left alone).
 async function parkAll() {
   const { settings } = await getState();
   const tabs = await chrome.tabs.query({});
@@ -302,7 +302,7 @@ async function parkAll() {
   return { count: n };
 }
 
-// Вкладки, відкриті з розширення: на них сайт сам перемкне на потрібну серію.
+// Tabs opened from the extension: the content script jumps to the resume episode there.
 async function markResume(tabId) {
   const { resumeTabs = {} } = await chrome.storage.session.get('resumeTabs');
   resumeTabs[tabId] = Date.now();
@@ -342,7 +342,7 @@ async function openItem(id) {
   return r;
 }
 
-// --- Прогрес серій із сайту (content.js) ---
+// --- Episode progress reported by content.js ---
 
 function findForTab(items, tabId, url) {
   const key = normUrl(url);
@@ -399,7 +399,7 @@ async function onProgress(msg, tab) {
       if (it.total && it.watched.length >= it.total && it.status === 'watching') it.status = 'done';
       return snapshot(it);
     }
-    // Тримаємо прогрес максимум для 300 тайтлів поза списком.
+    // Keep progress for at most 300 titles that are not in the list.
     const keys = Object.keys(progress);
     if (keys.length > 300) {
       keys.sort((a, b) => (progress[a].at || 0) - (progress[b].at || 0)).slice(0, keys.length - 300).forEach(k => delete progress[k]);
@@ -408,15 +408,15 @@ async function onProgress(msg, tab) {
   });
 }
 
-// --- Події вкладок ---
+// --- Tab events ---
 
-// Тайтл з «В планах» / «Відкладено», сторінку якого реально відкривали, повертається в «Дивлюсь».
+// A planned/paused title whose page was actually visited moves back to "watching".
 function promote(it, cached) {
   if (!cached || Date.now() - cached.since < AUTO_ADD_MIN_MS) return;
   if (it.status === 'planned' || it.status === 'paused') it.status = 'watching';
 }
 
-// Сторінку тайтлу закрили або пішли з неї: тайтл має бути в «Дивлюсь».
+// A title page was closed or left: make sure the title is in "watching".
 function autoAdd(items, settings, progress, cached) {
   const now = Date.now();
   if (!cached || !isTitleUrl(cached.url, settings) || now - cached.since < AUTO_ADD_MIN_MS) return;
@@ -431,7 +431,7 @@ function autoAdd(items, settings, progress, cached) {
   }
   const it = newItem({
     title: cached.title || titleFromUrl(cached.url),
-    autoTitle: !cached.title || !!yummySlug(cached.url), // для YummyAnime точну назву дасть API
+    autoTitle: !cached.title || !!yummySlug(cached.url), // for YummyAnime the API provides the exact title
     url: cached.url, lastUrl: cached.url,
     poster: cached.poster || '', favicon: cached.favicon || '', lastClosedAt: now, autoAdded: true
   });
@@ -445,7 +445,7 @@ chrome.tabs.onRemoved.addListener(async tabId => {
   mutate((items, settings, progress) => {
     const tracked = items.find(i => i.openTabId === tabId);
     if (tracked) {
-      // тайтл уже в списку — «повертається на полицю»; якщо лежав у планах/відкладених і його дивились — у «Дивлюсь»
+      // already in the list: back on the shelf; planned/paused items that were visited move to "watching"
       tracked.openTabId = null;
       tracked.lastClosedAt = Date.now();
       promote(tracked, cached);
@@ -460,8 +460,8 @@ chrome.tabs.onUpdated.addListener(async (tabId, change, tab) => {
   const { settings } = await getState();
   const url = change.url || tab.url;
 
-  // У цій вкладці пішли зі сторінки тайтлу на іншу сторінку (сайт міняє адресу без перезавантаження):
-  // попередній тайтл вважаємо «закритим».
+  // The tab left a title page for another URL (including SPA navigation):
+  // treat the previous title as closed.
   let left = null;
   await editTabCache(c => {
     const prev = c[tabId];
@@ -469,13 +469,13 @@ chrome.tabs.onUpdated.addListener(async (tabId, change, tab) => {
   });
   if (left) mutate((items, s, progress) => {
     const tracked = items.find(i => i.openTabId === tabId && normUrl(i.url) === normUrl(left.url));
-    if (tracked) { promote(tracked, left); return; } // решту зробить код нижче
+    if (tracked) { promote(tracked, left); return; } // the code below handles the rest
     autoAdd(items, s, progress, left);
   });
 
   if (isTitleUrl(url, settings)) {
     rememberTab({ ...tab, url }, settings);
-    // сайт домальовує сторінку не одразу — перечитати назву й постер трохи згодом
+    // SPA pages render late: re-read title and poster a bit later
     setTimeout(() => chrome.tabs.get(tabId).then(t => { if (normUrl(t.url) === normUrl(url)) rememberTab(t, settings); }).catch(() => {}), 2500);
   } else if (change.url) editTabCache(c => { delete c[tabId]; });
 
@@ -483,13 +483,13 @@ chrome.tabs.onUpdated.addListener(async (tabId, change, tab) => {
     const tracked = items.find(i => i.openTabId === tabId);
     if (tracked) {
       if (normUrl(url) === normUrl(tracked.url)) { tracked.lastUrl = url; return; }
-      // гуляє тим самим сайтом без переходу на інший тайтл — вкладка ще «його»
+      // browsing the same site without opening another title: the tab still belongs to this item
       if (hostOf(url) === hostOf(tracked.url) && !isTitleUrl(url, settings)) return;
       tracked.openTabId = null;
       tracked.lastClosedAt = Date.now();
     }
     if (change.status === 'complete' && isAnimeUrl(url, settings)) {
-      // відкрив тайтл зі списку вручну — теж відстежуємо
+      // a listed title was opened manually: track it too
       const key = normUrl(url);
       const it = items.find(i => !i.openTabId && i.status !== 'deleted' && (normUrl(i.url) === key || normUrl(i.lastUrl) === key));
       if (it) { it.openTabId = tabId; it.lastOpenedAt = Date.now(); it.lastUrl = url; }
@@ -511,7 +511,7 @@ async function reconcile() {
   });
 }
 
-// --- Меню, гарячі клавіші, повідомлення ---
+// --- Context menu, shortcuts, messages ---
 
 function buildMenus() {
   chrome.contextMenus.removeAll(() => {
@@ -534,7 +534,7 @@ chrome.runtime.onStartup.addListener(async () => {
   refreshMeta();
 });
 
-// Нові тайтли одразу отримують дані з API.
+// New titles fetch API metadata right away.
 chrome.storage.onChanged.addListener((ch, area) => {
   if (area !== 'local' || !ch.items) return;
   const fresh = (ch.items.newValue || []).filter(i => !i.meta && !i.metaTried && yummySlug(i.url)).map(i => i.id);
@@ -553,7 +553,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 chrome.commands.onCommand.addListener(async cmd => {
   if (cmd !== 'park-tab') return;
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (tab) addFromTab(tab, true); // на не-аніме сайтах нічого не робить
+  if (tab) addFromTab(tab, true); // no-op on non-anime sites
 });
 
 async function addUrl(url, title, status = 'watching') {
@@ -594,7 +594,7 @@ async function handle(msg, sender) {
       if ('status' in msg.patch) { it.statusAt = Date.now(); if (it.status !== 'deleted') it.deletedAt = 0; }
       return { item: it };
     });
-    // «Видалити» = перенести у «Видалені». Звідти тайтл можна повернути.
+    // "Delete" moves the item to "deleted", from where it can be restored.
     case 'delete': return mutate(items => {
       const it = items.find(i => i.id === msg.id);
       if (!it) return;
@@ -612,7 +612,7 @@ async function handle(msg, sender) {
       it.deletedAt = 0;
       return { item: it };
     });
-    // Остаточне видалення — тільки з дашборду, з підтвердженням.
+    // Permanent deletion: dashboard only, behind a confirmation.
     case 'purge-deleted': return mutate(items => {
       const before = items.length;
       for (let i = items.length - 1; i >= 0; i--) if (items[i].status === 'deleted') items.splice(i, 1);

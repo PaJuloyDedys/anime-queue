@@ -1,11 +1,11 @@
-// Спільні функції для background, popup і дашборду.
+// Shared helpers for background, popup and dashboard.
 
 export const DEFAULT_SETTINGS = {
-  staleDays: 14,   // через скільки днів без дотику тайтл у «Дивлюсь» вважається «застиглим»
-  customSites: []  // свої аніме-сайти (домени) на додачу до вбудованого пулу
+  staleDays: 14,   // days without activity before a "watching" title counts as stale
+  customSites: []  // extra anime site domains on top of the built-in pool
 };
 
-// Порядок важливий: так вони йдуть у вкладках інтерфейсу.
+// Order matters: this is the tab order in the UI.
 export const STATUSES = {
   watching: 'Дивлюсь',
   paused: 'Відкладено',
@@ -22,7 +22,7 @@ export async function getState() {
   return { items, progress, settings: { ...DEFAULT_SETTINGS, ...settings } };
 }
 
-// Старі записи мали лише лічильник episode — перетворюємо на список переглянутих серій.
+// Old items only had an `episode` counter: convert it to a list of watched episodes.
 export function migrate(it) {
   if (!Array.isArray(it.watched)) {
     it.watched = [];
@@ -37,11 +37,11 @@ export function setWatched(it, list) {
   it.watched = [...new Set(list.map(Number).filter(n => n > 0))].sort((a, b) => a - b);
   it.episode = it.watched.length ? it.watched[it.watched.length - 1] : 0;
   it.episodeAt = Date.now();
-  // скільки серій уже було на момент останнього перегляду — щоб відрізняти справді нові
+  // aired count at the time of the last watch, to tell genuinely new episodes apart
   if (it.meta) it.airedAtWatch = it.meta.aired || 0;
 }
 
-// Перша непереглянута серія.
+// First unwatched episode.
 export function nextEpisode(it) {
   const w = new Set(it.watched || []);
   let n = 1;
@@ -49,13 +49,13 @@ export function nextEpisode(it) {
   return it.total && n > it.total ? it.total : n;
 }
 
-// Звідки продовжувати: з поточної серії, якщо вона ще не переглянута, інакше — з першої непереглянутої.
+// Where to resume: the current episode if unwatched, otherwise the first unwatched one.
 export function resumeEpisode(it) {
   if (it.current && !(it.watched || []).includes(it.current)) return it.current;
   return nextEpisode(it);
 }
 
-// Ключ для пошуку дублікатів: хост без www/old/m + шлях без кінцевого слеша.
+// Dedup key: host without www/old/m + path without trailing slash.
 export function normUrl(u) {
   try {
     const x = new URL(u);
@@ -92,7 +92,7 @@ export function ago(ts) {
   return `${Math.round(d / 30)} міс тому`;
 }
 
-// Прибирає з назви вкладки хвости на кшталт «— смотреть аниме онлайн… | YummyAnime».
+// Strips tab-title suffixes like "— смотреть аниме онлайн… | YummyAnime".
 export function cleanTitle(s) {
   if (!s) return '';
   let t = String(s).replace(/\s+/g, ' ').trim();
@@ -112,7 +112,7 @@ export function send(msg) {
   });
 }
 
-// Смужка серій: кожна серія — окрема клітинка; для дуже довгих тайтлів — суцільна смуга.
+// Episode strip: one cell per episode; very long shows get a plain progress bar.
 export function stripHtml(it, { interactive = false, max = 60, numbers = false } = {}) {
   const total = it.total || 0;
   const w = new Set(it.watched || []);
@@ -131,7 +131,7 @@ export function stripHtml(it, { interactive = false, max = 60, numbers = false }
     const pct = Math.min(100, Math.round(w.size / total * 100));
     return `<div class="bar"><i style="width:${pct}%"></i></div>`;
   }
-  // Кількість серій ще невідома: показуємо переглянуті + кілька «примарних» клітинок.
+  // Episode count unknown: show watched cells plus a few ghost cells.
   const upto = Math.max(it.current || 0, ...(it.watched || []), 0) + 3;
   let cells = '';
   for (let n = 1; n <= upto; n++) {
@@ -144,8 +144,8 @@ export function stripHtml(it, { interactive = false, max = 60, numbers = false }
   return `<div class="strip open-ended" style="--n:${upto}">${cells}</div>`;
 }
 
-// Скільки серій вийшло після твого останнього перегляду (лише для розпочатих тайтлів).
-// Серії, які вже були доступні, коли ти дивився, «новими» не вважаються.
+// Episodes aired since the user last watched (started titles only).
+// Episodes that were already available back then are not "new".
 export function newEpisodes(it) {
   const aired = it.meta?.aired || 0;
   const seen = it.watched?.length ? Math.max(...it.watched) : 0;

@@ -1,6 +1,6 @@
-// Пул аніме-сайтів. Розширення працює тільки з вкладками на цих сайтах (плюс ті, що додані в налаштуваннях дашборду).
-// host — регулярка для домену; title — регулярка для шляху сторінки конкретного тайтлу.
-// Тільки сторінки тайтлів автоматично потрапляють у список, коли закриваєш вкладку.
+// Anime site pool. The extension only reacts to tabs on these sites (plus domains added in dashboard settings).
+// host: regex for the hostname; title: regex for the path of a single title page.
+// Only title pages are auto-added to the list when their tab is closed.
 export const ANIME_SITES = [
   { name: 'YummyAnime', host: /(^|\.)(yummyani\.me|yummyanime\.(me|tv)|yummy-anime\.ru)$/i, title: /^\/catalog\/item\/[^/]+/ },
   { name: 'AnimeGO', host: /(^|\.)animego\.(org|me|online|club)$/i, title: /^\/anime\/[^/]+/ },
@@ -13,7 +13,7 @@ export const ANIME_SITES = [
   { name: 'Shikimori', host: /(^|\.)shikimori\.(one|me|io)$/i, title: /^\/animes\/[^/]+/ }
 ];
 
-// Ті самі сайти у форматі шаблонів Chrome (для контекстного меню).
+// The same sites as Chrome match patterns (used by the context menu).
 export const ANIME_MATCHES = [
   '*://*.yummyani.me/*', '*://*.yummyanime.me/*', '*://*.yummyanime.tv/*', '*://*.yummy-anime.ru/*',
   '*://*.animego.org/*', '*://*.animego.me/*', '*://*.animego.online/*', '*://*.animego.club/*',
@@ -31,7 +31,7 @@ function parse(url) {
   } catch { return null; }
 }
 
-// Свої сайти з налаштувань: просто домени, по одному в рядку.
+// Custom sites from settings: plain domains, one per line.
 function customHosts(settings) {
   return (settings?.customSites || [])
     .map(s => String(s).trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, ''))
@@ -50,7 +50,7 @@ export function siteOf(url, settings) {
 
 export const isAnimeUrl = (url, settings) => !!siteOf(url, settings);
 
-// Сторінка конкретного тайтлу (а не головна, каталог чи профіль).
+// A single title page (not home, catalog or profile).
 export function isTitleUrl(url, settings) {
   const s = siteOf(url, settings);
   if (!s) return false;

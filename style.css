@@ -91,7 +91,7 @@ input, select, textarea {
 }
 input::placeholder, textarea::placeholder { color: var(--muted); }
 
-/* Сегментовані вкладки списків */
+/* Segmented list tabs */
 .seg { display: flex; gap: 2px; background: color-mix(in srgb, var(--ink) 6%, transparent); padding: 3px; border-radius: 11px; }
 .seg button {
   flex: 1; border: 0; background: transparent; color: var(--muted); padding: 6px 8px; border-radius: 8px;
@@ -101,13 +101,13 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 .seg button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
 .seg button[aria-selected="true"] b { opacity: 1; color: var(--accent); }
 
-/* Постер */
+/* Poster */
 .poster {
   width: 38px; height: 54px; border-radius: 6px; object-fit: cover; background: var(--accent-soft);
   flex: none; display: grid; place-items: center; color: var(--accent); font-weight: 700; font-size: 16px;
 }
 
-/* Смужка серій — головний візуальний елемент */
+/* Episode strip: the signature visual element */
 .strip { display: flex; gap: 2px; width: 100%; max-width: calc(var(--n) * 14px); }
 .pip { flex: 1 1 0; min-width: 2px; height: 6px; border-radius: 2px; background: var(--pip); display: block; }
 .pip.on { background: var(--accent); }

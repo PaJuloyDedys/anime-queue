@@ -1,11 +1,11 @@
-// Синхронізація з Supabase (основа, ще не ввімкнена в інтерфейсі).
-// Працює через REST API Supabase без сторонніх бібліотек: Auth (/auth/v1) і PostgREST (/rest/v1).
+// Supabase sync (foundation, not yet enabled in the UI).
+// Talks to Supabase REST directly, no SDK: Auth (/auth/v1) and PostgREST (/rest/v1).
 //
-// Як це працює:
-//  - кожен запис має updatedAt (мс), який background.js ставить при будь-якій зміні;
-//  - push: відправляємо записи, змінені після останньої відправки, і «надгробки» стертих;
-//  - pull: забираємо рядки, які сервер оновив після останнього pull (по server_updated_at);
-//  - злиття: перемагає новіший updatedAt (last write wins), openTabId завжди лишається локальним.
+// How it works:
+//  - every item has updatedAt (ms), set by background.js on any change;
+//  - push: send items changed since the last push, plus tombstones of purged ones;
+//  - pull: fetch rows the server updated since the last pull (by server_updated_at);
+//  - merge: newer updatedAt wins (last write wins); openTabId always stays local.
 
 const CFG_KEY = 'syncConfig';     // { url, anonKey }
 const SES_KEY = 'syncSession';    // { access_token, refresh_token, expires_at, user: { id, email } }
@@ -77,7 +77,7 @@ async function rest(path, { method = 'GET', body, prefer } = {}) {
   return r.status === 204 ? null : r.json();
 }
 
-// --- злиття (чиста функція, легко тестувати) ---
+// --- merge (pure function, easy to test) ---
 
 export function mergeRemote(localItems, tombstones, rows) {
   const items = localItems.map(i => ({ ...i }));
@@ -93,7 +93,7 @@ export function mergeRemote(localItems, tombstones, rows) {
       }
       continue;
     }
-    if ((tombstones[row.id] || 0) >= row.updated_at) continue; // ми стерли пізніше
+    if ((tombstones[row.id] || 0) >= row.updated_at) continue; // we purged it later
     if (!local) {
       const it = { ...row.data, id: row.id, updatedAt: row.updated_at, openTabId: null };
       items.push(it);
@@ -107,8 +107,8 @@ export function mergeRemote(localItems, tombstones, rows) {
   return { items, changed };
 }
 
-// --- один цикл синхронізації ---
-// applyRemote(fn) має застосувати зміни БЕЗ оновлення updatedAt (інакше пристрої пересилатимуть одне одному те саме).
+// --- one sync cycle ---
+// applyRemote(fn) must apply changes WITHOUT bumping updatedAt (otherwise devices would ping-pong the same data).
 
 export async function syncOnce({ getLocal, applyRemote }) {
   const meta = (await get(META_KEY)) || { lastPushAt: 0, lastPullAt: '1970-01-01T00:00:00Z' };

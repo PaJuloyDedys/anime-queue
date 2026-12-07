@@ -1,21 +1,21 @@
--- Аніме-черга: схема для синхронізації між пристроями.
--- Виконати один раз у Supabase: SQL Editor → New query → вставити → Run.
+-- Anime Queue: schema for cross-device sync.
+-- Run once in Supabase: SQL Editor -> New query -> paste -> Run.
 
--- Один рядок = один тайтл одного користувача. Сам запис лежить у data (jsonb),
--- щоб нові поля в розширенні не вимагали міграцій бази.
+-- One row = one title of one user. The item itself lives in `data` (jsonb),
+-- so new extension fields never require a migration.
 create table if not exists public.anime_items (
   user_id    uuid    not null default auth.uid() references auth.users (id) on delete cascade,
   id         text    not null,
   data       jsonb   not null default '{}'::jsonb,
-  updated_at bigint  not null,                 -- час зміни на пристрої (мс), по ньому вирішуємо, чия версія новіша
-  deleted    boolean not null default false,   -- «надгробок»: запис стерли назавжди
-  server_updated_at timestamptz not null default now(),  -- по цьому полю пристрої забирають зміни
+  updated_at bigint  not null,                 -- device change time (ms); decides which version wins
+  deleted    boolean not null default false,   -- tombstone: the item was purged
+  server_updated_at timestamptz not null default now(),  -- devices pull changes by this column
   primary key (user_id, id)
 );
 
 create index if not exists anime_items_pull_idx on public.anime_items (user_id, server_updated_at);
 
--- Налаштування й прогрес тайтлів поза списком: ключ → json.
+-- Settings and progress of unlisted titles: key -> json.
 create table if not exists public.anime_kv (
   user_id    uuid   not null default auth.uid() references auth.users (id) on delete cascade,
   key        text   not null,
@@ -25,7 +25,7 @@ create table if not exists public.anime_kv (
   primary key (user_id, key)
 );
 
--- Кожен бачить і змінює тільки свої рядки.
+-- Every user can only see and change their own rows.
 alter table public.anime_items enable row level security;
 alter table public.anime_kv    enable row level security;
 
@@ -37,13 +37,13 @@ drop policy if exists "own kv" on public.anime_kv;
 create policy "own kv" on public.anime_kv
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
--- Старіша версія ніколи не перезаписує новішу (захист від гонок між пристроями),
--- а server_updated_at завжди ставить сервер.
+-- An older version never overwrites a newer one (guards against device races),
+-- and server_updated_at is always set by the server.
 create or replace function public.anime_keep_newest() returns trigger
 language plpgsql as $$
 begin
   if tg_op = 'UPDATE' and new.updated_at < old.updated_at then
-    return null;            -- пропустити оновлення, лишити новіший рядок
+    return null;            -- skip the update, keep the newer row
   end if;
   new.server_updated_at := now();
   return new;

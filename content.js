@@ -1,22 +1,22 @@
-// Працює на сторінках YummyAnime: бачить, яку серію ти вибрав, і запам'ятовує переглянуті.
+// Runs on YummyAnime title pages: detects the selected episode and remembers watched ones.
 (() => {
   if (window.__animeQueue) return;
   window.__animeQueue = true;
 
   const PLAYER = /kodik|aniboom|sibnet|alloha|cdnmovies|video/i;
-  const WATCH_SHARE = 0.85;            // скільки серії треба подивитись, щоб вона зарахувалась
-  const NEXT_MIN_MS = 3 * 60 * 1000;   // перейшов на наступну, провівши на серії щонайменше 3 хв — зараховуємо
-  const FALLBACK_MS = 20 * 60 * 1000;  // плеєр мовчить, а сторінка відкрита 20 хв — теж зараховуємо
+  const WATCH_SHARE = 0.85;            // share of an episode that must be played to count as watched
+  const NEXT_MIN_MS = 3 * 60 * 1000;   // switched to the next episode after 3+ min on this one: count it
+  const FALLBACK_MS = 20 * 60 * 1000;  // player sends no events but the page was visible for 20 min: count it
 
   let pageUrl = location.href;
   let state = { tracked: false, watched: [], current: 0, total: 0 };
-  let ep = null;            // серія, вибрана зараз
-  let epVisibleMs = 0;      // скільки часу вкладка була на екрані з цією серією
+  let ep = null;            // currently selected episode
+  let epVisibleMs = 0;      // how long the tab was visible with this episode
   let lastTick = Date.now();
   let duration = 0;
   let resumeDone = false;
-  let resumeTarget = 0;     // серія, з якої варто продовжити (показуємо кнопку на плашці)
-  let ready = false;        // відповідь від розширення вже отримана
+  let resumeTarget = 0;     // episode to resume from (shown as a button on the chip)
+  let ready = false;        // got the initial state from the extension
   let alive = true;
 
   const isTitlePage = () => /\/catalog\/item\//.test(location.pathname);
@@ -26,7 +26,7 @@
     try {
       return chrome.runtime.sendMessage({ ...msg, url: location.href }).catch(() => null);
     } catch {
-      alive = false; // розширення перезавантажили — цей скрипт більше не працює
+      alive = false; // extension was reloaded: this script is orphaned
       return Promise.resolve(null);
     }
   }
@@ -45,7 +45,7 @@
     } catch { return null; }
   }
 
-  // Кнопки серій: контейнер, у якому всі дочірні елементи — просто числа.
+  // Episode buttons: the container whose children are all plain numbers.
   function episodeButtons() {
     const scope = document.getElementById('video') || document.body;
     for (const el of scope.querySelectorAll('div, ul')) {
@@ -73,7 +73,7 @@
     try { return og ? new URL(og, location.href).href : ''; } catch { return ''; }
   }
 
-  // --- позначки на кнопках серій сайту ---
+  // --- watched markers on the site's episode buttons ---
   function paintButtons() {
     const w = new Set(state.watched);
     for (const b of episodeButtons()) {
@@ -88,7 +88,7 @@
     background:#3442c4;box-shadow:0 0 0 2px #fff;pointer-events:none}`;
   document.documentElement.append(style);
 
-  // --- плашка на сайті ---
+  // --- floating chip on the site ---
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:2147483646';
   const root = host.attachShadow({ mode: 'open' });
@@ -146,14 +146,14 @@
     epVisibleMs = 0;
     duration = 0;
     if (next === resumeTarget) resumeTarget = 0;
-    // Серію, яку сайт підставив сам при завантаженні, не вважаємо «зупинився тут».
+    // The episode the site auto-selects on load is not treated as "stopped here".
     const auto = prev === null && state.current > 0 && next !== state.current;
     const r = await call({ type: 'progress', episode: auto ? 0 : ep, total: totalEpisodes(), poster: poster() });
     if (r) state = { ...state, ...r };
     render();
   }
 
-  // Продовжити з потрібної серії, якщо тайтл відкрили з розширення.
+  // Jump to the resume episode when the title was opened from the extension.
   async function resumeTo(n) {
     for (let i = 0; i < 20 && !resumeDone; i++) {
       if (episodeFromPlayer() === n) { resumeDone = true; return; }
@@ -178,7 +178,7 @@
     render();
   }
 
-  // Події плеєра Kodik (час, тривалість, кінець серії), якщо плеєр їх надсилає.
+  // Kodik player events (time, duration, ended), if the player posts them.
   window.addEventListener('message', e => {
     if (!/kodik/i.test(e.origin || '')) return;
     const d = e.data;
@@ -197,7 +197,7 @@
     if (document.visibilityState === 'visible') epVisibleMs += now - lastTick;
     lastTick = now;
 
-    if (location.href !== pageUrl) { // сайт змінив сторінку без перезавантаження
+    if (location.href !== pageUrl) { // SPA navigation (URL changed without reload)
       pageUrl = location.href;
       ep = null; resumeDone = false; ready = false; resumeTarget = 0; state = { tracked: false, watched: [], current: 0, total: 0 };
       if (isTitlePage()) hello(); else render();
@@ -207,7 +207,7 @@
     const n = episodeFromPlayer();
     if (n && n !== ep) onEpisodeChange(n);
     else if (ep && epVisibleMs >= FALLBACK_MS && !state.watched.includes(ep)) markWatched(ep);
-    paintButtons(); // сайт перемальовує кнопки — повертаємо позначки
+    paintButtons(); // the site re-renders buttons: re-apply markers
   }, 1500);
 
   if (isTitlePage()) hello();

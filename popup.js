@@ -3,7 +3,7 @@ import { isAnimeUrl, isTitleUrl } from './sites.js';
 
 const $ = id => document.getElementById(id);
 const LISTS = [['watching', 'Дивлюсь'], ['paused', 'Відкладено'], ['planned', 'В планах'], ['deleted', 'Видалені']];
-// Які кнопки переносу показувати в кожному списку
+// Move buttons shown for each list
 const MOVES = {
   watching: [['paused', 'pause', 'Відкласти'], ['planned', 'plan', 'В плани']],
   paused: [['watching', 'play', 'Повернути в «Дивлюсь»'], ['planned', 'plan', 'В плани']],
@@ -101,7 +101,7 @@ function row(it, settings) {
 
 async function renderNow(items, settings) {
   const box = $('now');
-  // Картка поточної вкладки з'являється тільки на аніме-сайтах із пулу.
+  // The current-tab card only appears on anime sites from the pool.
   if (!activeTab || !isAnimeUrl(activeTab.url, settings)) { box.hidden = true; return; }
   box.hidden = false;
   const key = normUrl(activeTab.url);

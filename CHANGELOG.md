@@ -1,32 +1,35 @@
-# Історія версій
+# Changelog
 
-## 1.3.1 — 2026-12-07
-- Автододавання тепер ловить і перехід на інший тайтл у тій самій вкладці, зокрема коли сайт міняє сторінку без перезавантаження. Раніше спрацьовувало тільки закриття вкладки.
-- Поріг проти випадкових кліків знижено з 20 до 8 секунд.
-- Тайтл з «В планах» чи «Відкладено», сторінку якого відкривали, після закриття сам повертається в «Дивлюсь».
-- Довгі назви скрізь обрізаються трьома крапками і не ламають попап. З назви вкладки прибирається хвіст «— смотреть аниме онлайн…».
-- Для YummyAnime точна назва тайтлу береться з API.
+## Unreleased
+- Code comments, README and docs translated to English.
 
-## 1.3.0 — 2026-12-07
-- Дані про тайтл беруться з API YummyAnime: кількість серій, скільки вийшло, дата наступної серії, онгоінг чи ні, рейтинг, жанри, рік, опис і порядок перегляду франшизи. Оновлюються раз на 3 години.
-- «Нові серії»: позначка на тайтлі й червоний лічильник на іконці розширення, коли після твого перегляду вийшла нова серія.
-- Новий дашборд як окремий сайт: сторінка «Огляд» з полицею «Продовжити перегляд», розкладом онгоінгів, блоком «давно не відкривав» і випадковим тайтлом з планів. Списки показуються сіткою постерів на всю ширину екрана.
-- Бокова картка тайтлу: велика смужка серій з номерами, статус, нотатка, опис, франшиза з кнопкою «В плани».
-- Фільтр за жанром, сортування за рейтингом, статистика (серії, години перегляду), швидкий пошук клавішею «/».
-- Смужка серій тепер показується й тоді, коли кількість серій ще невідома.
-- Після оновлення розширення скрипт серій сам підключається до вже відкритих вкладок YummyAnime.
-- Основа під синхронізацію з Supabase: `updatedAt`, «надгробки», `supabase/schema.sql`, `sync.js`.
-- Версія показується в попапі й на дашборді.
+## 1.3.1 - 2026-12-07
+- Auto-add now also triggers when you navigate from one title to another in the same tab, including SPA navigation. Previously only closing the tab counted.
+- Accidental-click threshold lowered from 20 to 8 seconds.
+- Planned or paused titles whose page you opened move back to *Watching* when you leave.
+- Long titles are truncated with an ellipsis everywhere and no longer break the popup. Tab-title suffixes like "— смотреть аниме онлайн…" are stripped.
+- Exact YummyAnime titles come from the API.
+
+## 1.3.0 - 2026-12-07
+- Title metadata from the YummyAnime API: episode count, aired episodes, next air date, ongoing status, rating, genres, year, description and franchise watch order. Refreshed every 3 hours.
+- New-episode alerts: a tag on the title and a red counter on the toolbar icon when an episode airs after you last watched.
+- Dashboard redesigned as a standalone page: *Overview* with continue watching, ongoing schedule, stale titles and a random pick from plans; full-width poster grids for every list.
+- Title drawer: large numbered episode strip, list status, note, description, franchise with "add to plans" buttons.
+- Genre filter, sort by rating, stats (episodes and hours watched), `/` to search.
+- The episode strip also renders when the total episode count is unknown.
+- After an update, the episode tracker is injected into already open YummyAnime tabs.
+- Supabase sync foundation: `updatedAt`, tombstones, `supabase/schema.sql`, `sync.js`.
+- Version shown in the popup and dashboard.
 
 ## 1.2.0
-- Пул аніме-сайтів: розширення ігнорує всі інші вкладки.
-- Закрита вкладка зі сторінкою тайтлу (відкрита від 20 с) сама потрапляє в «Дивлюсь».
-- «Видалені»: видалене не зникає, а збирається окремо, звідки його можна повернути.
+- Anime site pool: all other tabs are ignored.
+- Closing a title tab (open for 20+ s) adds the title to *Watching* automatically.
+- *Deleted* list: removed titles are kept and can be restored.
 
 ## 1.1.0
-- Без ліміту слотів; списки «Відкладено» і «В планах» з кнопками переносу.
-- Відстеження серій на YummyAnime (плеєр Kodik), позначки переглянутих серій прямо на сайті, «Продовжити з серії N».
-- Новий дизайн: смужка серій, світла й темна тема, шрифти Onest і Unbounded.
+- No limit on *Watching*; *Paused* and *Planned* lists with move buttons.
+- Episode tracking on YummyAnime (Kodik player), watched markers on the site, "continue from episode N".
+- New design: episode strip, light and dark themes, Onest and Unbounded fonts.
 
 ## 1.0.0
-- Перша версія: черга вкладок, «Сховати вкладку», повернення в список після закриття, дашборд, експорт та імпорт JSON.
+- First version: tab queue, "park tab", items return to the list when their tab closes, dashboard, JSON export and import.

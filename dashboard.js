@@ -6,8 +6,8 @@ import {
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 let view = params.get('view') || params.get('list') || 'home';
-let openId = null;        // який тайтл відкрито в боковій картці
-let editing = false;      // не перемальовувати, поки людина друкує
+let openId = null;        // item shown in the side drawer
+let editing = false;      // skip re-renders while the user is typing
 let pickSeed = Math.random();
 let toastTimer = null;
 let state = { items: [], settings: {} };
@@ -31,7 +31,7 @@ const SUBS = {
   deleted: 'Усе, що ти видаляв. Звідси можна повернути будь-який тайтл.'
 };
 
-// ---------- дрібниці ----------
+// ---------- helpers ----------
 
 function toast(text, undo) {
   document.querySelector('.toast')?.remove();
@@ -74,10 +74,10 @@ function chipsHtml(it, { full = false } = {}) {
   return out.join('');
 }
 
-// Онгоінг, у якому переглянуто все, що вже вийшло.
+// Ongoing title where everything aired so far is watched.
 const caughtUp = it => it.meta?.status === 'ongoing' && it.meta.aired && (it.watched || []).length >= it.meta.aired;
 
-// ---------- плитка ----------
+// ---------- poster tile ----------
 
 function tile(it) {
   const el = document.createElement('article');
@@ -111,7 +111,7 @@ function tilesHtmlInto(container, list, big = false) {
   container.append(g);
 }
 
-// ---------- огляд ----------
+// ---------- overview ----------
 
 function renderHome(box) {
   const items = live();
@@ -199,7 +199,7 @@ function renderHome(box) {
   }
 }
 
-// ---------- списки ----------
+// ---------- lists ----------
 
 function sorter(kind) {
   const pr = i => i.total ? (i.watched || []).length / i.total : 0;
@@ -247,7 +247,7 @@ function renderList(box) {
   }
 }
 
-// ---------- бокова картка тайтлу ----------
+// ---------- title drawer ----------
 
 function openDrawer(id) {
   openId = id;
@@ -370,7 +370,7 @@ $('drawer').addEventListener('click', async e => {
 });
 $('scrim').addEventListener('click', closeDrawer);
 
-// Клік по плитці / рядку розкладу: кнопка ▶ продовжує, решта відкриває картку.
+// Tile / schedule click: the play button resumes, anything else opens the drawer.
 $('content').addEventListener('click', e => {
   const host = e.target.closest('[data-id]');
   if (!host) return;
@@ -390,7 +390,7 @@ document.addEventListener('keydown', e => {
   }
 });
 
-// ---------- навігація, статистика ----------
+// ---------- navigation, stats ----------
 
 function renderNav() {
   const items = state.items;
@@ -413,7 +413,7 @@ function renderNav() {
     <div><b>${items.filter(i => i.status === 'done').length}</b><span>досмотрено</span></div>
     <div><b>${all.length}</b><span>тайтлів у списках</span></div>`;
 
-  // жанри з усіх тайтлів поточного списку
+  // genres across all listed titles
   const genres = new Map();
   for (const i of all) for (const g of i.meta?.genres || []) genres.set(g, (genres.get(g) || 0) + 1);
   const cur = $('genre').value;

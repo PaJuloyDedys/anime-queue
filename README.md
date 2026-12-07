@@ -1,45 +1,55 @@
-# Аніме-черга
+# Anime Queue
 
-Розширення для Chrome, яке тримає твої аніме-вкладки в черзі, запам'ятовує переглянуті серії й показує, коли вийшли нові. Поточна версія: **1.3.1**, історія змін у [CHANGELOG.md](CHANGELOG.md).
+A Chrome extension that keeps your anime tabs in a queue, tracks which episodes you have watched, and tells you when new ones air. Built around [YummyAnime](https://yummyani.me), with basic support for other anime sites.
 
-## Встановлення та оновлення
-1. Розпакуй архів у постійну папку (якщо оновлюєш, заміни файли в старій папці).
-2. Відкрий `chrome://extensions` і увімкни «Режим розробника».
-3. Якщо ставиш уперше, натисни «Завантажити розпаковане» й вибери папку `anime-queue`. Якщо оновлюєш, натисни ↻ на картці розширення.
-4. Онови відкриті вкладки YummyAnime, щоб на них запрацювало відстеження серій.
+Current version: **1.3.1**. See [CHANGELOG.md](CHANGELOG.md) for the history.
 
-## Які сайти бачить розширення
-Тільки аніме-сайти з пулу (файл `sites.js`): YummyAnime, AnimeGO, AniLibria, Jut.su, AnimeVost, Anime365, HiAnime, Crunchyroll, Shikimori. Свої сайти можна додати на дашборді в «Налаштуваннях». На решті сайтів розширення нічого не показує і нічого не зберігає.
+> The extension UI is in Ukrainian; code, comments and docs are in English.
 
-## Автододавання
-Закрив вкладку зі сторінкою тайтлу (була відкрита хоча б 8 секунд) або перейшов з неї на інший тайтл, і тайтл сам з'являється в «Дивлюсь». Головна, каталог і профіль не додаються.
+## Features
 
-## Списки
-«Дивлюсь», «Відкладено», «В планах», «Переглянуто», «Кинув» і «Видалені». Ліміту немає. Видалене не зникає, а збирається у «Видалених» (іконка кошика в попапі), звідки його можна повернути.
-У попапі наведи на тайтл: ⏸ переносить у «Відкладено», закладка в «В планах», ▶ повертає в «Дивлюсь».
+- **Auto-queue.** Close a title page (or navigate away from it) and the title lands in *Watching*. No clicks needed.
+- **Lists.** Watching, Paused, Planned, Completed, Dropped, plus a *Deleted* list that keeps everything you removed, so nothing is ever lost by accident.
+- **Episode tracking on YummyAnime.** The extension reads the selected episode from the Kodik player URL and counts an episode as watched when the player reports 85%+ played or the end of the episode, when you move on to the next episode after 3+ minutes, after 20 minutes on the page, or when you mark it manually. Watched episodes get a dot right on the site's episode buttons.
+- **Resume.** Opening a title from the extension jumps straight to the episode you stopped at.
+- **New-episode alerts.** Episode counts, air dates, ratings, genres and descriptions come from the YummyAnime API. The toolbar badge shows how many titles got a new episode since you last watched.
+- **Dashboard.** A full-width page with an *Overview* (continue watching, ongoing schedule, stale titles, a random pick from your plans), a poster grid per list, and a side drawer with the episode strip, notes, description and the franchise watch order.
+- **Only anime sites.** Tabs outside the built-in site pool (or your own domains from settings) are ignored.
+- **Backup.** Export and import everything as JSON.
 
-## Серії
-На сторінці тайтлу YummyAnime розширення бачить, яку серію ти вибрав (номер є в посиланні плеєра Kodik). Серія зараховується, коли:
-- плеєр повідомив, що серію подивились на 85% або до кінця;
-- ти перейшов на наступну серію, провівши на поточній хоча б 3 хвилини;
-- сторінка з серією була на екрані 20 хвилин;
-- ти натиснув «Позначити переглянутою» на плашці внизу ліворуч.
+## Install (developer mode)
 
-Переглянуті серії позначаються синьою крапкою прямо на кнопках сайту. Якщо відкрити тайтл з розширення, сайт сам перемкнеться на серію, з якої треба продовжити.
+1. Download or clone this repository.
+2. Open `chrome://extensions` and enable **Developer mode**.
+3. Click **Load unpacked** and select the repository folder.
+4. Pin the extension. Shortcut `Alt+Shift+S` parks the current tab.
 
-## Дашборд
-Кнопка з квадратиками в попапі відкриває дашборд. Там є «Огляд» (продовжити перегляд, розклад онгоінгів, давно не відкрите, випадковий тайтл з планів), списки сіткою постерів і бокова картка тайтлу з усіма деталями. Для YummyAnime кількість серій, дата наступної серії, рейтинг, жанри й опис беруться з API сайту.
+To update: pull the latest version, then press the reload button on the extension card. Open YummyAnime tabs are picked up automatically.
 
-## Де зберігаються дані
-У `chrome.storage.local`: це сховище розширення в профілі Chrome, а не cookies і не localStorage сайту. Сайт його не бачить і стерти не може, очищення cookies на нього теж не впливає. Дані зникнуть, тільки якщо видалити розширення або профіль Chrome, тому іноді роби «Експорт» на дашборді.
+## Supported sites
 
-Синхронізація між пристроями через Supabase готується, подробиці в [docs/SUPABASE.md](docs/SUPABASE.md).
+YummyAnime (full support: API metadata and episode tracking), AnimeGO, AniLibria, Jut.su, AnimeVost, Anime365, HiAnime, Crunchyroll, Shikimori (queueing only). More domains can be added in dashboard settings; the pool lives in [`sites.js`](sites.js).
 
-## Структура
-- `manifest.json`: опис розширення
-- `background.js`: черга, вкладки, автододавання, API YummyAnime
-- `content.js`: відстеження серій на сторінці YummyAnime
-- `popup.*`: вікно розширення
-- `dashboard.*`: дашборд
-- `store.js`, `sites.js`: спільні функції й пул аніме-сайтів
-- `sync.js`, `supabase/schema.sql`: синхронізація (ще не ввімкнена)
+## Where data is stored
+
+Everything lives in `chrome.storage.local`, the extension's own storage inside your Chrome profile. It is not cookies or the site's localStorage: websites cannot see or wipe it, and clearing cookies does not touch it. It is only lost if you remove the extension or the profile, so export a backup now and then.
+
+Cross-device sync via Supabase is in progress, see [docs/SUPABASE.md](docs/SUPABASE.md).
+
+## Project structure
+
+| File | Purpose |
+| --- | --- |
+| `manifest.json` | Extension manifest (MV3) |
+| `background.js` | Service worker: data queue, tab tracking, auto-add, YummyAnime API |
+| `content.js` | Episode tracking on YummyAnime title pages |
+| `popup.html/js` | Toolbar popup |
+| `dashboard.html/css/js` | Dashboard page |
+| `store.js` | Shared data helpers and UI fragments |
+| `sites.js` | Anime site pool and URL rules |
+| `sync.js`, `supabase/schema.sql` | Supabase sync foundation (not enabled yet) |
+| `style.css`, `fonts/`, `icons/` | Shared styles, Onest and Unbounded fonts (SIL OFL), icons |
+
+## Versioning
+
+Versions follow `MAJOR.MINOR.PATCH`. Every release bumps `manifest.json`, gets a `CHANGELOG.md` entry and a git tag `vX.Y.Z`.

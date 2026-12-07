@@ -1,23 +1,24 @@
-# Синхронізація через Supabase
+# Sync via Supabase
 
-Статус: основа готова, у розширенні ще не ввімкнена.
+Status: foundation in place, not yet enabled in the extension.
 
-## Що вже зроблено
-- Кожен тайтл має `updatedAt`, час останньої зміни. Його ставить `background.js` при будь-якій зміні.
-- Остаточно стерті записи лишають «надгробок» (`tombstones`), щоб інші пристрої теж їх стерли.
-- `supabase/schema.sql` містить таблиці `anime_items` і `anime_kv`, правила доступу «кожен бачить тільки своє» (RLS) і тригер, через який старіша версія не перезаписує новішу.
-- `sync.js` відповідає за вхід через email і пароль, відправку змінених записів, отримання чужих змін і злиття за принципом «новіша версія перемагає». Логіку злиття перевірено тестом.
+## Done
+- Every item carries `updatedAt`, the time of its last change, set by `background.js` on any modification.
+- Purged items leave a tombstone (`tombstones`) so other devices delete them as well.
+- `supabase/schema.sql` creates the `anime_items` and `anime_kv` tables, row-level security (each user sees only their own rows), and a trigger that keeps an older version from overwriting a newer one.
+- `sync.js` handles email/password auth, pushing changed items, pulling remote changes, and merging them with "newest wins". The merge logic is covered by a test.
 
-## Безкоштовний план Supabase
-- 2 активні проєкти, база до 500 МБ на проєкт, необмежена кількість API-запитів. Нам вистачить з величезним запасом: 1000 тайтлів займають близько 2–3 МБ.
-- Проєкт, у якому тиждень не було активності, ставиться на паузу. Розширення синхронізується кілька разів на день, поки ти користуєшся браузером, тож пауза станеться тільки якщо тиждень не відкривати Chrome. Знімається вона однією кнопкою в панелі Supabase.
+## Supabase Free plan
+- 2 active projects, 500 MB database per project, unlimited API requests. A list of 1,000 titles takes roughly 2-3 MB.
+- Free projects pause after a week of inactivity. The extension syncs several times a day while Chrome is in use, so a pause only happens if Chrome stays closed for a week. Resuming is one click in the Supabase dashboard.
 
-## Що зробити, щоб увімкнути
-1. Створити проєкт на supabase.com (Free).
-2. SQL Editor → вставити `supabase/schema.sql` → Run.
-3. Settings → API: скопіювати Project URL і `anon` key. Ці дані можна тримати в розширенні: доступ захищають правила RLS.
-4. Authentication → Providers → Email: увімкнений. Підтвердження пошти можна вимкнути, бо користувач буде один.
-5. Далі в розширенні: панель «Синхронізація» на дашборді (наступна версія) з полями URL, ключа, email і пароля, кнопкою «Синхронізувати» та автосинхронізацією раз на 30 хв і після змін.
+## Enabling it
+1. Create a Free project at supabase.com.
+2. SQL Editor: paste `supabase/schema.sql` and run it.
+3. Settings → API: copy the Project URL and the `anon` key. These are safe to ship in the extension: RLS protects the data.
+4. Authentication → Providers → Email: enabled.
+5. Next extension release: a *Sync* panel with sign-up / sign-in, a "Sync now" button, and automatic sync every 30 minutes and after changes.
 
-## Пізніше
-- Мобільний перегляд: той самий дашборд як звичайний сайт (наприклад, на GitHub Pages), який читає дані з Supabase. Верстка дашборду вже адаптивна.
+## Later
+- Multiple users: each person signs up in the extension and gets a private list; Supabase Auth stores the accounts.
+- Mobile: the same dashboard served as a regular website that reads from Supabase. The layout is already responsive.
