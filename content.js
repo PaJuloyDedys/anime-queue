@@ -1,0 +1,214 @@
+// Працює на сторінках YummyAnime: бачить, яку серію ти вибрав, і запам'ятовує переглянуті.
+(() => {
+  if (window.__animeQueue) return;
+  window.__animeQueue = true;
+
+  const PLAYER = /kodik|aniboom|sibnet|alloha|cdnmovies|video/i;
+  const WATCH_SHARE = 0.85;            // скільки серії треба подивитись, щоб вона зарахувалась
+  const NEXT_MIN_MS = 3 * 60 * 1000;   // перейшов на наступну, провівши на серії щонайменше 3 хв — зараховуємо
+  const FALLBACK_MS = 20 * 60 * 1000;  // плеєр мовчить, а сторінка відкрита 20 хв — теж зараховуємо
+
+  let pageUrl = location.href;
+  let state = { tracked: false, watched: [], current: 0, total: 0 };
+  let ep = null;            // серія, вибрана зараз
+  let epVisibleMs = 0;      // скільки часу вкладка була на екрані з цією серією
+  let lastTick = Date.now();
+  let duration = 0;
+  let resumeDone = false;
+  let resumeTarget = 0;     // серія, з якої варто продовжити (показуємо кнопку на плашці)
+  let ready = false;        // відповідь від розширення вже отримана
+  let alive = true;
+
+  const isTitlePage = () => /\/catalog\/item\//.test(location.pathname);
+
+  function call(msg) {
+    if (!alive) return Promise.resolve(null);
+    try {
+      return chrome.runtime.sendMessage({ ...msg, url: location.href }).catch(() => null);
+    } catch {
+      alive = false; // розширення перезавантажили — цей скрипт більше не працює
+      return Promise.resolve(null);
+    }
+  }
+
+  function playerFrame() {
+    return [...document.querySelectorAll('iframe')].find(f => /kodik/i.test(f.src)) ||
+      [...document.querySelectorAll('iframe')].find(f => PLAYER.test(f.src) && /episode=/.test(f.src));
+  }
+
+  function episodeFromPlayer() {
+    const f = playerFrame();
+    if (!f) return null;
+    try {
+      const n = Number(new URL(f.src, location.href).searchParams.get('episode'));
+      return n > 0 ? n : null;
+    } catch { return null; }
+  }
+
+  // Кнопки серій: контейнер, у якому всі дочірні елементи — просто числа.
+  function episodeButtons() {
+    const scope = document.getElementById('video') || document.body;
+    for (const el of scope.querySelectorAll('div, ul')) {
+      const kids = el.children;
+      if (kids.length < 2) continue;
+      let ok = true;
+      for (const k of kids) if (!/^\d{1,4}$/.test(k.textContent.trim())) { ok = false; break; }
+      if (ok) return [...kids];
+    }
+    return [];
+  }
+
+  function totalEpisodes() {
+    const scope = document.getElementById('video');
+    if (scope) {
+      const m = [...scope.innerText.matchAll(/\((\d+)\s*эп/g)].map(x => +x[1]);
+      if (m.length) return Math.max(...m);
+    }
+    const btns = episodeButtons();
+    return btns.length ? Math.max(...btns.map(b => +b.textContent.trim())) : 0;
+  }
+
+  function poster() {
+    const og = document.querySelector('meta[property="og:image"]')?.content;
+    try { return og ? new URL(og, location.href).href : ''; } catch { return ''; }
+  }
+
+  // --- позначки на кнопках серій сайту ---
+  function paintButtons() {
+    const w = new Set(state.watched);
+    for (const b of episodeButtons()) {
+      const n = +b.textContent.trim();
+      if (w.has(n)) b.setAttribute('data-aq-seen', '');
+      else b.removeAttribute('data-aq-seen');
+    }
+  }
+  const style = document.createElement('style');
+  style.textContent = `[data-aq-seen]{position:relative}
+    [data-aq-seen]::after{content:"";position:absolute;right:3px;top:3px;width:7px;height:7px;border-radius:50%;
+    background:#3442c4;box-shadow:0 0 0 2px #fff;pointer-events:none}`;
+  document.documentElement.append(style);
+
+  // --- плашка на сайті ---
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:2147483646';
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>
+    .chip{font:500 13px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;align-items:center;gap:10px;
+      background:#1e2140;color:#fff;padding:8px 8px 8px 12px;border-radius:12px;box-shadow:0 8px 24px rgba(20,22,50,.35)}
+    .t{display:flex;flex-direction:column}
+    .t small{color:#b8bbe0;font-weight:400;font-size:11.5px}
+    button{font:inherit;font-size:12px;border:0;border-radius:8px;padding:6px 9px;cursor:pointer;background:#3442c4;color:#fff}
+    button.off{background:#3a3d63}
+    button:focus-visible{outline:2px solid #8d98ff;outline-offset:2px}
+    .x{background:transparent;color:#b8bbe0;padding:4px 6px}
+  </style>
+  <div class="chip" part="chip"><div class="t"><span id="l1"></span><small id="l2"></small></div>
+  <button id="resume" class="off" hidden></button><button id="mark"></button><button class="x" id="hide" title="Сховати плашку до перезавантаження">✕</button></div>`;
+  let chipHidden = false;
+  root.getElementById('resume').onclick = () => { resumeDone = false; resumeTo(resumeTarget); };
+  root.getElementById('hide').onclick = () => { chipHidden = true; host.remove(); };
+  root.getElementById('mark').onclick = async () => {
+    if (!ep) return;
+    const seen = state.watched.includes(ep);
+    const r = await call({ type: 'progress', episode: ep, total: totalEpisodes(), [seen ? 'unwatched' : 'watched']: ep, poster: poster() });
+    if (r) { state = { ...state, ...r }; render(); }
+  };
+
+  function render() {
+    paintButtons();
+    if (chipHidden || !isTitlePage() || !ep) { host.remove(); return; }
+    if (!host.isConnected) document.body.append(host);
+    const total = state.total || totalEpisodes();
+    const seen = state.watched.length;
+    root.getElementById('l1').textContent = `Серія ${ep}${total ? ` з ${total}` : ''}`;
+    root.getElementById('l2').textContent =
+      `${state.tracked ? 'В черзі' : 'Прогрес збережено'}: переглянуто ${seen}${total ? ` з ${total}` : ''}`;
+    const m = root.getElementById('mark');
+    const done = state.watched.includes(ep);
+    m.textContent = done ? 'Переглянуто ✓' : 'Позначити переглянутою';
+    m.className = done ? 'off' : '';
+    m.title = done ? 'Зняти позначку з цієї серії' : 'Зарахувати серію вручну';
+    const rb = root.getElementById('resume');
+    rb.hidden = !(resumeTarget && resumeTarget !== ep);
+    rb.textContent = `Продовжити з ${resumeTarget}`;
+  }
+
+  async function markWatched(n) {
+    if (!n || state.watched.includes(n)) return;
+    const r = await call({ type: 'progress', episode: ep, watched: n, total: totalEpisodes(), poster: poster() });
+    if (r) { state = { ...state, ...r }; render(); }
+  }
+
+  async function onEpisodeChange(next) {
+    const prev = ep;
+    if (prev && next === prev + 1 && epVisibleMs >= NEXT_MIN_MS) await markWatched(prev);
+    ep = next;
+    epVisibleMs = 0;
+    duration = 0;
+    if (next === resumeTarget) resumeTarget = 0;
+    // Серію, яку сайт підставив сам при завантаженні, не вважаємо «зупинився тут».
+    const auto = prev === null && state.current > 0 && next !== state.current;
+    const r = await call({ type: 'progress', episode: auto ? 0 : ep, total: totalEpisodes(), poster: poster() });
+    if (r) state = { ...state, ...r };
+    render();
+  }
+
+  // Продовжити з потрібної серії, якщо тайтл відкрили з розширення.
+  async function resumeTo(n) {
+    for (let i = 0; i < 20 && !resumeDone; i++) {
+      if (episodeFromPlayer() === n) { resumeDone = true; return; }
+      const b = episodeButtons().find(x => +x.textContent.trim() === n);
+      if (b) { b.click(); resumeDone = true; return; }
+      await new Promise(r => setTimeout(r, 500));
+    }
+  }
+
+  async function hello() {
+    const r = await call({ type: 'hello', total: totalEpisodes(), poster: poster(), title: document.querySelector('h1')?.textContent?.trim() || '' });
+    if (!r) return;
+    state = { tracked: r.tracked, watched: r.watched || [], current: r.current || 0, total: r.total || 0 };
+    ready = true;
+    if (r.resume && r.resume !== episodeFromPlayer()) resumeTo(r.resume);
+    else if (state.current || state.watched.length) {
+      const w = new Set(state.watched);
+      let next = state.current && !w.has(state.current) ? state.current : 1;
+      while (w.has(next)) next++;
+      if (!state.total || next <= state.total) resumeTarget = next;
+    }
+    render();
+  }
+
+  // Події плеєра Kodik (час, тривалість, кінець серії), якщо плеєр їх надсилає.
+  window.addEventListener('message', e => {
+    if (!/kodik/i.test(e.origin || '')) return;
+    const d = e.data;
+    const key = d && (d.key || d.event);
+    if (!key || !ep) return;
+    if (key === 'kodik_player_duration_update') duration = Number(d.value) || 0;
+    if (key === 'kodik_player_time_update') {
+      const t = Number(d.value) || 0;
+      if (duration > 0 && t / duration >= WATCH_SHARE) markWatched(ep);
+    }
+    if (key === 'kodik_player_video_ended') markWatched(ep);
+  });
+
+  setInterval(() => {
+    const now = Date.now();
+    if (document.visibilityState === 'visible') epVisibleMs += now - lastTick;
+    lastTick = now;
+
+    if (location.href !== pageUrl) { // сайт змінив сторінку без перезавантаження
+      pageUrl = location.href;
+      ep = null; resumeDone = false; ready = false; resumeTarget = 0; state = { tracked: false, watched: [], current: 0, total: 0 };
+      if (isTitlePage()) hello(); else render();
+      return;
+    }
+    if (!isTitlePage() || !ready) return;
+    const n = episodeFromPlayer();
+    if (n && n !== ep) onEpisodeChange(n);
+    else if (ep && epVisibleMs >= FALLBACK_MS && !state.watched.includes(ep)) markWatched(ep);
+    paintButtons(); // сайт перемальовує кнопки — повертаємо позначки
+  }, 1500);
+
+  if (isTitlePage()) hello();
+})();

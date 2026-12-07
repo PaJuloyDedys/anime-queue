@@ -1,0 +1,139 @@
+// Спільні функції для background, popup і дашборду.
+
+export const DEFAULT_SETTINGS = {
+  staleDays: 14,   // через скільки днів без дотику тайтл у «Дивлюсь» вважається «застиглим»
+  customSites: []  // свої аніме-сайти (домени) на додачу до вбудованого пулу
+};
+
+// Порядок важливий: так вони йдуть у вкладках інтерфейсу.
+export const STATUSES = {
+  watching: 'Дивлюсь',
+  paused: 'Відкладено',
+  planned: 'В планах',
+  done: 'Переглянуто',
+  dropped: 'Кинув'
+};
+
+export const DELETED = 'Видалені';
+
+export async function getState() {
+  const { items = [], settings = {}, progress = {} } = await chrome.storage.local.get(['items', 'settings', 'progress']);
+  for (const it of items) migrate(it);
+  return { items, progress, settings: { ...DEFAULT_SETTINGS, ...settings } };
+}
+
+// Старі записи мали лише лічильник episode — перетворюємо на список переглянутих серій.
+export function migrate(it) {
+  if (!Array.isArray(it.watched)) {
+    it.watched = [];
+    for (let i = 1; i <= (Number(it.episode) || 0); i++) it.watched.push(i);
+  }
+  if (typeof it.current !== 'number') it.current = 0;
+  it.episode = it.watched.length ? Math.max(...it.watched) : 0;
+  return it;
+}
+
+export function setWatched(it, list) {
+  it.watched = [...new Set(list.map(Number).filter(n => n > 0))].sort((a, b) => a - b);
+  it.episode = it.watched.length ? it.watched[it.watched.length - 1] : 0;
+  it.episodeAt = Date.now();
+}
+
+// Перша непереглянута серія.
+export function nextEpisode(it) {
+  const w = new Set(it.watched || []);
+  let n = 1;
+  while (w.has(n)) n++;
+  return it.total && n > it.total ? it.total : n;
+}
+
+// Звідки продовжувати: з поточної серії, якщо вона ще не переглянута, інакше — з першої непереглянутої.
+export function resumeEpisode(it) {
+  if (it.current && !(it.watched || []).includes(it.current)) return it.current;
+  return nextEpisode(it);
+}
+
+// Ключ для пошуку дублікатів: хост без www/old/m + шлях без кінцевого слеша.
+export function normUrl(u) {
+  try {
+    const x = new URL(u);
+    const host = x.hostname.replace(/^(www|old|m)\./, '');
+    return host + x.pathname.replace(/\/+$/, '');
+  } catch {
+    return u;
+  }
+}
+
+export function hostOf(u) {
+  try { return new URL(u).hostname.replace(/^(www|old|m)\./, ''); } catch { return ''; }
+}
+
+export function touched(it) {
+  return Math.max(it.addedAt || 0, it.lastOpenedAt || 0, it.lastClosedAt || 0, it.episodeAt || 0);
+}
+
+export function isStale(it, settings) {
+  if (it.status !== 'watching' || it.openTabId) return false;
+  return Date.now() - touched(it) > settings.staleDays * 86400000;
+}
+
+export function ago(ts) {
+  if (!ts) return '';
+  const s = Math.round((Date.now() - ts) / 1000);
+  if (s < 60) return 'щойно';
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} хв тому`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} год тому`;
+  const d = Math.round(h / 24);
+  if (d < 30) return `${d} дн тому`;
+  return `${Math.round(d / 30)} міс тому`;
+}
+
+export function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+export function send(msg) {
+  return chrome.runtime.sendMessage(msg).then(r => {
+    if (r && r.error) throw new Error(r.error);
+    return r;
+  });
+}
+
+// Смужка серій: кожна серія — окрема клітинка; для дуже довгих тайтлів — суцільна смуга.
+export function stripHtml(it, { interactive = false, max = 60 } = {}) {
+  const total = it.total || 0;
+  const w = new Set(it.watched || []);
+  if (total && total <= max) {
+    let cells = '';
+    for (let n = 1; n <= total; n++) {
+      const cls = w.has(n) ? 'on' : '';
+      const cur = n === it.current ? ' cur' : '';
+      cells += interactive
+        ? `<button class="pip ${cls}${cur}" data-ep="${n}" title="Серія ${n}" aria-label="Серія ${n}${w.has(n) ? ', переглянуто' : ''}"></button>`
+        : `<i class="pip ${cls}${cur}"></i>`;
+    }
+    return `<div class="strip" style="--n:${total}">${cells}</div>`;
+  }
+  const pct = total ? Math.min(100, Math.round(w.size / total * 100)) : 0;
+  return total
+    ? `<div class="bar"><i style="width:${pct}%"></i></div>`
+    : '';
+}
+
+export function progressText(it) {
+  const seen = (it.watched || []).length;
+  if (it.total) return `${seen} з ${it.total}`;
+  return seen ? `${seen} перегл.` : 'ще не почато';
+}
+
+export const ICONS = {
+  pause: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="4" width="3.2" height="12" rx="1"/><rect x="11.8" y="4" width="3.2" height="12" rx="1"/></svg>',
+  plan: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 3h9a1 1 0 0 1 1 1v13l-5.5-3.4L4.5 17V4a1 1 0 0 1 1-1z"/></svg>',
+  play: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4.2v11.6a.8.8 0 0 0 1.2.7l9.3-5.8a.8.8 0 0 0 0-1.4L7.2 3.5A.8.8 0 0 0 6 4.2z"/></svg>',
+  x: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5l9 9m0-9l-9 9" stroke-width="2" stroke-linecap="round" fill="none" stroke="currentColor"/></svg>',
+  check: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="currentColor"/></svg>',
+  trash: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 3.5h5l.6 1.5H16a.75.75 0 0 1 0 1.5h-.6l-.7 9.1A1.5 1.5 0 0 1 13.2 17H6.8a1.5 1.5 0 0 1-1.5-1.4l-.7-9.1H4a.75.75 0 0 1 0-1.5h2.9z"/></svg>',
+  grid: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/></svg>'
+};

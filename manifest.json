@@ -1,0 +1,84 @@
+{
+  "manifest_version": 3,
+  "name": "Аніме-черга",
+  "version": "1.2.0",
+  "description": "Ховай вкладки з аніме в чергу, продовжуй з потрібної серії, а переглянуті серії розширення запам'ятає саме.",
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "tabs",
+    "contextMenus",
+    "scripting",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "*://*.yummyani.me/*",
+    "*://*.yummyanime.me/*",
+    "*://*.yummyanime.tv/*",
+    "*://*.yummy-anime.ru/*",
+    "*://*.animego.org/*",
+    "*://*.animego.me/*",
+    "*://*.animego.online/*",
+    "*://*.animego.club/*",
+    "*://*.anilibria.tv/*",
+    "*://*.anilibria.top/*",
+    "*://*.aniliberty.top/*",
+    "*://*.jut.su/*",
+    "*://*.animevost.org/*",
+    "*://*.animevost.am/*",
+    "*://*.smotret-anime.com/*",
+    "*://*.smotret-anime.online/*",
+    "*://*.smotret-anime.app/*",
+    "*://*.anime365.ru/*",
+    "*://*.hianime.to/*",
+    "*://*.hianime.nz/*",
+    "*://*.hianime.sx/*",
+    "*://*.crunchyroll.com/*",
+    "*://*.shikimori.one/*",
+    "*://*.shikimori.me/*",
+    "*://*.shikimori.io/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "*://yummyani.me/*",
+        "*://*.yummyani.me/*",
+        "*://yummyanime.me/*",
+        "*://*.yummyanime.me/*",
+        "*://*.yummyanime.tv/*",
+        "*://*.yummy-anime.ru/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Аніме-черга",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png",
+      "48": "icons/48.png"
+    }
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "commands": {
+    "park-tab": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Сховати поточну вкладку в чергу"
+    }
+  }
+}

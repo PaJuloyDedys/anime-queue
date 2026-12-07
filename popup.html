@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="style.css">
+<style>
+  body { width: 400px; }
+  header { display: flex; align-items: center; padding: 14px 12px 10px 16px; }
+  header .wordmark { font-size: 15px; flex: 1; }
+
+  .now {
+    margin: 0 12px 12px; background: var(--surface); border-radius: 12px; padding: 12px;
+    box-shadow: var(--shadow); border: 1px solid var(--line);
+  }
+  .now .what { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; min-width: 0; }
+  .now .what img { width: 16px; height: 16px; flex: none; }
+  .now .what span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .now .what small { color: var(--muted); display: block; font-size: 12px; }
+  .now .btns { display: flex; gap: 6px; }
+  .now .btns .primary { flex: 1; }
+  .now .all { margin-top: 8px; width: 100%; font-size: 12.5px; }
+
+  .controls { padding: 0 12px 8px; display: grid; gap: 8px; }
+  .controls input { width: 100%; }
+
+  ul { list-style: none; margin: 0; padding: 0 6px 8px; max-height: 340px; overflow-y: auto; }
+  li {
+    display: flex; gap: 11px; align-items: center; padding: 8px 6px 8px 8px; border-radius: 10px; cursor: pointer;
+    position: relative;
+  }
+  li:hover, li:focus-within { background: var(--surface); }
+  li .info { flex: 1; min-width: 0; display: grid; gap: 5px; }
+  li .title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  li .meta { font-size: 12px; color: var(--muted); display: flex; gap: 10px; white-space: nowrap; }
+  li .acts { display: flex; gap: 0; opacity: 0; }
+  li:hover .acts, li:focus-within .acts { opacity: 1; }
+  .empty { padding: 26px 22px; color: var(--muted); text-align: center; line-height: 1.55; }
+  .empty b { color: var(--ink); font-weight: 600; }
+
+  footer { border-top: 1px solid var(--line); padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 12px; }
+  .seg .trash { flex: 0 0 auto; padding: 6px 10px; align-items: center; }
+  .seg .trash svg { width: 14px; height: 14px; fill: currentColor; }
+  kbd { font: inherit; font-size: 11.5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; background: var(--surface); }
+</style>
+</head>
+<body>
+  <header>
+    <span class="wordmark">Аніме-черга</span>
+    <button class="icon-btn" id="dash" title="Відкрити дашборд" aria-label="Відкрити дашборд"></button>
+  </header>
+
+  <section class="now" id="now" hidden>
+    <div class="what" id="what"></div>
+    <div class="btns">
+      <button class="primary" id="park" title="Зберегти в черзі й закрити вкладку">Сховати вкладку</button>
+      <button id="save" title="Зберегти в черзі, вкладка лишиться відкритою">Лише зберегти</button>
+    </div>
+    <button class="quiet all" id="parkAll" hidden></button>
+  </section>
+
+  <div class="controls">
+    <div class="seg" role="tablist" id="seg"></div>
+    <input id="q" type="search" placeholder="Пошук у списку" aria-label="Пошук у списку">
+  </div>
+  <ul id="list"></ul>
+
+  <footer>
+    <span><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> ховає вкладку</span>
+    <span id="total"></span>
+  </footer>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
