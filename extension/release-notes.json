@@ -1,13 +1,37 @@
 {
   "3.1.2": {
     "uk": [
-      "Сторінка перегляду: рівні кнопки серій на чіткій панелі під плеєром і сезонні частинки на фоні (у кінотеатрі вимикаються)."
+      "Велике оновлення 3.0–3.1 — ось усе, що змінилось.",
+      "Дивись аніме прямо в Tsuzuki — серії грають на власній сторінці з плеєрами YummyAnime: озвучка запам’ятовується, є «Пропустити опенінг», наступна серія вмикається сама, режим кінотеатру. Серії відмічаються автоматично, як на сайті.",
+      "Дивіться разом з друзями — кнопка «👥 Разом» створює кімнату: пауза, запуск, перемотування й зміна серії спільні для всіх. Запроси друга зі списку (прийде сповіщення з кнопкою «Приєднатися») або надішли йому код кімнати.",
+      "Усе під рукою під час перегляду — бічна панель із постером, списком, прогресом, датою наступної серії, усіма серіями й озвучками; під плеєром опис, жанри й рейтинг.",
+      "Один пошук для всього — поле пошуку в списках одразу шукає й на YummyAnime: знайдене можна відразу дивитись або додати в плани.",
+      "Нова сторінка «Знайти» — онгоінги, найкраще цього року й за весь час, фільтри за жанром і типом.",
+      "Попап бачить перегляд у Tsuzuki — картка «зараз дивлюсь», «Сховати вкладку» й «Лише зберегти» працюють і на сторінці перегляду.",
+      "Красивіше — сторінка перегляду світиться кольорами постера, плавні анімації, сезонні частинки на фоні.",
+      "Налаштування — де відкривати серії (у Tsuzuki чи на YummyAnime) і чи показувати сповіщення про запрошення."
     ],
     "en": [
-      "Watch page: even episode buttons on a clear bar under the player, and the season's particles in the background (off in theater mode)."
+      "Big update 3.0–3.1 — here is everything that changed.",
+      "Watch anime right in Tsuzuki — episodes play on Tsuzuki’s own page with YummyAnime’s players: your dub is remembered, there’s Skip opening, the next episode starts by itself, theater mode. Episodes are marked automatically, just like on the site.",
+      "Watch together with friends — “👥 Together” creates a room: pause, play, seeking and switching episodes are shared by everyone. Invite a friend from your list (they get a notification with Join) or send them the room code.",
+      "Everything at hand while watching — a side panel with the poster, list, progress, next air date, all episodes and dubs; the description, genres and rating under the player.",
+      "One search for everything — the list search also searches YummyAnime: watch what you find right away or add it to your plans.",
+      "New Find page — ongoing titles, the best of this year and of all time, with genre and type filters.",
+      "The popup sees what you watch in Tsuzuki — the “now watching” card, Park tab and Just save work on the watch page too.",
+      "Prettier — the watch page glows in the poster’s colours, smooth animations, the season’s particles in the background.",
+      "Settings — where episodes open (in Tsuzuki or on YummyAnime) and whether to show invite notifications."
     ],
     "ru": [
-      "Страница просмотра: ровные кнопки серий на чёткой панели под плеером и сезонные частицы на фоне (в кинотеатре выключаются)."
+      "Большое обновление 3.0–3.1 — вот всё, что изменилось.",
+      "Смотри аниме прямо в Tsuzuki — серии играют на собственной странице с плеерами YummyAnime: озвучка запоминается, есть «Пропустить опенинг», следующая серия включается сама, режим кинотеатра. Серии отмечаются автоматически, как на сайте.",
+      "Смотрите вместе с друзьями — кнопка «👥 Вместе» создаёт комнату: пауза, запуск, перемотка и смена серии общие для всех. Пригласи друга из списка (придёт уведомление с кнопкой «Присоединиться») или отправь ему код комнаты.",
+      "Всё под рукой во время просмотра — боковая панель с постером, списком, прогрессом, датой следующей серии, всеми сериями и озвучками; под плеером описание, жанры и рейтинг.",
+      "Один поиск для всего — поле поиска в списках сразу ищет и на YummyAnime: найденное можно сразу смотреть или добавить в планы.",
+      "Новая страница «Найти» — онгоинги, лучшее этого года и за всё время, фильтры по жанру и типу.",
+      "Попап видит просмотр в Tsuzuki — карточка «сейчас смотрю», «Убрать вкладку» и «Только сохранить» работают и на странице просмотра.",
+      "Красивее — страница просмотра светится цветами постера, плавные анимации, сезонные частицы на фоне.",
+      "Настройки — где открывать серии (в Tsuzuki или на YummyAnime) и показывать ли уведомления о приглашениях."
     ]
   },
   "3.1.1": {

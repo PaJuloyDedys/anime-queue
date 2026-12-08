@@ -3,7 +3,9 @@ import { esc, send } from './store.mjs';
 import { t, getLang } from './i18n.mjs';
 
 const pick = notes => (notes && (notes[getLang()] || notes.en || notes.uk)) || [];
-const list = notes => `<ul>${pick(notes).map(n => `<li>${esc(n)}</li>`).join('')}</ul>`;
+// "Headline — details": the headline is bold (older versions show the same text plainly).
+const item = n => { const i = n.indexOf(' — '); return i > 0 && i < 60 ? `<b>${esc(n.slice(0, i))}</b> — ${esc(n.slice(i + 3))}` : esc(n); };
+const list = notes => `<ul>${pick(notes).map(n => `<li>${item(n)}</li>`).join('')}</ul>`;
 
 // Returns true when something was shown.
 // updater: dashboard passes { run(url, version, onStep) } for the one-click update;
