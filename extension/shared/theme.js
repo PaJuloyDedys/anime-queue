@@ -7,8 +7,36 @@ export const THEMES = {
   auto: t('Авто'),      // YummyAnime unless most titles come from other sites
   classic: t('Класична'),
   yummy: 'YummyAnime',
-  violet: t('Фіолетова')
+  violet: t('Фіолетова'),
+  custom: t('Своя')
 };
+
+// "Own" theme (2.11): the user's accent colour, plain or accent-tinted background, light or dark
+// side bar; optionally applied to YummyAnime too (content.js recolours the site's CSS variables).
+export const CUSTOM_DEFAULT = { accent: '#d9363e', bg: 'plain', side: 'dark', yummy: true };
+export const ACCENT_PRESETS = ['#d9363e', '#e8457a', '#7c3aed', '#3442c4', '#1f8fd6', '#13a07f', '#e07b1f', '#2e2e2e'];
+export function customOf(settings = {}) {
+  const c = { ...CUSTOM_DEFAULT, ...(settings.custom || {}) };
+  if (!/^#[0-9a-f]{6}$/i.test(c.accent)) c.accent = CUSTOM_DEFAULT.accent;
+  return c;
+}
+// Readable text on the accent: dark for light colours (yellow, mint), white otherwise.
+export function inkOn(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  return .2126 * r + .7152 * g + .0722 * b > .42 ? '#151515' : '#ffffff';
+}
+function applyCustom(r, theme, settings) {
+  if (theme === 'custom') {
+    const c = customOf(settings);
+    r.style.setProperty('--c-accent', c.accent);
+    r.style.setProperty('--c-ink', inkOn(c.accent));
+    r.dataset.cbg = c.bg; r.dataset.cside = c.side;
+    return { accent: c.accent, ink: inkOn(c.accent), bg: c.bg, side: c.side };
+  }
+  r.style.removeProperty('--c-accent'); r.style.removeProperty('--c-ink');
+  delete r.dataset.cbg; delete r.dataset.cside;
+  return null;
+}
 export const MODES = { system: t('Як у системі'), light: t('Світлий'), dark: t('Темний') };
 export const SEASONS = { auto: t('Авто за датою'), winter: t('Зима'), spring: t('Весна'), summer: t('Літо'), autumn: t('Осінь'), off: t('Вимкнено') };
 export const SEASON_NAMES = { winter: t('зима'), spring: t('весна'), summer: t('літо'), autumn: t('осінь') };
@@ -64,6 +92,13 @@ export function paintBrand(deco) {
   drawIcon(c.getContext('2d'), 48, { deco });
   const url = c.toDataURL();
   imgs.forEach(i => { i.src = url; });
+  // The tab's own icon gets the same mark (dashboard).
+  const fav = document.querySelector('link[rel="icon"]');
+  if (fav) {
+    const f = document.createElement('canvas'); f.width = f.height = 32;
+    drawIcon(f.getContext('2d'), 32, { deco });
+    fav.href = deco ? f.toDataURL() : '../assets/icons/32.png';
+  }
 }
 
 // Falling particles: the season's, or a holiday's own (snow for New Year).
@@ -82,8 +117,9 @@ export function applyTheme(settings, items) {
   r.dataset.motion = settings.motion === false ? 'off' : 'on';
   r.dataset.season = tintOf(settings) || '';
   r.dataset.holiday = holidayOf(settings) || '';
+  const custom = applyCustom(r, r.dataset.theme, settings);
   paintBrand(settings.seasonIcon === false ? null : r.dataset.season);
-  try { localStorage.setItem('aq-theme', JSON.stringify({ theme: r.dataset.theme, mode: r.dataset.mode, motion: r.dataset.motion, season: r.dataset.season, holiday: r.dataset.holiday })); } catch {}
+  try { localStorage.setItem('aq-theme', JSON.stringify({ theme: r.dataset.theme, mode: r.dataset.mode, motion: r.dataset.motion, season: r.dataset.season, holiday: r.dataset.holiday, custom })); } catch {}
 }
 
 // ---------- seasonal particles (drawn behind the content) ----------

@@ -717,5 +717,19 @@ export default {
  "серії з «Дивлюсь»": "episodes from “Watching”",
  "Увесь розклад": "Full schedule",
  "Підсумки року": "Year recap",
- "Пункт «Підсумки» в меню зліва з грудня по січень.": "The “Recap” item in the left menu from December to January."
+ "Пункт «Підсумки» в меню зліва з грудня по січень.": "The “Recap” item in the left menu from December to January.",
+ "Своя": "Custom",
+ "Колір": "Colour",
+ "Кнопки, позначки й акценти.": "Buttons, marks and highlights.",
+ "Свій колір": "Pick a colour",
+ "Фон": "Background",
+ "Нейтральний сірий або з відтінком твого кольору.": "Neutral grey or tinted with your colour.",
+ "Нейтральний": "Neutral",
+ "З відтінком": "Tinted",
+ "Бічна панель": "Side bar",
+ "Світла, як сторінка, або темна, як на YummyAnime.": "Light like the page, or dark like on YummyAnime.",
+ "Світла": "Light",
+ "Темна": "Dark",
+ "Тема на YummyAnime": "Theme on YummyAnime",
+ "Перефарбувати сам сайт у твій колір (і фон, якщо вибрано відтінок). Світлий чи темний режим лишається, як на сайті.": "Recolour the site itself in your colour (and its background if tinted). Light or dark mode stays as set on the site."
 };

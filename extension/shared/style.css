@@ -229,6 +229,46 @@ button.pip.on:hover { filter: brightness(1.15); }
 .upd .upd-hint { margin: 8px 0 0; color: var(--muted); font-size: 12.5px; }
 .upd a.quiet { color: var(--muted); font-size: 12.5px; text-decoration: underline; }
 
+/* ---------- Own theme (2.11) ----------
+   theme.js sets --c-accent / --c-ink inline and data-cbg (plain | tinted), data-cside (light | dark).
+   Neutral greys as the base; "tinted" mixes a little of the accent into paper, surface and lines. */
+:root[data-theme="custom"] {
+  --c-paper: #ececee; --c-surface: #ffffff; --c-line: #dadade; --c-mix: 100%; --c-mix-s: 100%;
+  --ink: #222226; --muted: #6c6c76; --pip: #d8d8de;
+  --accent-ink: var(--c-ink); --accent-base: var(--c-accent);
+  --accent-soft-base: color-mix(in oklab, var(--c-accent) 15%, #ffffff);
+  --live: #1f9d55; --new: var(--c-accent);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 4px 14px rgba(0, 0, 0, .07);
+  --side-bg: transparent; --side-ink: var(--ink); --side-muted: var(--muted); --side-line: var(--line);
+  --side-surface: var(--surface); --side-active-bg: var(--accent); --side-active-ink: var(--accent-ink); --side-count: var(--accent);
+  --particle: 160, 165, 180;
+  color-scheme: light;
+}
+:root[data-theme="custom"][data-mode="dark"] {
+  --c-paper: #151518; --c-surface: #1f1f24; --c-line: #303037;
+  --ink: #ececf1; --muted: #9e9ea9; --pip: #35353d;
+  --accent-soft-base: color-mix(in oklab, var(--c-accent) 26%, #1f1f24);
+  --shadow: none; --particle: 225, 225, 235; color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="custom"]:not([data-mode="light"]):not([data-mode="dark"]) {
+    --c-paper: #151518; --c-surface: #1f1f24; --c-line: #303037;
+    --ink: #ececf1; --muted: #9e9ea9; --pip: #35353d;
+    --accent-soft-base: color-mix(in oklab, var(--c-accent) 26%, #1f1f24);
+    --shadow: none; --particle: 225, 225, 235; color-scheme: dark;
+  }
+}
+:root[data-theme="custom"][data-cbg="tinted"] { --c-mix: 90%; --c-mix-s: 96%; }
+:root[data-theme="custom"] {
+  --paper: color-mix(in oklab, var(--c-paper) var(--c-mix), var(--c-accent));
+  --surface: color-mix(in oklab, var(--c-surface) var(--c-mix-s), var(--c-accent));
+  --line: color-mix(in oklab, var(--c-line) var(--c-mix), var(--c-accent));
+}
+:root[data-theme="custom"][data-cside="dark"] {
+  --side-bg: color-mix(in oklab, #2c2c31 var(--c-mix), var(--c-accent)); --side-ink: #f1f1f4; --side-muted: #a9a9b2; --side-line: #44444b;
+  --side-surface: #3a3a40; --side-count: #ffffff;
+}
+
 /* ---------- seasons & holidays (2.9) ----------
    data-season on <html> = winter|spring|summer|autumn|newyear|valentine|halloween|birthday.
    The theme's accent is blended with the season's colour so buttons, chips and links shift too. */
@@ -241,14 +281,14 @@ button.pip.on:hover { filter: brightness(1.15); }
 :root[data-season="valentine"] { --season: #e8457a; }
 :root[data-season="halloween"] { --season: #f07a12; }
 :root[data-season="birthday"]  { --season: #8b5cf6; }
-:root[data-season]:not([data-season=""]) {
+:root[data-season]:not([data-season=""]):not([data-theme="custom"]) {
   /* oklch keeps the colour vivid while the hue moves toward the season (oklab would grey it out) */
   --accent: color-mix(in oklch, var(--accent-base) 78%, var(--season));
   --accent-soft: color-mix(in oklab, var(--accent-soft-base) 70%, var(--season) 30%);
 }
-:root[data-holiday]:not([data-holiday=""]) { --accent: color-mix(in oklch, var(--accent-base) 55%, var(--season)); }
+:root[data-holiday]:not([data-holiday=""]):not([data-theme="custom"]) { --accent: color-mix(in oklch, var(--accent-base) 55%, var(--season)); }
 :root[data-theme="yummy"][data-season]:not([data-season=""]) { --side-active-bg: color-mix(in oklch, #ff6666 78%, var(--season)); }
-:root[data-mode="dark"][data-season]:not([data-season=""]) {
+:root[data-mode="dark"][data-season]:not([data-season=""]):not([data-theme="custom"]) {
   --accent-soft: color-mix(in oklab, var(--accent-soft-base) 78%, var(--season) 22%);
 }
 
@@ -261,3 +301,48 @@ button.pip.on:hover { filter: brightness(1.15); }
 @keyframes bulb { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 :root[data-motion="off"] .garland .bulb { animation: none; }
 @media (prefers-reduced-motion: reduce) { .garland .bulb { animation: none; } }
+
+/* ---------- holiday logo and name (2.11) ----------
+   The wordmark (sidebar, popup) dresses up for holidays: a gradient name, a garland of
+   chasing lights for New Year, and a living ticket (snow, heartbeat, pumpkin glow, bounce). */
+.wordmark { position: relative; --wm-img: 32px; }
+.wordmark .wm { display: inline-block; }
+.wordmark img { transform-origin: 50% 70%; }
+:root[data-holiday="newyear"] .wm, :root[data-holiday="valentine"] .wm, :root[data-holiday="halloween"] .wm, :root[data-holiday="birthday"] .wm {
+  -webkit-background-clip: text; background-clip: text; color: transparent; background-size: 220% 100%;
+  animation: wmShift 9s linear infinite;
+}
+:root[data-holiday="newyear"] .wm { background-image: linear-gradient(90deg, #e8484d, #e9a21b, #2fae62, #3b8bea, #e8484d); }
+:root[data-holiday="valentine"] .wm { background-image: linear-gradient(90deg, #ff5d8f, #ff9ec0, #e8457a, #ff5d8f); }
+:root[data-holiday="halloween"] .wm { background-image: linear-gradient(90deg, #ff8a1f, #b65cff, #ff8a1f); }
+:root[data-holiday="birthday"] .wm { background-image: linear-gradient(90deg, #ff5d5d, #ffb21f, #3fcf6a, #3fa7ff, #a35cff, #ff5d5d); }
+@keyframes wmShift { to { background-position: 220% 0; } }
+
+/* New Year: chasing lights under the name */
+:root[data-holiday="newyear"] .wordmark::after {
+  content: ''; position: absolute; left: var(--wm-img); right: 0; bottom: -8px; height: 7px; pointer-events: none;
+  background: radial-gradient(circle at 3.5px 3.5px, #ffd23f 2.4px, transparent 2.9px) 0 0 / 18px 7px repeat-x,
+              radial-gradient(circle at 3.5px 3.5px, #ff5d5d 2.4px, transparent 2.9px) 6px 0 / 18px 7px repeat-x,
+              radial-gradient(circle at 3.5px 3.5px, #4fd18b 2.4px, transparent 2.9px) 12px 0 / 18px 7px repeat-x;
+  animation: wmLights 1.8s steps(3) infinite;
+}
+@keyframes wmLights { to { background-position: 18px 0, 24px 0, 30px 0; } }
+
+/* New Year and winter: snow over the ticket */
+:root[data-holiday="newyear"] .wordmark::before, :root[data-season="winter"]:not([data-holiday]) .wordmark::before,
+:root[data-season="winter"][data-holiday=""] .wordmark::before {
+  content: ''; position: absolute; left: calc(var(--wm-img-x, 0px) - 4px); top: -5px; width: 32px; height: 36px; pointer-events: none;
+  background: radial-gradient(circle, #fff 1.2px, transparent 1.7px) 2px 0 / 11px 13px,
+              radial-gradient(circle, rgba(255,255,255,.85) 1px, transparent 1.5px) 7px 5px / 9px 11px;
+  animation: wmSnow 3.2s linear infinite; opacity: .9;
+  -webkit-mask: linear-gradient(transparent, #000 20%, #000 75%, transparent); mask: linear-gradient(transparent, #000 20%, #000 75%, transparent);
+}
+@keyframes wmSnow { to { background-position: 2px 26px, 7px 27px; } }
+:root[data-holiday="valentine"] .wordmark img { animation: wmBeat 2.4s ease-in-out infinite; }
+@keyframes wmBeat { 0%, 40%, 100% { transform: scale(1); } 10% { transform: scale(1.16); } 20% { transform: scale(1); } 30% { transform: scale(1.1); } }
+:root[data-holiday="halloween"] .wordmark img { animation: wmGlow 3s ease-in-out infinite; }
+@keyframes wmGlow { 0%, 100% { filter: drop-shadow(0 0 2px rgba(255, 138, 31, .5)); } 45% { filter: drop-shadow(0 0 8px rgba(255, 138, 31, .95)); } 50% { filter: drop-shadow(0 0 3px rgba(182, 92, 255, .8)); } 55% { filter: drop-shadow(0 0 9px rgba(255, 138, 31, .95)); } }
+:root[data-holiday="birthday"] .wordmark img { animation: wmBounce 2.2s cubic-bezier(.3, .7, .3, 1) infinite; }
+@keyframes wmBounce { 0%, 60%, 100% { transform: translateY(0) rotate(0); } 20% { transform: translateY(-4px) rotate(-8deg); } 40% { transform: translateY(0) rotate(6deg); } }
+:root[data-motion="off"] .wordmark *, :root[data-motion="off"] .wordmark::before, :root[data-motion="off"] .wordmark::after { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .wordmark *, .wordmark::before, .wordmark::after { animation: none !important; } }

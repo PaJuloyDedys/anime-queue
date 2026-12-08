@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.10.1-d9363e">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.11.0-d9363e">
   <img alt="Chrome MV3" src="https://img.shields.io/badge/Chrome-MV3-4285f4">
   <img alt="Languages" src="https://img.shields.io/badge/UI-en%20%7C%20uk%20%7C%20ru-555">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-2fa868">
@@ -20,7 +20,7 @@
 
 Close a title tab and it lands in *Watching*. Watch an episode on YummyAnime and it is ticked off. A new episode airs and a quiet bell tells you. Built around [YummyAnime](https://yummyani.me), with basic support for other anime sites.
 
-Current version: **2.10.1**.
+Current version: **2.11.0**.
 
 <p align="center"><img src="docs/screenshots/dashboard.png" alt="Dashboard overview: continue watching, ongoing schedule, stats" width="820"></p>
 
@@ -51,7 +51,7 @@ Current version: **2.10.1**.
 - **Notifications.** A quiet bell for new episodes, new franchise entries and finished ongoings; episode alerts clear themselves once you watch.
 - **Search.** Find titles on YummyAnime right from the popup and add them to a list.
 - **Your score.** Rate completed or dropped titles 1-10 with a short review.
-- **Themes, seasons and holidays.** Auto, Classic, YummyAnime and Violet themes with light and dark modes. The season tints the colours and puts a snow cap, petal, sun or leaf on the ticket icon; New Year, Valentine's Day, Halloween and your birthday get their own look.
+- **Themes, seasons and holidays.** Auto, Classic, YummyAnime, Violet and your own (any accent colour, tinted background, light or dark side bar, optionally applied to YummyAnime too), with light and dark modes. The season tints the colours and puts a snow cap, petal, sun or leaf on the ticket icon; New Year, Valentine's Day, Halloween and your birthday get their own look.
 - **Backups.** Daily automatic snapshots (last 10 kept), restore in one click, JSON export and import.
 - **Several accounts.** Remember accounts on this browser and switch between them in one click.
 - **18+ section.** Titles from adult sites can live in their own tab, and friends never see them.

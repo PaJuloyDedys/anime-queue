@@ -30,7 +30,31 @@
   };
   let lang = 'en';
   const tr = (k, v = {}) => (L[lang] || L.en)[k].replace(/\{(\w)\}/g, (_, x) => v[x] ?? '');
-  try { chrome.storage.local.get('settings').then(r => { lang = r.settings?.lang || 'en'; render(); }); } catch {}
+  try { chrome.storage.local.get('settings').then(r => { lang = r.settings?.lang || 'en'; render(); themeSite(r.settings); }); } catch {}
+  try { chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch.settings) themeSite(ch.settings.newValue); }); } catch {}
+
+  // "Own" theme on YummyAnime (2.11): the site keeps its colours in CSS variables on
+  // :root / body[data-theme]; override the accent (and backgrounds when "tinted") with a more specific rule.
+  function themeSite(settings) {
+    const c = settings?.custom || {};
+    const on = settings?.theme === 'custom' && c.yummy !== false && /^#[0-9a-f]{6}$/i.test(c.accent || '');
+    let el = document.getElementById('tsuzuki-theme');
+    if (!on) { el?.remove(); return; }
+    const a = c.accent, mix = (base, pct) => `color-mix(in oklab, ${base} ${pct}%, ${a})`;
+    const tint = c.bg === 'tinted' ? {
+      light: { '--background-first': mix('#fff', 97), '--background-second': mix('#f5f5f5', 94), '--background-third': mix('#ececec', 93),
+               '--background-fourth': mix('#e2e2e2', 91), '--background-fifth': mix('#ccc', 90), '--border-first': mix('#e2e2e2', 90), '--border-second': mix('#ccc', 90) },
+      dark: { '--background-first': mix('#333', 92), '--background-second': mix('#2c2c2c', 92), '--background-third': mix('#292929', 92),
+              '--background-fourth': mix('#222', 92), '--background-fifth': mix('#4b4b4b', 90), '--border-first': mix('#444', 90), '--border-second': mix('#4b4b4b', 90) }
+    } : { light: {}, dark: {} };
+    const decl = o => Object.entries(o).map(([k, v]) => `${k}: ${v} !important;`).join(' ');
+    const accent = { '--main-red': a, '--main-red-hover': `color-mix(in oklab, ${a} 88%, #000)` };
+    // body has data-theme only after the user picks a mode on the site; !important beats its rules.
+    const css = `html body { ${decl(accent)} ${decl(tint.light)} }
+html body[data-theme="dark"] { ${decl(tint.dark)} }`;
+    if (!el) { el = document.createElement('style'); el.id = 'tsuzuki-theme'; document.documentElement.append(el); }
+    el.textContent = css;
+  }
 
   const isTitlePage = () => /\/catalog\/item\//.test(location.pathname);
 

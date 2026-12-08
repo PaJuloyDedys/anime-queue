@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.11.0 - 2026-12-08
+- Own theme ("Custom" in Settings → Appearance → Theme): pick the accent (8 presets or any colour), a neutral or accent-tinted background, a light or dark side bar. Neutral grey base for light and dark modes; text on the accent switches to dark for light colours. Seasonal and holiday tints leave a custom accent alone.
+- The same theme on YummyAnime (switch "Theme on YummyAnime", on by default): `content.js` overrides the site's CSS variables (`--main-red`, and the backgrounds and borders when tinted) with an `!important` rule; the site's own light/dark mode stays.
+- Holidays dress up the name and logo: a gradient "Tsuzuki" (New Year, Valentine's, Halloween, birthday), chasing lights under it for New Year, snow over the ticket in winter and at New Year, a heartbeat, a pumpkin glow and a bounce. The dashboard's tab icon gets the seasonal or holiday mark too. Animations stop when Animations are off or the system asks for reduced motion.
+
 ## 2.10.1 - 2026-12-08
 - Year recap lives only in the sidebar: the Overview banner is gone. Settings → Appearance → *Year recap* hides the sidebar item too (`settings.recap`).
 

@@ -9,7 +9,7 @@ import {
   newEpisodes, untilText, hoursText, ICONS,
   loaderHtml
 } from '../shared/store.js';
-import { THEMES, MODES, SEASONS, SEASON_NAMES, HOLIDAY_NAMES, holidayOf, applyTheme, resolveTheme, resolveSeason, seasonOf, startSeason, recolorSeason } from '../shared/theme.js';
+import { CUSTOM_DEFAULT, ACCENT_PRESETS, customOf, THEMES, MODES, SEASONS, SEASON_NAMES, HOLIDAY_NAMES, holidayOf, applyTheme, resolveTheme, resolveSeason, seasonOf, startSeason, recolorSeason } from '../shared/theme.js';
 import { t, plural, setLang, getLang, translateDom, locale, LANGS } from '../shared/i18n.js';
 import { D } from './ctx.js';
 import { loadPerf, qaClick } from './admin-view.js';
@@ -69,7 +69,8 @@ export async function renderSettings(box) {
       <div class="row"><div><b>${t('Мова')}</b><p>Language / Мова / Язык</p></div>${seg('lang', LANGS, s.lang || 'en')}</div>
       <div class="row"><div><b>${t('Тема')}</b><p>${t('«Авто» бере тему сайту, з якого більшість твоїх тайтлів. Зараз:')} ${esc(THEMES[resolved])}.</p></div>
         <div class="swatches" data-set="theme">${Object.entries(THEMES).map(([k, v]) =>
-          `<button class="swatch sw-${k}" data-v="${k}" aria-pressed="${k === (s.theme || 'auto')}"><i></i>${v}</button>`).join('')}</div></div>
+          `<button class="swatch sw-${k}" data-v="${k}" aria-pressed="${k === (s.theme || 'auto')}"><i${k === 'custom' ? ` style="--cc:${customOf(s).accent}"` : ''}></i>${v}</button>`).join('')}</div></div>
+      ${s.theme === 'custom' ? customRows(customOf(s)) : ''}
       <div class="row"><div><b>${t('Режим')}</b><p>${t('Світлий, темний або як у системі.')}</p></div>${seg('mode', MODES, s.mode || 'system')}</div>
       <div class="row"><div><b>${t('Сезонне оформлення')}</b><p>${t('Сніг, сакура, світлячки чи листя на фоні. «Авто» змінює сезон за датою, зараз')} ${SEASON_NAMES[seasonOf()]}.</p></div>${seg('season', SEASONS, s.season || 'auto')}</div>
       <div class="row"><div><b>${t('Сезонна іконка')}</b><p>${t('Сніжна шапка, пелюстка, сонце чи листок на квитку в панелі браузера.')}</p></div>
@@ -86,6 +87,23 @@ export async function renderSettings(box) {
     </div>
   </div>`;
 }
+
+// "Own" theme controls (2.11): accent, background, side bar, YummyAnime.
+function customRows(c) {
+  const opt = (key, v, label) => `<button role="radio" data-cset="${key}" data-v="${v}" aria-checked="${c[key] === v}">${label}</button>`;
+  return `<div class="custom-theme">
+    <div class="row"><div><b>${t('Колір')}</b><p>${t('Кнопки, позначки й акценти.')}</p></div>
+      <div class="accents">${ACCENT_PRESETS.map(a => `<button class="acc" data-accent="${a}" style="--a:${a}" aria-pressed="${a.toLowerCase() === c.accent.toLowerCase()}" aria-label="${a}"></button>`).join('')}
+        <label class="acc pick" title="${t('Свій колір')}"><input type="color" id="cAccent" value="${c.accent}"><span>+</span></label></div></div>
+    <div class="row"><div><b>${t('Фон')}</b><p>${t('Нейтральний сірий або з відтінком твого кольору.')}</p></div>
+      <div class="segset" role="radiogroup">${opt('bg', 'plain', t('Нейтральний'))}${opt('bg', 'tinted', t('З відтінком'))}</div></div>
+    <div class="row"><div><b>${t('Бічна панель')}</b><p>${t('Світла, як сторінка, або темна, як на YummyAnime.')}</p></div>
+      <div class="segset" role="radiogroup">${opt('side', 'light', t('Світла'))}${opt('side', 'dark', t('Темна'))}</div></div>
+    <div class="row"><div><b>${t('Тема на YummyAnime')}</b><p>${t('Перефарбувати сам сайт у твій колір (і фон, якщо вибрано відтінок). Світлий чи темний режим лишається, як на сайті.')}</p></div>
+      <label class="switch"><input type="checkbox" id="cYummy" ${c.yummy !== false ? 'checked' : ''}><span></span></label></div>
+  </div>`;
+}
+const saveCustom = patch => send({ type: 'settings', settings: { custom: { ...customOf(D.state.settings), ...patch } } });
 
 function birthdayPicker(v = '') {
   const [m, d] = (v || '-').split('-');
@@ -271,6 +289,8 @@ export async function onSettingsClick(e) {
     await send({ type: 'settings', settings: { [set]: b.dataset.v } });
     return;
   }
+  if (b.dataset.accent) return saveCustom({ accent: b.dataset.accent });
+  if (b.dataset.cset) return saveCustom({ [b.dataset.cset]: b.dataset.v });
   if (b.dataset.switch) return switchTo(b.dataset.switch, b);
   if (b.id === 'addAccount') {
     const r = await send({ type: 'park-account', force: b.dataset.force === '1' });
@@ -412,6 +432,8 @@ $('content').addEventListener('change', async e => {
     return;
   }
   if (el.id === 'motion') await send({ type: 'settings', settings: { motion: el.checked } });
+  if (el.id === 'cAccent') return saveCustom({ accent: el.value });
+  if (el.id === 'cYummy') return saveCustom({ yummy: el.checked });
   if (el.id === 'recapNav') await send({ type: 'settings', settings: { recap: el.checked } });
   if (el.id === 'holidays') await send({ type: 'settings', settings: { holidays: el.checked } });
   if (el.id === 'seasonIcon') await send({ type: 'settings', settings: { seasonIcon: el.checked } });

@@ -9,4 +9,9 @@
   r.dataset.motion = t?.motion || 'on';
   r.dataset.season = t?.season || '';
   r.dataset.holiday = t?.holiday || '';
+  if (t?.custom) {
+    r.style.setProperty('--c-accent', t.custom.accent);
+    r.style.setProperty('--c-ink', t.custom.ink);
+    r.dataset.cbg = t.custom.bg; r.dataset.cside = t.custom.side;
+  }
 })();

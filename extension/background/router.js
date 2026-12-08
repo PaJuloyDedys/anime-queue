@@ -93,12 +93,19 @@ export async function handle(msg, sender) {
       if (!Array.isArray(next.adultSites)) next.adultSites = [];
       next.adultSites = next.adultSites.filter(h => next.customSites.includes(h));
       next.adult = !!next.adult;
-      if (!['auto', 'classic', 'yummy', 'violet'].includes(next.theme)) next.theme = 'auto';
+      if (!['auto', 'classic', 'yummy', 'violet', 'custom'].includes(next.theme)) next.theme = 'auto';
       if (!['system', 'light', 'dark'].includes(next.mode)) next.mode = 'system';
       if (!['auto', 'winter', 'spring', 'summer', 'autumn', 'off'].includes(next.season)) next.season = 'auto';
       next.motion = next.motion !== false;
       next.holidays = next.holidays !== false;
       next.recap = next.recap !== false;
+      if (next.custom) {
+        const c = next.custom;
+        next.custom = {
+          accent: /^#[0-9a-f]{6}$/i.test(c.accent || '') ? c.accent.toLowerCase() : '#d9363e',
+          bg: c.bg === 'tinted' ? 'tinted' : 'plain', side: c.side === 'light' ? 'light' : 'dark', yummy: c.yummy !== false
+        };
+      }
       next.seasonIcon = next.seasonIcon !== false;
       if (!/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(next.birthday || '')) next.birthday = '';
       await chrome.storage.local.set({ settings: next });
