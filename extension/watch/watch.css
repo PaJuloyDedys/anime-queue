@@ -76,3 +76,65 @@ body.theater .card { background: #121216; border-color: #24242b; }
 body.theater .wctl button:not(.primary):not([aria-pressed="true"]), body.theater .eps button:not([aria-current="true"]):not(.seen), body.theater .dubs button:not([aria-pressed="true"]), body.theater #status { background: #1b1b20; color: #ddd; border-color: #2a2a31; }
 @media (max-width: 980px) { .wgrid { grid-template-columns: 1fr; } .wside { position: static; max-height: none; } }
 @media (max-width: 720px) { .wtop { padding: 8px 10px; } .wgrid { padding: 0 10px 30px; } .linkbtn { display: none; } }
+
+/* ---------- 3.0.2: ambient light and motion ---------- */
+/* The poster, blurred, lights the page margins and glows behind the player (like an ambient mode).
+   It only fades in once the poster has loaded; theater mode dims it. */
+.ambient { position: fixed; inset: -12vh -8vw; z-index: -1; pointer-events: none; background: center / cover no-repeat;
+  filter: blur(90px) saturate(1.35); opacity: 0; transition: opacity 1.2s ease;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 45%, transparent 92%); mask-image: linear-gradient(to bottom, #000 0%, #000 45%, transparent 92%); }
+.ambient.on { opacity: .5; }
+:root[data-mode="dark"] .ambient.on, body.theater .ambient.on { opacity: .3; }
+@media (prefers-color-scheme: dark) { :root:not([data-mode="light"]) .ambient.on { opacity: .3; } }
+.wplayer { position: relative; }
+.glow { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; pointer-events: none;
+  background: center / cover no-repeat; filter: blur(46px) saturate(1.5); opacity: 0; transform: scale(1.04); transition: opacity 1.2s ease; }
+.glow.on { opacity: .75; animation: wBreathe 14s ease-in-out infinite alternate; }
+body.theater .glow { display: none; }
+.stage { box-shadow: 0 18px 50px -18px rgba(0, 0, 0, .45); }
+@keyframes wBreathe { from { transform: scale(1.03); opacity: .65; } to { transform: scale(1.09); opacity: .85; } }
+
+/* Cards let the light through a little */
+.wside .card { background: color-mix(in srgb, var(--surface) 84%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); }
+
+/* Entrance: one sequence on load — the player settles in, the panel's cards follow one by one */
+.stage { animation: wIn .55s cubic-bezier(.2, .8, .2, 1) both; }
+.wctl, .about { animation: wFade .5s .18s ease both; }
+.wside > .card { animation: wSlide .5s cubic-bezier(.2, .8, .2, 1) both; }
+.wside > .card:nth-child(1) { animation-delay: .1s; }
+.wside > .card:nth-child(2) { animation-delay: .17s; }
+.wside > .card:nth-child(3) { animation-delay: .24s; }
+.wside > .card:nth-child(4) { animation-delay: .31s; }
+@keyframes wIn { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+@keyframes wFade { from { opacity: 0; transform: translateY(6px); } }
+@keyframes wSlide { from { opacity: 0; transform: translateX(16px); } }
+
+/* Switching episode or dub: the new player fades in; the label slides */
+.stage iframe { opacity: 0; transition: opacity .45s ease; }
+.stage iframe.ready { opacity: 1; }
+.eplab.swap { animation: wSwap .35s cubic-bezier(.2, .8, .2, 1); }
+@keyframes wSwap { from { opacity: 0; transform: translateX(-8px); } }
+.eps button, .dubs button { transition: background-color .25s ease, color .25s ease, border-color .25s ease, transform .15s ease; }
+.eps button:active, .dubs button:active { transform: scale(.94); }
+.eps button.now { animation: wNow .45s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes wNow { from { transform: scale(.82); } }
+
+/* Progress: the bar fills smoothly; a newly watched episode pops */
+#progBar { transition: width .8s cubic-bezier(.2, .8, .2, 1); }
+.eps button.pop { animation: wPop .6s ease-out; }
+@keyframes wPop { 0% { transform: scale(1); box-shadow: 0 0 0 0 var(--accent); } 35% { transform: scale(1.18); } 100% { transform: scale(1); box-shadow: 0 0 0 8px transparent; } }
+
+/* Answers to actions: the check draws itself; a list change rings the card */
+#markEp { display: inline-flex; align-items: center; gap: 6px; }
+#markEp .chk { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#markEp .chk path { stroke-dasharray: 16; stroke-dashoffset: 0; opacity: .5; }
+#markEp[aria-pressed="true"] .chk path { opacity: 1; animation: wDraw .45s .05s ease both; }
+@keyframes wDraw { from { stroke-dashoffset: 16; } }
+.card.saved { animation: wSaved .7s ease-out; }
+@keyframes wSaved { from { box-shadow: 0 0 0 0 var(--accent); } to { box-shadow: 0 0 0 10px transparent; } }
+.skip:not([hidden]), .nextcard:not([hidden]) { animation: wPopIn .3s cubic-bezier(.2, .8, .2, 1); }
+@keyframes wPopIn { from { opacity: 0; transform: translateY(8px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .stage, .wctl, .about, .wside > .card, .eplab.swap, .eps button.now, .eps button.pop, .card.saved, .glow.on, .skip, .nextcard, #markEp .chk path { animation: none !important; }
+}

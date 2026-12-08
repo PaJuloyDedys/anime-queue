@@ -30,6 +30,10 @@ const playerOf = v => PLAYERS.find(p => p.test.test(v.data.player) || p.test.tes
 let item = null;            // hello snapshot: { id, tracked, watched, dub, total }
 let videos = [], list = [], dubKey = '', current = null, frame = null, anime = null, titleName = '';
 let time = 0, duration = 0, markedEp = null, nextTimer = 0, endingFired = false;
+let shownSeen = null, shownEp = null;   // what renderEps drew last: newly seen/current buttons animate
+
+// Restart a one-shot CSS animation class on an element.
+function flash(el, cls) { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
 
 const keyOf = v => `${v.data.player}|${v.data.dubbing}`;
 const epNum = v => parseFloat(v.number);
@@ -66,7 +70,16 @@ function renderDubs() {
 function renderEps() {
   list = videos.filter(v => keyOf(v) === dubKey).sort((a, b) => epNum(a) - epNum(b));
   const seen = new Set(item?.watched || []);
-  $('eps').innerHTML = list.map(v => `<button data-ep="${v.number}" class="${seen.has(epNum(v)) ? 'seen' : ''}" aria-current="${!!current && v.number === current.number}">${v.number}</button>`).join('');
+  const cls = v => {
+    const n = epNum(v), c = [];
+    if (seen.has(n)) c.push('seen');
+    if (seen.has(n) && shownSeen && !shownSeen.has(n)) c.push('pop');            // just marked
+    if (current && v.number === current.number && shownEp !== null && shownEp !== current.number) c.push('now');
+    return c.join(' ');
+  };
+  $('eps').innerHTML = list.map(v => `<button data-ep="${v.number}" class="${cls(v)}" aria-current="${!!current && v.number === current.number}">${v.number}</button>`).join('');
+  if (current && shownEp !== current.number) flash(document.querySelector('.eplab'), 'swap');
+  shownSeen = seen; shownEp = current ? current.number : shownEp;
   const n = current ? epNum(current) : 0;
   $('epLabel').textContent = current ? t('Серія {n}', { n: current.number }) + (list.length ? ` / ${list.at(-1).number}` : '') : '';
   $('epDub').textContent = current ? [current.data.dubbing.replace(/^Озвучка /, ''), current.data.player.replace(/^Плеер /, ''), current.duration ? `${Math.round(current.duration / 60)} ${t('хв')}` : ''].filter(Boolean).join(' · ') : '';
@@ -112,7 +125,7 @@ function renderAbout() {
   $('desc').classList.toggle('clamp', d.length > 260);
   $('descMore').hidden = d.length <= 260;
   $('about').hidden = false;
-  if (poster) { $('poster').src = abs(poster); $('poster').hidden = false; }
+  if (poster) { $('poster').src = abs(poster); $('poster').hidden = false; ambient(abs(anime.poster?.big || poster)); }
   $('sideTitle').textContent = titleName;
   $('sideSub').textContent = [year, type, rating].filter(Boolean).join(' · ');
   const next = anime.episodes?.next_date;
@@ -121,6 +134,15 @@ function renderAbout() {
     $('nextAir').textContent = t('Наступна серія: {d}', { d: at.toLocaleString(locale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) });
     $('nextAir').hidden = false;
   }
+}
+// Ambient light: the poster, blurred, glows behind the player and fills the page margins.
+function ambient(src) {
+  const img = new Image();
+  img.onload = () => {
+    const url = `url("${src.replace(/"/g, '%22')}")`;
+    for (const id of ['ambient', 'glow']) { $(id).style.backgroundImage = url; $(id).classList.add('on'); }
+  };
+  img.src = src;
 }
 $('descMore').onclick = () => { const c = $('desc').classList.toggle('clamp'); $('descMore').textContent = c ? t('Більше') : t('Менше'); };
 
@@ -134,6 +156,7 @@ $('status').onchange = async () => {
   }
   if (item) { item.status = status; item.tracked = true; }
   renderSide();
+  flash($('listCard'), 'saved');
 };
 
 const totalEpisodes = () => item?.total || (list.length ? epNum(list.at(-1)) : 0);
@@ -144,6 +167,7 @@ function play(v) {
   cancelNext(); $('skipOp').hidden = true;
   $('stage').innerHTML = `<iframe src="${abs(v.iframe_url)}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin"></iframe>`;
   frame = $('stage').querySelector('iframe');
+  frame.addEventListener('load', () => frame?.classList.add('ready'), { once: true });
   history.replaceState(null, '', `?u=${encodeURIComponent(titleUrl)}&ep=${v.number}`);
   renderEps();
   call({ type: 'progress', episode: epNum(v), total: totalEpisodes() });
@@ -264,6 +288,7 @@ async function main() {
   const { items, settings } = await getState();
   if ((settings.lang || 'en') !== getLang()) setLang(settings.lang || 'en');
   translateDom();
+  $('markText').textContent = t('✓ Переглянуто').replace(/^✓\s*/, '');
   applyTheme(settings);
   if (!titleUrl) return stage(t('Тайтл не вказано.'));
   const known = items.find(i => normUrl(i.url) === normUrl(titleUrl));
@@ -284,7 +309,7 @@ async function main() {
     const hit = name && await findOnYummy(name);
     if (!hit) { location.replace(titleUrl); return; }       // not on YummyAnime: watch on its own site
     y = yummyOf(hit.url);
-    $('sub').textContent = t('Знайдено на YummyAnime: {t}', { t: hit.title });
+    $('sideSub').textContent = t('Знайдено на YummyAnime: {t}', { t: hit.title });
   }
   stage(t('Завантажую плеєри…'));
   try {

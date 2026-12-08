@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.2 - 2026-12-09
+- Watch page ambient light: the title's poster, blurred, glows behind the player and fills the page margins (fades in once the poster loads, breathes slowly, dimmer in dark mode and theater mode); the side panel's cards are slightly translucent.
+- Motion, each kept to one moment: an entrance sequence (the player settles in, the panel's cards follow one by one); the new player fades in when switching episode or dub and the episode label slides; the progress bar fills smoothly and a newly watched episode pops; the "Watched" check draws itself; changing the list rings its card; "Skip opening" and the next-episode card slide in. All of it respects the Animations setting and reduced motion.
+- Fix: the watch page crashed when a non-YummyAnime title was found on YummyAnime (it wrote to a missing element).
+
 ## 3.0.1 - 2026-12-09
 - Watch page redesign: the player with a side panel — poster and title, the list it's in (a status picker; picking one adds a title that isn't in a list yet), progress and the next episode's air date, an episode grid and the dubs as a list (Kodik/Aksor first, the rest under "No automatic episode marks"). Under the player: episode, dub, player and length, then the title's year, type, rating, genres and description. Theater mode puts the panel below the player.
 - The popup recognises the watch page as the title's tab (the "now watching" card and Save/Park work there too); `addFromTab` maps it as well.
