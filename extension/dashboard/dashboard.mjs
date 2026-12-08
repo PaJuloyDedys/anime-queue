@@ -383,6 +383,7 @@ function renderDrawer() {
              <button class="primary go" data-a="open" title="${it.openTabId ? t('Перейти до вкладки') : caughtUp(it) ? t('Відкрити сторінку') : `${t('Продовжити з серії')} ${next}`}">${ICONS.play}<span>${it.openTabId ? t('До вкладки') : caughtUp(it) ? t('Відкрити') : t('Серія {n}', { n: next })}</span></button>
              ${acct.signedIn ? `<button class="act" data-a="recommend" title="${t('Порадити другу')}" aria-label="${t('Порадити другу')}">${ICONS.send}</button><button class="act" data-a="share" title="${t('У спільний список')}" aria-label="${t('У спільний список')}">${ICONS.people}</button>` : ''}
              <button class="act fav-btn" data-a="fav" aria-pressed="${!!it.fav}" title="${it.fav ? t('Прибрати з улюбленого') : t('В улюблене')}" aria-label="${t('Улюблене')}">${ICONS.heart}</button>
+             ${isStaff() ? `<button class="act" data-a="watch-here" title="Дивитися тут (тест 3.0)">▶</button>` : ''}
              <button class="act adult-btn" data-a="adult" aria-pressed="${!!it.adult}" title="${it.adult ? t('Прибрати позначку 18+') : t('Позначити як 18+')}" aria-label="18+">18+</button></div>
              ${adultHint(it)}`}
       </div>
@@ -471,6 +472,7 @@ $('drawer').addEventListener('click', async e => {
   if (b.dataset.a === 'open') send({ type: 'open', id: it.id });
   if (b.dataset.a === 'recommend') return recommendDialog(it);
   if (b.dataset.a === 'share') return shareDialog(it);
+  if (b.dataset.a === 'watch-here') { window.open(chrome.runtime.getURL(`watch/watch.html?id=${encodeURIComponent(it.id)}`), '_blank'); return; }
   if (b.dataset.a === 'adult' || b.dataset.a === 'adult-yes') {
     const on = b.dataset.a === 'adult-yes' ? true : !it.adult;
     await upd(it.id, { adultMark: on });

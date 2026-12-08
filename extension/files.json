@@ -54,5 +54,7 @@
  "shared/theme-boot.mjs",
  "shared/theme.mjs",
  "shared/unzip.mjs",
- "shared/update-ui.mjs"
+ "shared/update-ui.mjs",
+ "watch/watch.html",
+ "watch/watch.mjs"
 ]
