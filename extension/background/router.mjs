@@ -7,6 +7,7 @@ import { t, setLang } from '../shared/i18n.mjs';
 import { setToolbarIcon } from './icon.mjs';
 import * as Release from './release.mjs';
 import * as Friends from './friends.mjs';
+import * as Rooms from './rooms.mjs';
 import * as Perf from './perf.mjs';
 import { accountStatus, forgetAccount, listAccounts, makeBackup, parkAccount, setSavedRole, pollFriends, rememberCurrent, switchAccount, syncNow, updateStatus, wipeLocal } from './account.mjs';
 import { NO_TIMING, canAdmin, diagnostics, perfSnapshot, qaAction, reportPerf, role } from './admin.mjs';
@@ -132,6 +133,10 @@ export async function handle(msg, sender) {
         if (n?.url) await addUrl(n.url, n.newTitle || n.title || '', 'planned');
         if (n?.recId) Friends.answer(n.recId, 'planned').catch(() => {});
       }
+      if (msg.action === 'room') {
+        const n = await Notes.updateNote(msg.id, { dismissed: true, handled: true });
+        if (n?.roomId) chrome.tabs.create({ url: chrome.runtime.getURL(`watch/watch.html?room=${encodeURIComponent(n.roomId)}`) });
+      }
       if (msg.action === 'dismiss') {
         const n = (await Notes.getNotes()).find(x => x.id === msg.id);
         if (n?.recId) Friends.answer(n.recId, 'dismissed').catch(() => {});
@@ -159,6 +164,16 @@ export async function handle(msg, sender) {
     case 'friend-add': return Friends.addFriend(msg.code);
     case 'friend-respond': await Friends.respond(msg.id, msg.accept); return {};
     case 'friend-remove': await Friends.removeFriend(msg.id); return {};
+    // watching together (3.1); every answer is the room view { id, channel, state, seq, members, now… }
+    case 'room-create': return { room: await Rooms.create(msg.room || {}) };
+    case 'room-join': return { room: await Rooms.join(msg.code) };
+    case 'room-poll':
+      try { return { room: await Rooms.poll(msg.room, msg.ready) }; }
+      catch (e) { if (e.code) return { gone: true, message: e.message }; throw e; }   // left or deleted
+    case 'room-set': return { room: await Rooms.set(msg.room, msg.state, msg.episode, msg.dub) };
+    case 'room-leave': await Rooms.leave(msg.room); return {};
+    case 'room-invite': await Rooms.invite(msg.room, msg.friend); return {};
+    case 'room-invites': await Rooms.pollInvites(); return {};
     case 'set-name': await Friends.setName(msg.name); return {};
     case 'friend-items': return { items: await Friends.friendItems(msg.id) };
     case 'list-create': return { id: await Friends.createList(msg.name, msg.members || []) };

@@ -261,7 +261,7 @@ const LIST_NAMES = { watching: t('Дивлюсь'), paused: t('Відкладе�
 const BELL = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M10 2.5a1 1 0 0 1 1 1v.6a5 5 0 0 1 4 4.9v3.2l1.3 2a.8.8 0 0 1-.7 1.3H4.4a.8.8 0 0 1-.7-1.3l1.3-2V9a5 5 0 0 1 4-4.9v-.6a1 1 0 0 1 1-1zM8 16.5h4a2 2 0 0 1-4 0z"/></svg>';
 let notes = [];
 let rang = false;
-const KIND_ICON = { episode: t('Нова серія'), season: t('Нове у франшизі'), finished: t('Вийшов повністю'), recommend: t('Порада друга'), shared: t('Спільний список') };
+const KIND_ICON = { episode: t('Нова серія'), season: t('Нове у франшизі'), finished: t('Вийшов повністю'), recommend: t('Порада друга'), shared: t('Спільний список'), room: t('Спільний перегляд') };
 
 async function loadNotes() {
   try { ({ notes } = await send({ type: 'notes-list' })); } catch { notes = []; }
@@ -283,6 +283,7 @@ function noteText(n) {
   if (n.kind === 'season' && n.next) return t('Досмотрено! Далі у франшизі: {title}', { title: n.newTitle || '' });
   if (n.kind === 'season') return t('У франшизі з\u2019явилось: {title}', { title: n.newTitle || '' });
   if (n.kind === 'recommend') return n.message ? t('{who} радить: «{m}»', { who: n.who, m: n.message }) : t('{who} радить подивитись', { who: n.who });
+  if (n.kind === 'room') return n.ep ? t('{who} кличе дивитися разом, серія {n}', { who: n.who, n: n.ep }) : t('{who} кличе дивитися разом', { who: n.who });
   if (n.kind === 'shared') return t('{who} додав у «{list}»', { who: n.who, list: n.listName });
   if (n.kind === 'finished') return `${t('Вийшов повністю:')} ${n.count || ''} ${plural(n.count || 0, 'episodes')}`.trim();
   return n.text || '';
@@ -295,7 +296,8 @@ function renderNotes() {
     (notes.length ? notes.map(n => {
       const it = items.get(n.itemId) || {};
       const poster = it.poster || n.poster;
-      const main = ['season', 'recommend', 'shared'].includes(n.kind) ? `<button class="primary" data-na="plan" data-id="${n.id}">${t('В плани')}</button>`
+      const main = n.kind === 'room' ? `<button class="primary" data-na="room" data-id="${n.id}">${t('Приєднатися')}</button>`
+        : ['season', 'recommend', 'shared'].includes(n.kind) ? `<button class="primary" data-na="plan" data-id="${n.id}">${t('В плани')}</button>`
         : `<button class="primary" data-na="open" data-item="${esc(n.itemId)}">${n.kind === 'episode' ? `${esc(t('Дивитись {n} серію', { n: resumeEpisode(it) || n.ep }))}` : t('Відкрити')}</button>`;
       return `<div class="note ${n.seen ? '' : 'unseen'}">
         ${poster ? `<img class="poster" src="${esc(poster)}" alt="">` : `<div class="poster">${esc((n.title || '?')[0])}</div>`}
@@ -303,7 +305,7 @@ function renderNotes() {
           <span class="t">${esc(it.title || n.title)}</span>
           <span class="x">${esc(noteText(n))}</span>
           <span class="when">${esc(KIND_ICON[n.kind] || '')}, ${esc(ago(n.at))}</span>
-          <div class="acts">${main}<button data-na="snooze" data-id="${n.id}">${t('Нагадати завтра')}</button></div>
+          <div class="acts">${main}${n.kind === 'room' ? '' : `<button data-na="snooze" data-id="${n.id}">${t('Нагадати завтра')}</button>`}</div>
           <button class="icon-btn dismiss" data-na="dismiss" data-id="${n.id}" title="${t('Прибрати сповіщення')}" aria-label="${t('Прибрати сповіщення')}">${ICONS.x}</button>
         </div></div>`;
     }).join('') : `<div class="notes-empty">${t('Нових сповіщень немає.')}<br>${t('Тут з’являться нові серії, нові сезони й завершені онгоінги.')}</div>`);
@@ -324,6 +326,7 @@ $('notesView').addEventListener('click', async e => {
   const a = b.dataset.na;
   if (a === 'open') { await send({ type: 'open', id: b.dataset.item }); return window.close(); }
   await send({ type: 'note-action', id: b.dataset.id, action: a });
+  if (a === 'room') return window.close();
   if (a === 'snooze') toast(t('Нагадаю завтра'));
   if (a === 'plan') toast(t('Додано в «В планах»'));
   loadNotes();

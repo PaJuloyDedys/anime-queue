@@ -22,6 +22,7 @@
  "background/notes.mjs",
  "background/perf.mjs",
  "background/release.mjs",
+ "background/rooms.mjs",
  "background/router.mjs",
  "background/state.mjs",
  "background/sync.mjs",
@@ -56,6 +57,7 @@
  "shared/theme.mjs",
  "shared/unzip.mjs",
  "shared/update-ui.mjs",
+ "watch/together.mjs",
  "watch/watch.css",
  "watch/watch.html",
  "watch/watch.mjs"

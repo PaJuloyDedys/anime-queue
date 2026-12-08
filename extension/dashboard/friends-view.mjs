@@ -66,6 +66,12 @@ async function overviewPage(box, header) {
       </section>
 
       <section class="card">
+        <h2>${t('Дивитися разом')}</h2>
+        <p class="lead">${t('Кімнату створюють на сторінці перегляду кнопкою «👥 Разом»: пауза, запуск і перемотування спільні. Маєш код від друга? Введи його тут.')}</p>
+        <form class="inline" id="joinRoom"><input id="roomCode" placeholder="${t('Код кімнати, наприклад K7Q2MX')}" maxlength="6" autocomplete="off" required><button class="primary">${t('Приєднатися')}</button></form>
+      </section>
+
+      <section class="card">
         <h2>${t('Друзі')}</h2>
         ${friends.length ? `<ul class="frows">${friends.map(f => `
           <li><div><b>${esc(f.name)}</b><p>${t('дивиться {w}, переглянуто {d}, усього {n}', { w: f.watching ?? 0, d: f.done ?? 0, n: f.total ?? 0 })}</p></div>
@@ -233,6 +239,11 @@ export async function onFriendsSubmit(e) {
     if (f.id === 'addFriend') {
       const r = await send({ type: 'friend-add', code: f.querySelector('#friendCode').value });
       ctx.toast(r.status === 'friend' ? t('Тепер ви друзі з {name}', { name: r.name }) : t('Запит надіслано: {name}', { name: r.name }));
+    }
+    if (f.id === 'joinRoom') {
+      const code = f.querySelector('#roomCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (code) location.href = `../watch/watch.html?room=${encodeURIComponent(code)}`;
+      return;
     }
     if (f.id === 'newList') {
       const members = [...f.querySelectorAll('.checks input:checked')].map(x => x.value);

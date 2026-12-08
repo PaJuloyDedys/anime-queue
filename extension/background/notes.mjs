@@ -84,6 +84,8 @@ export async function addNotes(fresh, items) {
 export async function resolveNotes(items) {
   const notes = await getNotes();
   const keep = notes.filter(n => {
+    // room invites expire with the room (3 h) or once answered
+    if (n.kind === 'room') return !n.dismissed && !n.handled && Date.now() - n.at < 3 * 3600e3;
     if (n.kind === 'recommend' || n.kind === 'shared') {
       if (n.dismissed && Date.now() - n.at > 30 * DAY) return false;
       // already in my lists: nothing left to do

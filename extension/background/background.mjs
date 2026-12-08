@@ -42,7 +42,7 @@ async function cleanupLegacy() {
 
 // Periodic jobs. Created first on install/startup and re-checked on every service-worker wake,
 // so a failing step (e.g. old data after a big version jump) can never leave them missing.
-const ALARMS = { meta: 180, backup: 360, sync: 30, notes: 30, update: 30 };
+const ALARMS = { meta: 180, backup: 360, sync: 30, notes: 30, update: 30, rooms: 1 };   // rooms: invites to watch together
 async function ensureAlarms(force = false) {
   for (const [name, periodInMinutes] of Object.entries(ALARMS)) {
     if (force || !(await chrome.alarms.get(name))) chrome.alarms.create(name, { periodInMinutes });

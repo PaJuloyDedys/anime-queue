@@ -12,10 +12,12 @@ import { getState, send, normUrl, esc, STATUSES } from '../shared/store.mjs';
 import { applyTheme } from '../shared/theme.mjs';
 import { t, setLang, getLang, translateDom, locale, plural } from '../shared/i18n.mjs';
 import { YUMMY_HOST } from '../shared/sites.mjs';
+import * as T from './together.mjs';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const titleUrl = params.get('u') || '';
+let titleUrl = params.get('u') || '';
+const roomParam = params.get('room') || '';
 const abs = u => (u || '').startsWith('//') ? 'https:' + u : u;
 const WATCH_SHARE = 0.85;           // same rule as on YummyAnime
 const NEXT_IN = 5;                   // seconds before the next episode starts
@@ -30,7 +32,8 @@ const playerOf = v => PLAYERS.find(p => p.test.test(v.data.player) || p.test.tes
 let item = null;            // hello snapshot: { id, tracked, watched, dub, total }
 let videos = [], list = [], dubKey = '', current = null, frame = null, anime = null, titleName = '';
 let time = 0, duration = 0, markedEp = null, nextTimer = 0, endingFired = false;
-let shownSeen = null, shownEp = null;   // what renderEps drew last: newly seen/current buttons animate
+let shownSeen = null, shownEp = null;
+let playing = false, started = false, tick = null;   // local player state for watching together   // what renderEps drew last: newly seen/current buttons animate
 
 // Restart a one-shot CSS animation class on an element.
 function flash(el, cls) { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
@@ -161,14 +164,20 @@ $('status').onchange = async () => {
 
 const totalEpisodes = () => item?.total || (list.length ? epNum(list.at(-1)) : 0);
 
-function play(v) {
+function play(v, fromRoom = false) {
   if (!v) return;
+  if (!fromRoom && T.inRoom() && current && (v.number !== current.number || keyOf(v) !== keyOf(current))) {
+    if (!playerOf(v)) return toast(t('Спільний перегляд працює з озвучками Kodik і Aksor: обери одну з них.'));
+    const [player, dubbing] = keyOf(v).split('|');
+    T.localEpisode(v.number, { player, dubbing });
+  }
   current = v; time = 0; duration = 0; markedEp = null; endingFired = false;
+  playing = false; started = false; tick = null;
   cancelNext(); $('skipOp').hidden = true;
   $('stage').innerHTML = `<iframe src="${abs(v.iframe_url)}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin"></iframe>`;
   frame = $('stage').querySelector('iframe');
   frame.addEventListener('load', () => frame?.classList.add('ready'), { once: true });
-  history.replaceState(null, '', `?u=${encodeURIComponent(titleUrl)}&ep=${v.number}`);
+  history.replaceState(null, '', pageUrl(T.code()));
   renderEps();
   call({ type: 'progress', episode: epNum(v), total: totalEpisodes() });
 }
@@ -212,14 +221,32 @@ addEventListener('message', e => {
   if (!frame || e.source !== frame.contentWindow) return;
   const d = e.data;
   if (!d || typeof d !== 'object' || typeof d.key !== 'string') return;
-  if (d.key === 'kodik_player_time_update') { time = +d.value || 0; onTime(); }
+  if (d.key === 'kodik_player_time_update') {
+    const now = +d.value || 0, at = performance.now();
+    // a jump the clock can't explain is a seek (by the viewer, or ours when we sync)
+    if (tick && Math.abs(now - (tick.t + (playing ? (at - tick.at) / 1000 : 0))) > 3) T.local('seek', now);
+    if (tick && now > tick.t && !playing) playing = true;
+    tick = { t: now, at };
+    time = now;
+    if (!started && now > 0) playerStarted();
+    onTime();
+  }
   else if (d.key === 'kodik_player_duration_update') duration = +d.value || 0;
+  else if (d.key === 'kodik_player_video_started' || d.key === 'player_video_started') playerStarted();
+  else if (d.key === 'kodik_player_play' || d.key === 'player_play') { playing = true; tick = { t: time, at: performance.now() }; T.local('play', time); }
+  else if (d.key === 'kodik_player_pause' || d.key === 'player_pause') { playing = false; tick = { t: time, at: performance.now() }; T.local('pause', time); }
   else if (/(^|_)video_ended$|^player_ended$/.test(d.key)) {
     if (duration) time = duration;
     onTime();
     if (!endingFired) { endingFired = true; offerNext(); }
   }
 });
+
+function playerStarted() {
+  if (started) return;
+  started = true;
+  T.ready();
+}
 
 // ---------- next episode ----------
 
@@ -254,6 +281,7 @@ $('eps').onclick = e => { const b = e.target.closest('[data-ep]'); if (b) play(l
 $('dubs').onclick = e => {
   const b = e.target.closest('[data-dub]');
   if (!b || b.dataset.dub === dubKey) return;
+  if (T.inRoom() && !PLAYERS.some(p => p.test.test(b.dataset.dub.split('|')[0]))) return toast(t('Спільний перегляд працює з озвучками Kodik і Aksor: обери одну з них.'));
   dubKey = b.dataset.dub;
   $('dubs').querySelectorAll('[data-dub]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
   const [player, dubbing] = dubKey.split('|');
@@ -276,6 +304,71 @@ addEventListener('keydown', e => {
 });
 try { if (localStorage.getItem('aq-theater')) setTheater(true); } catch {}
 
+// ---------- watching together ----------
+
+function pageUrl(room) {
+  return `?u=${encodeURIComponent(titleUrl)}` + (current ? `&ep=${current.number}` : '') + (room ? `&room=${room}` : '');
+}
+
+// Short notes over the player ("Olha pauses"), stacked, each gone after a few seconds.
+function toast(text) {
+  if (!text) return;
+  const el = document.createElement('div');
+  el.className = 'rtoast';
+  el.textContent = text;
+  $('rtoasts').append(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 3600);
+  while ($('rtoasts').children.length > 3) $('rtoasts').firstChild.remove();
+}
+
+T.init({
+  info: () => ({ url: titleUrl, title: titleName, poster: anime?.poster?.medium || anime?.poster?.big || params.get('p') || '' }),
+  episode: () => current?.number || '',
+  dub: () => current ? { player: current.data.player, dubbing: current.data.dubbing } : null,
+  dubKey: () => current ? keyOf(current) : '',
+  canSync: () => !!(current && playerOf(current)),
+  started: () => started,
+  playing: () => playing,
+  time: () => time,
+  command: (m, sec) => {
+    command(m, sec);
+    if (m === 'play' || m === 'pause') playing = m === 'play';
+    if (m === 'seek') time = sec;
+    tick = { t: time, at: performance.now() };
+  },
+  load: (episode, key) => {
+    if (key && key !== dubKey && videos.some(v => keyOf(v) === key)) { dubKey = key; renderDubs(); renderEps(); }
+    const v = list.find(x => String(x.number) === String(episode));
+    if (v) play(v, true);
+    else toast(t('У цій озвучці немає серії {n}', { n: episode }));
+  },
+  urlWithRoom: room => pageUrl(room),
+  toast,
+});
+T.wireUi();
+
+$('together').onclick = e => {
+  e.stopPropagation();
+  if (T.inRoom()) { const c = $('roomCard'); c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); flash(c, 'saved'); return; }
+  $('roomPop').hidden = !$('roomPop').hidden;
+  if (!$('roomPop').hidden) $('roomCodeIn').focus();
+};
+$('roomPop').onclick = e => e.stopPropagation();
+document.addEventListener('click', () => { $('roomPop').hidden = true; });
+$('roomNew').onclick = async () => {
+  $('roomNew').disabled = true;
+  try { await T.create(); $('roomPop').hidden = true; toast(t('Кімнату створено, запрошення скопійовано')); }
+  catch (e) { toast(e.message || String(e)); }
+  $('roomNew').disabled = false;
+};
+$('roomJoinForm').onsubmit = async e => {
+  e.preventDefault();
+  const code = $('roomCodeIn').value.trim().toUpperCase();
+  if (code.length < 6) return;
+  location.href = `watch.html?room=${encodeURIComponent(code)}`;     // the room may be another title
+};
+$('roomCodeIn').oninput = () => { $('roomCodeIn').value = $('roomCodeIn').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+
 // ---------- start ----------
 
 async function findOnYummy(title) {
@@ -290,6 +383,19 @@ async function main() {
   translateDom();
   $('markText').textContent = t('✓ Переглянуто').replace(/^✓\s*/, '');
   applyTheme(settings);
+  let joined = null;
+  if (roomParam) {
+    stage(t('Заходжу в кімнату {code}…', { code: esc(roomParam) }));
+    try { joined = await T.join(roomParam); }
+    catch (e) { if (!titleUrl) return stage(`${esc(e.message || String(e))}<br><a href="../dashboard/dashboard.html">${t('До Tsuzuki')}</a>`); toast(e.message || String(e)); }
+    if (joined) {
+      titleUrl = joined.title_url;
+      if (!params.get('t') && joined.title) params.set('t', joined.title);
+      if (!params.get('p') && joined.poster) params.set('p', joined.poster);
+      params.set('ep', joined.episode || '');
+      if (joined.dub) dubKey = `${joined.dub.player}|${joined.dub.dubbing}`;
+    }
+  }
   if (!titleUrl) return stage(t('Тайтл не вказано.'));
   const known = items.find(i => normUrl(i.url) === normUrl(titleUrl));
   const name = known?.title || params.get('t') || '';
@@ -324,8 +430,10 @@ async function main() {
   renderSide();
   if (!videos.length) return stage(`${t('YummyAnime ще не має плеєрів для цього тайтлу.')}<br><a href="${titleUrl}">${t('Відкрити на сайті')}</a>`);
   if (!item?.total && anime?.episodes?.count && item) item.total = anime.episodes.count;
+  if (dubKey && !videos.some(v => keyOf(v) === dubKey)) dubKey = '';
   renderDubs();
   renderEps();
   play(pickEpisode(params.get('ep')));
+  if (joined) T.enter(joined);
 }
 main();

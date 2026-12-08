@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.1.0 - 2026-12-09
+- **Watch together.** "👥 Together" on the watch page creates a room (a 6-character code) or joins one by code. Everyone in the room controls play, pause and seeking; switching the episode or dub moves everyone. Members, who is still loading the player and who left are shown in a "Watching together" card in the side panel; short notes over the player say who paused, skipped or joined.
+- Invites: pick a friend in the room card and the invite arrives in their bell within a minute (new `rooms` alarm, `my_room_invites()`), with a Join button; or copy the invite text (code + link) for a messenger. The Friends page has a "Join by code" field.
+- Sync: the room row is the source of truth (`room_set` stamps the server clock, `seq` orders changes); changes go out over Supabase Realtime broadcast on the room's secret channel (plain WebSocket, Phoenix protocol, no SDK) and the room is polled every 6 s, or every 2 s when the websocket is blocked ("slow mode"). Players closer than 2 s aren't touched; further apart they seek.
+- Ready barrier after an episode switch: playback starts once everyone online has their player running (each sees its own pre-roll ad); after 25 s anyone can start without the slow ones.
+- Rooms only use Kodik and Aksor dubs (the players that accept commands). Progress, auto-add and the episode log work for every member as when watching alone.
+- New SQL: `supabase/upgrade-3.1-rooms.sql` (tables closed to clients, security-definer functions `room_create/join/poll/set/leave/invite`, `my_room_invites`; rooms untouched for a day are removed).
+
 ## 3.0.2 - 2026-12-09
 - Watch page ambient light: the title's poster, blurred, glows behind the player and fills the page margins (fades in once the poster loads, breathes slowly, dimmer in dark mode and theater mode); the side panel's cards are slightly translucent.
 - Motion, each kept to one moment: an entrance sequence (the player settles in, the panel's cards follow one by one); the new player fades in when switching episode or dub and the episode label slides; the progress bar fills smoothly and a newly watched episode pops; the "Watched" check draws itself; changing the list rings its card; "Skip opening" and the next-episode card slide in. All of it respects the Animations setting and reduced motion.

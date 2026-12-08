@@ -14,12 +14,21 @@
 <header class="wtop">
   <a class="wordmark brand" href="../dashboard/dashboard.html" title="Огляд"><img src="../assets/icons/48.png" alt=""><span class="wm">Tsuzuki</span></a>
   <span class="grow"></span>
+  <button id="together" class="quiet" aria-pressed="false" aria-haspopup="true">👥 Разом</button>
   <button id="theater" class="quiet" aria-pressed="false" title="Режим кінотеатру (T)">Кінотеатр</button>
   <a id="onSite" class="quiet linkbtn" target="_blank" rel="noopener">На YummyAnime ↗</a>
+  <div class="roompop" id="roomPop" hidden>
+    <b>Дивитися разом</b>
+    <p class="muted small">Пауза, запуск і перемотування спільні для всіх у кімнаті. Потрібен акаунт Tsuzuki у тебе й у друзів.</p>
+    <button id="roomNew" class="primary">Створити кімнату</button>
+    <form id="roomJoinForm" class="joinrow"><input id="roomCodeIn" placeholder="Код кімнати" maxlength="6" autocomplete="off" spellcheck="false"><button>Увійти</button></form>
+  </div>
 </header>
 <div class="wgrid">
   <section class="wplayer">
     <div class="glow" id="glow" aria-hidden="true"></div>
+    <div class="rtoasts" id="rtoasts" aria-live="polite"></div>
+    <div class="roomwait" id="roomWait" hidden><span id="roomWaitText"></span><button id="roomStart" class="primary" hidden>Почати без них</button></div>
     <div class="stage" id="stage"><div class="msg">…</div></div>
     <div class="overlays">
       <button id="skipOp" class="skip" hidden>Пропустити опенінг ⏭</button>
@@ -45,6 +54,13 @@
     </div>
   </section>
   <aside class="wside">
+    <div class="card room" id="roomCard" hidden>
+      <div class="roomhead"><span class="lbl">Дивимось разом</span><span class="grow"></span><button id="roomLeave" class="quiet small">Вийти</button></div>
+      <div class="codeline"><span class="muted small">Код</span><b id="roomCode"></b><span class="grow"></span><button id="roomCopy" title="Копіювати запрошення">Скопіювати</button></div>
+      <ul class="members" id="roomMembers"></ul>
+      <div id="roomInviteRow"><select id="roomFriend"></select></div>
+      <p id="roomNet" class="muted small" hidden></p>
+    </div>
     <div class="card info">
       <img id="poster" alt="" hidden>
       <div class="ititle"><b id="sideTitle"></b><span id="sideSub" class="muted"></span></div>
