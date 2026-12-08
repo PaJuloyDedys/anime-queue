@@ -387,10 +387,18 @@ async function runSearch(q) {
         <div class="info"><div class="title" title="${esc(r.title)}">${esc(r.title)}</div>
           <div class="meta"><span>${[r.year || '', r.type, r.episodes ? r.episodes + t(' сер.') : ''].filter(Boolean).join(', ')}</span>
           ${r.status === 'ongoing' ? `<span class="tag soft">${t('онгоінг')}</span>` : r.status === 'announcement' ? `<span class="tag plain">${t('анонс')}</span>` : ''}</div></div>
+        <button class="watch-btn" data-watch title="${t('Дивитися')}" aria-label="${t('Дивитися')}">▶</button>
         ${r.known ? `<span class="tag plain">${esc(STATUS_NAME[r.known.status] || '')}</span>`
           : `<div class="add"><button data-add="planned">${t('В плани')}</button><button class="primary" data-add="watching">${t('Дивлюсь')}</button></div>`}
       </li>`).join('')}</ul>`;
   $('found').onclick = async e => {
+    const w = e.target.closest('button[data-watch]');
+    if (w) {
+      const r = results[+w.closest('li').dataset.k];
+      if (r.known?.id && r.known.status !== 'deleted') await send({ type: 'open', id: r.known.id });
+      else await chrome.tabs.create({ url: chrome.runtime.getURL(`watch/watch.html?u=${encodeURIComponent(r.url)}&t=${encodeURIComponent(r.title)}&p=${encodeURIComponent(r.poster || '')}`) });
+      return window.close();
+    }
     const b = e.target.closest('button[data-add]');
     if (!b) return;
     const r = results[+b.closest('li').dataset.k];

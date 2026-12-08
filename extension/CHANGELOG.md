@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.0 - 2026-12-09
+- **Watch in Tsuzuki** (`watch/watch.html?u=<title url>&ep=N`): plays YummyAnime titles with the players YummyAnime publishes (`/api/anime/{id}/videos`), with an episode strip, previous/next, a dub picker, "Skip opening" (from the API's `skips`), the next episode after a 5-second countdown when the ending starts, theater mode (T) and "✓ Watched".
+- The watch page counts as the title's tab: `tabTitleUrl()` maps it to the title URL in the tab cache, `reconcile`, last-session restore and `openTabId`; it sends the same `hello`/`progress` messages as `content.mjs`. Auto-add to Watching (rule 1), closing the tab, the bell, the episode log and "To the tab" behave exactly as on YummyAnime.
+- Players: Kodik and Aksor report time and duration and accept play/pause/seek, so episodes are marked at 85 % or at the ending; CVH and Alloha only play — the dub picker marks them "no auto-marking" and episodes are marked by hand.
+- Dub memory: `item.dub = {player, dubbing}`; the next episode opens with the same dub.
+- "▶ Episode N" (dashboard, popup) opens the watch page for YummyAnime titles; Settings → Appearance → *Where to watch episodes* switches back to the site (`settings.watchIn`). Titles from other sites open as before; on the watch page they're looked up on YummyAnime by exact name, else the tab goes to their own site.
+- **Find** page in the dashboard: search the YummyAnime catalogue (up to 24 results, posters, year, type, episodes, rating) with ▶ Watch and + Plans; popup search results get a ▶ button too.
+
 ## 2.12.2 - 2026-12-09
 - Season icons change the whole ticket too, like the holidays: winter — blue with a snowflake, spring — pink with a sakura flower, summer — sunny orange with a sun, autumn — rust with a leaf (the emblem shows from 32 px; at 16 px the colour carries it). The old corner marks (snow cap, petal, sun, leaf) are gone.
 

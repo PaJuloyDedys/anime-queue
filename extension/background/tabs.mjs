@@ -160,7 +160,8 @@ export async function openItem(id) {
         return { focused: true };
       } catch { it.openTabId = null; }
     }
-    const t = await chrome.tabs.create({ url: it.lastUrl || it.url, active: true });
+    const { settings } = await getState();
+    const t = await chrome.tabs.create({ url: openUrlFor(it, settings), active: true });
     created = t.id;
     it.openTabId = t.id;
     it.lastOpenedAt = Date.now();
@@ -182,7 +183,7 @@ export function findForTab(items, tabId, url) {
 }
 
 export function snapshot(it) {
-  return { tracked: it.status !== 'deleted', title: it.title, watched: it.watched, current: it.current, total: it.total, status: it.status };
+  return { id: it.id, dub: it.dub || null, tracked: it.status !== 'deleted', title: it.title, watched: it.watched, current: it.current, total: it.total, status: it.status };
 }
 
 export async function onHello(msg, tab) {
@@ -278,6 +279,26 @@ export async function offerNext(id) {
   if (await Notes.addNotes([{ kind: 'season', next: true, itemId: it.id, url: next.full, newTitle: next.title || next.url }], items)) refreshIcon({ animate: true });
 }
 
+// --- The watch page (3.0) ---
+// Tsuzuki's own watch page (watch/watch.html?u=<title url>&ep=N) counts as a tab showing that
+// title: same tab cache, auto-add on close, openTabId, resume and progress as a YummyAnime tab.
+export const WATCH_PAGE = chrome.runtime.getURL('watch/watch.html');
+export function tabTitleUrl(url) {
+  if (url && url.startsWith(WATCH_PAGE)) {
+    try { return new URL(url).searchParams.get('u') || url; } catch {}
+  }
+  return url;
+}
+export const watchUrl = (titleUrl, ep) => `${WATCH_PAGE}?u=${encodeURIComponent(titleUrl)}${ep ? `&ep=${ep}` : ''}`;
+// Where "open" goes: the watch page for YummyAnime titles unless the user chose the site.
+export function openUrlFor(it, settings) {
+  if (settings.watchIn !== 'site' && yummySlug(it.url)) {
+    const ep = resumeEpisode(it);
+    return watchUrl(it.url, ep > 0 ? ep : 0);
+  }
+  return it.lastUrl || it.url;
+}
+
 // --- Tab events ---
 
 // Rules for automatic adding (no clicks needed):
@@ -329,7 +350,7 @@ chrome.tabs.onRemoved.addListener(async tabId => {
 chrome.tabs.onUpdated.addListener(async (tabId, change, tab) => {
   if (!change.url && change.status !== 'complete') return;
   const { settings } = await getState();
-  const url = change.url || tab.url;
+  const url = tabTitleUrl(change.url || tab.url);
 
   // Remember which title this tab shows now; leaving a title page adds nothing.
   if (isTitleUrl(url, settings)) {
@@ -360,12 +381,12 @@ export async function reconcile() {
   const { settings } = await getState();
   const tabs = await chrome.tabs.query({});
   await saveTabCache({});
-  for (const t of tabs) if (isTitleUrl(t.url, settings)) await rememberTab(t, settings);
+  for (const t of tabs) { const u = tabTitleUrl(t.url); if (isTitleUrl(u, settings)) await rememberTab({ ...t, url: u }, settings); }
   await mutate(async items => {
     for (const it of items) {
       if (!it.openTabId) continue;
       const t = tabs.find(x => x.id === it.openTabId);
-      if (!t || normUrl(t.url) !== normUrl(it.url)) it.openTabId = null;
+      if (!t || normUrl(tabTitleUrl(t.url)) !== normUrl(it.url)) it.openTabId = null;
     }
   });
 }
@@ -402,7 +423,7 @@ chrome.notifications?.onClicked.addListener(id => {
 export async function addFromLastSession() {
   const { tabCacheMirror = {} } = await chrome.storage.local.get('tabCacheMirror');
   // Skip tabs that are still open on the same page (extension reload/update, restored session).
-  const open = new Map((await chrome.tabs.query({})).map(t => [String(t.id), normUrl(t.url || '')]));
+  const open = new Map((await chrome.tabs.query({})).map(t => [String(t.id), normUrl(tabTitleUrl(t.url || ''))]));
   const entries = Object.entries(tabCacheMirror).filter(([id, c]) => open.get(id) !== normUrl(c.url)).map(([, c]) => c);
   if (!entries.length) return;
   const added = [];
@@ -427,7 +448,7 @@ export async function addUrl(url, title, status = 'watching') {
   });
 }
 
-export const EDITABLE = ['title', 'status', 'total', 'note', 'poster', 'url', 'myRating', 'review', 'ratePromptDismissed', 'fav', 'adultMark', 'adultHintDismissed'];
+export const EDITABLE = ['title', 'status', 'total', 'note', 'poster', 'url', 'myRating', 'review', 'ratePromptDismissed', 'fav', 'adultMark', 'adultHintDismissed', 'dub'];
 
 // --- Import from a YummyAnime list export ---
 // entries: [{ yaId, title, status, fav, score }], status already mapped to ours by the dashboard.

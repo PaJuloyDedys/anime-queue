@@ -1,0 +1,51 @@
+/* Watch page (3.0) */
+body { margin: 0; background: var(--paper); color: var(--ink); }
+.wtop { display: flex; align-items: center; gap: 14px; padding: 12px 22px; max-width: 1280px; margin: 0 auto; box-sizing: border-box; }
+.wtop .wordmark { display: flex; align-items: center; gap: 8px; font-size: 17px; text-decoration: none; color: inherit; --wm-img: 32px; }
+.wtop .wordmark img { width: 24px; height: 24px; border-radius: 6px; }
+.wtitle { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.wtitle h1 { font-size: 17px; margin: 0; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wtitle .muted { color: var(--muted); font-size: 13px; }
+.linkbtn { text-decoration: none; display: inline-flex; align-items: center; height: 34px; padding: 0 12px; border-radius: 9px; color: var(--muted); }
+.linkbtn:hover { color: var(--ink); background: var(--accent-soft); }
+#theater[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+.wmain { max-width: 1280px; margin: 0 auto; padding: 0 22px 40px; box-sizing: border-box; position: relative; }
+.stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px; overflow: hidden; }
+.stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.stage .msg { position: absolute; inset: 0; display: grid; place-items: center; color: #ddd; text-align: center; padding: 24px; line-height: 1.5; }
+.stage .msg a { color: #fff; }
+
+/* overlays sit over the bottom-right corner of the player, above Kodik's controls */
+.overlays { position: relative; height: 0; }
+.skip, .nextcard { position: absolute; right: 18px; bottom: 74px; z-index: 5; }
+.skip { height: 40px; padding: 0 16px; border-radius: 10px; border: 0; background: rgba(20, 20, 24, .86); color: #fff; font-weight: 650; box-shadow: 0 6px 20px rgba(0,0,0,.35); cursor: pointer; }
+.skip:hover { background: var(--accent); color: var(--accent-ink); }
+.nextcard { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; border-radius: 12px; background: rgba(20, 20, 24, .9); color: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+.nextcard button:not(.primary) { background: rgba(255,255,255,.14); color: #fff; border: 0; }
+.nextcard[hidden], .skip[hidden] { display: none; }
+
+.wctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0 8px; }
+.wctl .grow { flex: 1; }
+.wctl #epLabel { font-size: 15px; min-width: 110px; text-align: center; font-variant-numeric: tabular-nums; }
+.wctl #prevEp, .wctl #nextEp { width: 34px; padding: 0; font-size: 18px; }
+#markEp[aria-pressed="true"] { background: var(--accent-soft); border-color: transparent; color: var(--ink); }
+.dubl { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.dubl select { padding: 7px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; max-width: 380px; }
+.hint { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
+.eps { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 18px; }
+.eps button { min-width: 42px; height: 34px; padding: 0 10px; border-radius: 8px; font-variant-numeric: tabular-nums; }
+.eps button.seen { background: var(--accent-soft); border-color: transparent; color: var(--muted); }
+.eps button[aria-current="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+/* theater: the player takes the window; the rest scrolls below */
+body.theater { background: #050506; }
+body.theater .wtop { max-width: none; color: #eee; }
+body.theater .wtop .muted { color: #999; }
+body.theater .wmain { max-width: none; padding: 0; }
+body.theater .stage { border-radius: 0; aspect-ratio: auto; height: calc(100vh - 62px); }
+body.theater .wctl, body.theater .eps, body.theater .hint { max-width: 1280px; margin-left: auto; margin-right: auto; padding: 0 22px; color: #ddd; }
+body.theater .eps button:not([aria-current="true"]) { background: #1b1b20; color: #ccc; border-color: #2a2a31; }
+body.theater .eps button.seen:not([aria-current="true"]) { color: #777; }
+body.theater .dubl select, body.theater .wctl button:not(.primary):not([aria-pressed="true"]) { background: #1b1b20; color: #ddd; border-color: #2a2a31; }
+@media (max-width: 720px) { .wtop { padding: 10px 12px; } .wmain { padding: 0 10px 30px; } .linkbtn { display: none; } }

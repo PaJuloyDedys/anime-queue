@@ -7,46 +7,36 @@
 <link rel="icon" href="../assets/icons/32.png">
 <script src="../shared/theme-boot.mjs"></script>
 <link rel="stylesheet" href="../shared/style.css">
-<style>
-  body { margin: 0; background: var(--paper); color: var(--ink); }
-  .top { display: flex; align-items: center; gap: 14px; padding: 12px 20px; }
-  .top .wordmark { display: flex; align-items: center; gap: 8px; font-size: 17px; text-decoration: none; color: inherit; }
-  .top .wordmark img { width: 24px; height: 24px; border-radius: 6px; }
-  .top h1 { font-size: 17px; margin: 0; font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  main { max-width: 1200px; margin: 0 auto; padding: 0 20px 40px; }
-  .stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px; overflow: hidden; }
-  .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-  .stage .msg { position: absolute; inset: 0; display: grid; place-items: center; color: #ddd; text-align: center; padding: 20px; }
-  .wctl { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0; }
-  .wctl select { padding: 7px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; max-width: 360px; }
-  .eps { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 18px; }
-  .eps button { min-width: 40px; height: 34px; padding: 0 10px; border-radius: 8px; font-variant-numeric: tabular-nums; }
-  .eps button.seen { background: var(--accent-soft); border-color: transparent; }
-  .eps button[aria-current="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-  .probe { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 13px; }
-  .probe b { font-size: 14px; }
-  .probe .ok { color: var(--live); font-weight: 700; }
-  .probe .no { color: #c0392b; font-weight: 700; }
-  .probe pre { max-height: 160px; overflow: auto; background: var(--paper); padding: 8px; border-radius: 8px; font-size: 12px; margin: 8px 0 0; }
-</style>
+<link rel="stylesheet" href="watch.css">
 </head>
 <body>
-<div class="top">
-  <a class="wordmark" href="../dashboard/dashboard.html"><img src="../assets/icons/48.png" alt=""><span class="wm">Tsuzuki</span></a>
-  <h1 id="title"></h1>
-</div>
-<main>
-  <div class="stage" id="stage"><div class="msg" id="stageMsg">…</div></div>
+<header class="wtop">
+  <a class="wordmark brand" href="../dashboard/dashboard.html" title="Огляд"><img src="../assets/icons/48.png" alt=""><span class="wm">Tsuzuki</span></a>
+  <div class="wtitle"><h1 id="title"></h1><span id="sub" class="muted"></span></div>
+  <button id="theater" class="quiet" aria-pressed="false" title="Режим кінотеатру (T)">Кінотеатр</button>
+  <a id="onSite" class="quiet linkbtn" target="_blank" rel="noopener">На YummyAnime ↗</a>
+</header>
+<main class="wmain">
+  <div class="stage" id="stage">
+    <div class="msg" id="stageMsg">…</div>
+  </div>
+  <div class="overlays">
+    <button id="skipOp" class="skip" hidden>Пропустити опенінг ⏭</button>
+    <div id="nextCard" class="nextcard" hidden>
+      <span id="nextText"></span>
+      <button id="nextNow" class="primary">Зараз</button><button id="nextCancel">Скасувати</button>
+    </div>
+  </div>
   <div class="wctl">
-    <select id="dub" aria-label="Озвучка"></select>
-    <button id="tPause">⏸</button><button id="tPlay">▶</button><button id="tSeek">+10 с</button>
-    <a id="onSite" class="quiet" target="_blank" rel="noopener">Відкрити на YummyAnime</a>
+    <button id="prevEp" class="quiet" aria-label="Попередня серія">‹</button>
+    <b id="epLabel"></b>
+    <button id="nextEp" class="quiet" aria-label="Наступна серія">›</button>
+    <button id="markEp" aria-pressed="false">✓ Переглянуто</button>
+    <span class="grow"></span>
+    <label class="dubl"><span>Озвучка</span><select id="dub"></select></label>
   </div>
+  <p id="hint" class="hint" hidden></p>
   <div class="eps" id="eps"></div>
-  <div class="probe" id="probe"><b>Тест плеєра</b>
-    <div>Події від плеєра: <span id="pEvents" class="no">ще немає</span> · Керування: <span id="pControl" class="no">не перевірено</span></div>
-    <pre id="pLog"></pre>
-  </div>
 </main>
 <script type="module" src="watch.mjs"></script>
 </body>

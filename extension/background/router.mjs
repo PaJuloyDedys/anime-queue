@@ -99,6 +99,7 @@ export async function handle(msg, sender) {
       next.motion = next.motion !== false;
       next.holidays = next.holidays !== false;
       next.recap = next.recap !== false;
+      next.watchIn = next.watchIn === 'site' ? 'site' : 'tsuzuki';
       if (next.custom) {
         const c = next.custom;
         next.custom = {
@@ -115,7 +116,7 @@ export async function handle(msg, sender) {
       }
       return { settings: next };
     }
-    case 'search': return { results: await searchYummy(msg.q) };
+    case 'search': return { results: await searchYummy(msg.q, msg.limit) };
     case 'notes-list': {
       const notes = await Notes.resolveNotes((await getState()).items);
       return { notes: notes.filter(Notes.isActive), snoozed: notes.filter(n => !n.dismissed && !Notes.isActive(n)).length };

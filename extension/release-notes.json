@@ -1,4 +1,21 @@
 {
+  "3.0.0": {
+    "uk": [
+      "Дивись аніме прямо в Tsuzuki: «▶ Серія N» відкриває плеєр тут — з вибором озвучки (вона запам'ятовується), «Пропустити опенінг», автоматичною наступною серією й режимом кінотеатру (клавіша T).",
+      "Серії відмічаються самі, як на YummyAnime: тайтл стає в «Дивлюсь», лічильники й дзвіночок працюють так само.",
+      "Нова сторінка «Знайти»: шукай будь-яке аніме з YummyAnime і одразу дивись. Повернути перегляд на сайті можна в «Налаштування → Вигляд → Де дивитися серії»."
+    ],
+    "en": [
+      "Watch anime right in Tsuzuki: “▶ Episode N” opens the player here, with a dub picker (remembered), Skip opening, the next episode starting by itself and theater mode (T key).",
+      "Episodes are marked automatically, just like on YummyAnime: the title moves to Watching, counters and the bell work the same.",
+      "New Find page: search any anime on YummyAnime and start watching. Switch back to the site in Settings → Appearance → Where to watch episodes."
+    ],
+    "ru": [
+      "Смотри аниме прямо в Tsuzuki: «▶ Серия N» открывает плеер здесь — с выбором озвучки (она запоминается), «Пропустить опенинг», автоматической следующей серией и режимом кинотеатра (клавиша T).",
+      "Серии отмечаются сами, как на YummyAnime: тайтл встаёт в «Смотрю», счётчики и колокольчик работают так же.",
+      "Новая страница «Найти»: ищи любое аниме на YummyAnime и сразу смотри. Вернуть просмотр на сайте можно в «Настройки → Вид → Где смотреть серии»."
+    ]
+  },
   "2.12.2": {
     "uk": [
       "Пори року теж змінюють увесь квиток: взимку синій зі сніжинкою, навесні рожевий із квіткою сакури, влітку сонячний, восени рудий з листком."

@@ -8,6 +8,7 @@ export const DEFAULT_SETTINGS = {
   holidays: true,  // holiday looks (New Year, Valentine's, Halloween, birthday)
   birthday: '',    // 'MM-DD'
   recap: true,     // year recap item in the sidebar (Dec–Jan)
+  watchIn: 'tsuzuki', // where "▶ Episode N" opens YummyAnime titles: 'tsuzuki' (watch page) | 'site'
   seasonIcon: true, // seasonal / holiday mark on the toolbar ticket
   shareStats: true, // daily performance report to the admin (numbers only)
   notifyAdds: true, // system notification when a closed tab's title is added

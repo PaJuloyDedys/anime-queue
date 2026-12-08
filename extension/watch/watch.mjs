@@ -1,105 +1,244 @@
-// Watch page — spike for 3.0 (WATCH-3.0.md): plays an episode inside Tsuzuki with the player that
-// YummyAnime publishes for it (/api/anime/{id}/videos → iframe_url), and checks that the player's
-// postMessage events and commands work when the embedding page is chrome-extension://.
-// Not linked for regular users yet (the drawer shows "▶ Here (test)" to staff only).
-import { getState } from '../shared/store.mjs';
+// Watch page (3.0): plays a title inside Tsuzuki with the players YummyAnime publishes for it
+// (/api/anime/{id}/videos → iframe_url per episode and dub).
+//
+// For the rest of the extension this tab is the title's tab (background/tabs.mjs maps
+// watch.html?u=<title url> to the title URL): it says hello and reports progress exactly like
+// content.mjs on YummyAnime, so auto-add (rule 1), episode marks, the bell and "To the tab" work
+// the same whichever way the user watches.
+//
+// Kodik and Aksor post their state and accept commands (WATCH-3.0.md); CVH and Alloha only play,
+// so with them episodes are marked by hand.
+import { getState, send, normUrl } from '../shared/store.mjs';
 import { applyTheme } from '../shared/theme.mjs';
+import { t, setLang, getLang, translateDom } from '../shared/i18n.mjs';
+import { YUMMY_HOST } from '../shared/sites.mjs';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
+const titleUrl = params.get('u') || '';
 const abs = u => (u || '').startsWith('//') ? 'https:' + u : u;
+const WATCH_SHARE = 0.85;           // same rule as on YummyAnime
+const NEXT_IN = 5;                   // seconds before the next episode starts
 
-let videos = [], current = null, frame = null, sentAt = 0;
+// Players that talk to us: how to recognise them and how to send them commands.
+const PLAYERS = [
+  { name: 'kodik', test: /kodik/i, cmd: (m, s) => ({ key: 'kodik_player_api', value: m === 'seek' ? { method: 'seek', seconds: s } : { method: m } }) },
+  { name: 'aksor', test: /aksor/i, cmd: (m, s) => m === 'seek' ? { key: 'player_seek', value: s } : { key: `player_${m}` } },
+];
+const playerOf = v => PLAYERS.find(p => p.test.test(v.data.player) || p.test.test(v.iframe_url)) || null;
 
-function log(line) {
-  const p = $('pLog');
-  p.textContent = (new Date().toLocaleTimeString() + '  ' + line + '\n' + p.textContent).slice(0, 4000);
-}
-function stage(msg) { $('stage').innerHTML = `<div class="msg">${msg}</div>`; frame = null; }
+let item = null;            // hello snapshot: { id, tracked, watched, dub, total }
+let videos = [], list = [], dubKey = '', current = null, frame = null;
+let time = 0, duration = 0, markedEp = null, nextTimer = 0, endingFired = false;
+
+const keyOf = v => `${v.data.player}|${v.data.dubbing}`;
+const epNum = v => parseFloat(v.number);
+
+function stage(html) { $('stage').innerHTML = `<div class="msg">${html}</div>`; frame = null; }
+function call(msg) { return send({ ...msg, url: titleUrl }).catch(() => null); }
 
 function yummyOf(url) {
   try {
     const u = new URL(url), m = u.pathname.match(/^\/catalog\/item\/([^/]+)/);
-    return /yummy|yani/i.test(u.hostname) && m ? { origin: u.origin, slug: m[1] } : null;
+    return YUMMY_HOST.test(u.hostname) && m ? { origin: u.origin, slug: m[1] } : null;
   } catch { return null; }
 }
 
-const dubKey = v => `${v.data.player}|${v.data.dubbing}`;
+// ---------- episodes and dubs ----------
 
-function renderDubs(item) {
+function renderDubs() {
   const groups = new Map();
-  for (const v of videos) groups.set(dubKey(v), (groups.get(dubKey(v)) || 0) + 1);
-  const keys = [...groups.keys()].sort((a, b) => (/kodik/i.test(b) - /kodik/i.test(a)) || groups.get(b) - groups.get(a));
-  const saved = item.dub && keys.find(k => k === `${item.dub.player}|${item.dub.dubbing}`);
-  const pick = saved || keys[0];
-  $('dub').innerHTML = keys.map(k => { const [p, d] = k.split('|'); return `<option value="${k}" ${k === pick ? 'selected' : ''}>${d} · ${p.replace(/^Плеер /, '')} (${groups.get(k)})</option>`; }).join('');
-  return pick;
+  for (const v of videos) groups.set(keyOf(v), (groups.get(keyOf(v)) || 0) + 1);
+  const live = k => PLAYERS.some(p => p.test.test(k.split('|')[0]));
+  const keys = [...groups.keys()].sort((a, b) => (live(b) - live(a)) || groups.get(b) - groups.get(a));
+  const saved = item?.dub && keys.find(k => k === `${item.dub.player}|${item.dub.dubbing}`);
+  dubKey = saved || keys[0];
+  $('dub').innerHTML = keys.map(k => {
+    const [p, d] = k.split('|');
+    return `<option value="${k.replace(/"/g, '&quot;')}" ${k === dubKey ? 'selected' : ''}>${d} · ${p.replace(/^Плеер /, '')}${live(k) ? '' : ' · ' + t('без автовідмітки')}</option>`;
+  }).join('');
 }
 
-function renderEps(key, item, ep) {
-  const list = videos.filter(v => dubKey(v) === key).sort((a, b) => parseFloat(a.number) - parseFloat(b.number));
-  const seen = new Set(item.watched || []);
-  $('eps').innerHTML = list.map(v => `<button data-ep="${v.number}" class="${seen.has(+v.number) ? 'seen' : ''}" aria-current="${v.number == ep}">${v.number}</button>`).join('');
-  return list;
+function renderEps() {
+  list = videos.filter(v => keyOf(v) === dubKey).sort((a, b) => epNum(a) - epNum(b));
+  const seen = new Set(item?.watched || []);
+  $('eps').innerHTML = list.map(v => `<button data-ep="${v.number}" class="${seen.has(epNum(v)) ? 'seen' : ''}" aria-current="${!!current && v.number === current.number}">${v.number}</button>`).join('');
+  const n = current ? epNum(current) : 0;
+  $('epLabel').textContent = current ? t('Серія {n}', { n: current.number }) + (list.length ? ` / ${list.at(-1).number}` : '') : '';
+  $('markEp').setAttribute('aria-pressed', String(seen.has(n)));
+  const i = current ? list.findIndex(v => v.number === current.number) : -1;
+  $('prevEp').disabled = i <= 0;
+  $('nextEp').disabled = i < 0 || i >= list.length - 1;
+  $('hint').hidden = !current || !!playerOf(current);
+  $('hint').textContent = t('Цей плеєр не повідомляє, що серію переглянуто: відміть її кнопкою «✓ Переглянуто». Для автовідмітки обери озвучку з Kodik або Aksor.');
 }
+
+function pickEpisode(want) {
+  const seen = new Set(item?.watched || []);
+  return list.find(v => String(v.number) === String(want))
+    || list.find(v => !seen.has(epNum(v)))
+    || list.at(-1);
+}
+
+const totalEpisodes = () => item?.total || (list.length ? epNum(list.at(-1)) : 0);
 
 function play(v) {
-  current = v;
-  const src = abs(v.iframe_url);
-  $('stage').innerHTML = `<iframe src="${src}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="origin"></iframe>`;
+  if (!v) return;
+  current = v; time = 0; duration = 0; markedEp = null; endingFired = false;
+  cancelNext(); $('skipOp').hidden = true;
+  $('stage').innerHTML = `<iframe src="${abs(v.iframe_url)}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin"></iframe>`;
   frame = $('stage').querySelector('iframe');
-  log(`load ep ${v.number}: ${v.data.player} · ${v.data.dubbing} → ${new URL(src).host}`);
+  history.replaceState(null, '', `?u=${encodeURIComponent(titleUrl)}&ep=${v.number}`);
+  renderEps();
+  call({ type: 'progress', episode: epNum(v), total: totalEpisodes() });
+}
+
+// ---------- progress (same messages as content.mjs) ----------
+
+async function mark(ep, watched = true) {
+  const r = await call({ type: 'progress', episode: ep, total: totalEpisodes(), [watched ? 'watched' : 'unwatched']: ep });
+  if (!item) item = {};
+  if (Array.isArray(r?.watched)) item.watched = r.watched;
+  else item.watched = watched ? [...new Set([...(item.watched || []), ep])] : (item.watched || []).filter(n => n !== ep);
+  if (r?.id) { item.id = r.id; item.tracked = true; }
+  renderEps();
+}
+
+function onTime() {
+  if (!current) return;
+  const ep = epNum(current), sk = current.skips || {};
+  // Skip opening: shown while the opening plays (players that accept commands only).
+  const op = sk.opening;
+  $('skipOp').hidden = !(op && playerOf(current) && time >= op.time && time < op.time + op.length - 2);
+  // Watched: 85 % played or the ending reached.
+  const endAt = sk.ending?.time || 0;
+  if (markedEp !== ep && duration > 0 && (time >= duration * WATCH_SHARE || (endAt && time >= endAt))) {
+    markedEp = ep;
+    if (!(item?.watched || []).includes(ep)) mark(ep, true);
+  }
+  // Auto-next when the ending starts (or near the very end if the ending isn't known).
+  if (!endingFired && duration > 0 && ((endAt && time >= endAt) || (!endAt && time >= duration - 8))) {
+    endingFired = true;
+    offerNext();
+  }
+}
+
+function command(method, seconds) {
+  const p = current && playerOf(current);
+  if (frame && p) frame.contentWindow.postMessage(p.cmd(method, seconds), '*');
 }
 
 addEventListener('message', e => {
   if (!frame || e.source !== frame.contentWindow) return;
-  const d = e.data, s = typeof d === 'string' ? d : JSON.stringify(d);
-  if (/"title":"(mousemove|click|progress)"|^flow_/.test(s)) return;           // UI noise from the player
-  if (/time_update/.test(s) && Date.now() - (log.lastTime || 0) < 5000) return;   // keep the log readable
-  if (/time_update/.test(s)) log.lastTime = Date.now();
-  $('pEvents').textContent = 'є ✓'; $('pEvents').className = 'ok';
-  if (sentAt && Date.now() - sentAt < 4000 && /kodik_player_(pause|play|seek)/.test(s)) { $('pControl').textContent = 'працює ✓'; $('pControl').className = 'ok'; }
-  log(s.slice(0, 140));
+  const d = e.data;
+  if (!d || typeof d !== 'object' || typeof d.key !== 'string') return;
+  if (d.key === 'kodik_player_time_update') { time = +d.value || 0; onTime(); }
+  else if (d.key === 'kodik_player_duration_update') duration = +d.value || 0;
+  else if (/(^|_)video_ended$|^player_ended$/.test(d.key)) {
+    if (duration) time = duration;
+    onTime();
+    if (!endingFired) { endingFired = true; offerNext(); }
+  }
 });
 
-function command(method, extra = {}) {
-  if (!frame) return;
-  sentAt = Date.now();
-  frame.contentWindow.postMessage({ key: 'kodik_player_api', value: { method, ...extra } }, '*');
-  log(`→ ${method} ${extra.seconds ?? ''}`);
+// ---------- next episode ----------
+
+function offerNext() {
+  const i = list.findIndex(v => v.number === current?.number), next = list[i + 1];
+  if (!next) return;
+  let left = NEXT_IN;
+  const tick = () => {
+    if (left <= 0) { cancelNext(); play(next); return; }
+    $('nextText').textContent = t('Серія {n} через {s} с', { n: next.number, s: left });
+    left--;
+    nextTimer = setTimeout(tick, 1000);
+  };
+  $('nextCard').hidden = false;
+  $('nextNow').onclick = () => { cancelNext(); play(next); };
+  tick();
 }
-$('tPause').onclick = () => command('pause');
-$('tPlay').onclick = () => command('play');
-$('tSeek').onclick = () => command('seek', { seconds: (log.t || 0) + 10 });
-addEventListener('message', e => {
-  const d = e.data;
-  if (d && d.key === 'kodik_player_time_update') log.t = d.value;
+function cancelNext() { clearTimeout(nextTimer); nextTimer = 0; $('nextCard').hidden = true; }
+$('nextCancel').onclick = cancelNext;
+
+// ---------- controls ----------
+
+const step = d => { const i = list.findIndex(v => v.number === current?.number); play(list[i + d]); };
+$('skipOp').onclick = () => {
+  const op = current?.skips?.opening;
+  if (op) { command('seek', op.time + op.length); $('skipOp').hidden = true; }
+};
+$('prevEp').onclick = () => step(-1);
+$('nextEp').onclick = () => step(1);
+$('markEp').onclick = () => current && mark(epNum(current), $('markEp').getAttribute('aria-pressed') !== 'true');
+$('eps').onclick = e => { const b = e.target.closest('[data-ep]'); if (b) play(list.find(v => v.number === b.dataset.ep)); };
+$('dub').onchange = () => {
+  dubKey = $('dub').value;
+  const [player, dubbing] = dubKey.split('|');
+  if (item?.id && item.tracked) send({ type: 'update', id: item.id, patch: { dub: { player, dubbing } } }).catch(() => {});
+  if (item) item.dub = { player, dubbing };
+  const want = current?.number;
+  renderEps();
+  play(pickEpisode(want));
+};
+
+function setTheater(on) {
+  document.body.classList.toggle('theater', on);
+  $('theater').setAttribute('aria-pressed', String(on));
+  try { localStorage.setItem('aq-theater', on ? '1' : ''); } catch {}
+}
+$('theater').onclick = () => setTheater(!document.body.classList.contains('theater'));
+addEventListener('keydown', e => {
+  if (e.target.closest('input, select, textarea')) return;
+  if (/^[tTеЕ]$/.test(e.key)) setTheater(!document.body.classList.contains('theater'));
 });
+try { if (localStorage.getItem('aq-theater')) setTheater(true); } catch {}
+
+// ---------- start ----------
+
+async function findOnYummy(title) {
+  const r = await send({ type: 'search', q: title }).catch(() => null);
+  const norm = s => (s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  return (r?.results || []).find(x => norm(x.title) === norm(title)) || null;
+}
 
 async function main() {
   const { items, settings } = await getState();
+  if ((settings.lang || 'en') !== getLang()) setLang(settings.lang || 'en');
+  translateDom();
   applyTheme(settings);
-  const item = items.find(i => i.id === params.get('id'));
-  if (!item) return stage('Тайтл не знайдено.');
-  $('title').textContent = item.title;
-  document.title = `${item.title} — Tsuzuki`;
-  const y = yummyOf(item.url);
-  if (!y) return stage('Цей тайтл не з YummyAnime. Пошук його на YummyAnime за назвою буде у 3.0.');
-  $('onSite').href = item.url;
-  stage('Завантажую плеєри…');
+  if (!titleUrl) return stage(t('Тайтл не вказано.'));
+  const known = items.find(i => normUrl(i.url) === normUrl(titleUrl));
+  const name = known?.title || params.get('t') || '';
+  $('title').textContent = name;
+  document.title = name || 'Tsuzuki';
+  $('onSite').href = titleUrl;
+
+  // Register as this title's tab (like content.mjs) and get its progress.
+  item = await call({ type: 'hello', title: name, poster: known?.poster || params.get('p') || '' });
+  if (item && !item.id && known) item.id = known.id;
+  if (item && !item.dub && known?.dub) item.dub = known.dub;
+
+  let y = yummyOf(titleUrl);
+  if (!y) {
+    stage(t('Шукаю «{t}» на YummyAnime…', { t: name || titleUrl }));
+    const hit = name && await findOnYummy(name);
+    if (!hit) { location.replace(titleUrl); return; }       // not on YummyAnime: watch on its own site
+    y = yummyOf(hit.url);
+    $('sub').textContent = t('Знайдено на YummyAnime: {t}', { t: hit.title });
+  }
+  stage(t('Завантажую плеєри…'));
+  let anime;
   try {
-    const anime = (await (await fetch(`${y.origin}/api/anime/${y.slug}`)).json()).response;
+    anime = (await (await fetch(`${y.origin}/api/anime/${y.slug}`)).json()).response;
     videos = (await (await fetch(`${y.origin}/api/anime/${anime.anime_id}/videos`)).json()).response || [];
-  } catch (e) { return stage('Не вдалося отримати плеєри з YummyAnime: ' + e.message); }
-  if (!videos.length) return stage('YummyAnime не має плеєрів для цього тайтлу.');
-  const watched = new Set(item.watched || []);
-  let ep = params.get('ep') || '';
-  let key = renderDubs(item);
-  const pickEp = list => list.find(v => v.number == ep) || list.find(v => !watched.has(+v.number)) || list[0];
-  let list = renderEps(key, item, ep);
-  let v = pickEp(list); ep = v.number; renderEps(key, item, ep);
-  play(v);
-  $('dub').onchange = () => { key = $('dub').value; list = renderEps(key, item, ep); v = pickEp(list); ep = v.number; renderEps(key, item, ep); play(v); };
-  $('eps').onclick = e => { const b = e.target.closest('[data-ep]'); if (!b) return; ep = b.dataset.ep; renderEps(key, item, ep); play(list.find(x => x.number == ep)); };
+  } catch {
+    return stage(`${t('Не вдалося отримати плеєри з YummyAnime.')}<br><a href="${titleUrl}">${t('Відкрити на сайті')}</a>`);
+  }
+  if (!name && anime?.title) { $('title').textContent = anime.title; document.title = anime.title; call({ type: 'hello', title: anime.title }); }
+  if (!videos.length) return stage(`${t('YummyAnime ще не має плеєрів для цього тайтлу.')}<br><a href="${titleUrl}">${t('Відкрити на сайті')}</a>`);
+  if (!item?.total && anime?.episodes?.count && item) item.total = anime.episodes.count;
+  renderDubs();
+  renderEps();
+  play(pickEpisode(params.get('ep')));
 }
 main();

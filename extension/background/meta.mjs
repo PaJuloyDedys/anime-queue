@@ -128,9 +128,9 @@ export async function yummyOrigin() {
   return y ? new URL(y.url).origin : 'https://old.yummy-ani.me';
 }
 
-export async function searchYummy(q) {
+export async function searchYummy(q, limit = 8) {
   const origin = await yummyOrigin();
-  const r = await fetch(`${origin}/api/search?q=${encodeURIComponent(q)}&limit=8`, { credentials: 'omit' });
+  const r = await fetch(`${origin}/api/search?q=${encodeURIComponent(q)}&limit=${Math.min(40, Math.max(1, limit | 0 || 8))}`, { credentials: 'omit' });
   if (!r.ok) throw new Error(t('Пошук не відповів ({n})', { n: r.status }));
   const list = (await r.json()).response || [];
   const { items } = await getState();
@@ -140,7 +140,7 @@ export async function searchYummy(q) {
     return {
       title: a.title, url, year: a.year || 0, type: a.type?.shortname || '',
       status: a.anime_status?.alias || '', poster: absUrl(a.poster?.small || a.poster?.medium),
-      episodes: a.episodes?.count || a.episodes?.aired || 0,
+      episodes: a.episodes?.count || a.episodes?.aired || 0, rating: a.rating?.average || 0, big: absUrl(a.poster?.medium || a.poster?.big || a.poster?.small),
       known: known ? { id: known.id, status: known.status } : null
     };
   });

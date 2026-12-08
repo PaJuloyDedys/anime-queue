@@ -67,6 +67,7 @@ export async function renderSettings(box) {
     <section class="card">
       <h2>${t('Вигляд')}</h2>
       <div class="row"><div><b>${t('Мова')}</b><p>Language / Мова / Язык</p></div>${seg('lang', LANGS, s.lang || 'en')}</div>
+      <div class="row"><div><b>${t('Де дивитися серії')}</b><p>${t('«▶ Серія N» відкриває плеєр у Tsuzuki (озвучка запам’ятовується, опенінг пропускається, наступна серія вмикається сама) або сторінку на YummyAnime.')}</p></div>${seg('watchIn', { tsuzuki: 'Tsuzuki', site: 'YummyAnime' }, s.watchIn || 'tsuzuki')}</div>
       <div class="row"><div><b>${t('Тема')}</b><p>${t('«Авто» бере тему сайту, з якого більшість твоїх тайтлів. Зараз:')} ${esc(THEMES[resolved])}.</p></div>
         <div class="swatches" data-set="theme">${Object.entries(THEMES).map(([k, v]) =>
           `<button class="swatch sw-${k}" data-v="${k}" aria-pressed="${k === (s.theme || 'auto')}"><i${k === 'custom' ? ` style="--cc:${customOf(s).accent}"` : ''}></i>${v}</button>`).join('')}</div></div>
