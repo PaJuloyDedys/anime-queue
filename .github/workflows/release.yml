@@ -1,5 +1,10 @@
 # Tags and GitHub releases are created here, from extension/CHANGELOG.md, whenever the
-# manifest version changes on main. Run it by hand with "backfill" to release older versions.
+# manifest version changes on main. Run it by hand with "backfill" to release older versions,
+# or with "rebuild" (once, after a history rewrite) to delete every release and tag and recreate them.
+#
+# Safety: only pushes to main of the owner's repository publish anything. Forks and pull
+# requests never run this workflow (no pull_request trigger), and the third-party action is
+# pinned to a commit so a moved tag can't change what runs here.
 name: Release
 
 on:
@@ -12,20 +17,33 @@ on:
         description: Also create releases for older CHANGELOG versions
         type: boolean
         default: true
+      rebuild:
+        description: Delete ALL releases and tags first, then recreate them (after a history rewrite)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   release:
+    if: github.repository == 'PaJuloyDedys/anime-queue' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: File list is current
         run: python3 tools/build-files.py --check
       - name: Create tag and release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 tools/github-release.py ${{ (github.event_name == 'workflow_dispatch' && inputs.backfill) && '--backfill' || '' }}
+        run: >-
+          python3 tools/github-release.py
+          ${{ (github.event_name == 'workflow_dispatch' && inputs.rebuild) && '--rebuild' || '' }}
+          ${{ (github.event_name == 'workflow_dispatch' && inputs.backfill) && '--backfill' || '' }}

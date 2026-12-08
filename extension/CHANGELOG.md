@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.9.3 - 2026-12-08
+- Updater safety: the Update button only installs packages from the project's own Supabase `releases` bucket, and only when the package's manifest `key` matches the installed extension (so a package that isn't Tsuzuki can't be written into the folder).
+- Release workflow hardening before the repository goes public: runs only on `main` of `PaJuloyDedys/anime-queue`, `actions/checkout` pinned to a commit, credentials not persisted, one run at a time; new `rebuild` input recreates all releases and tags after a history rewrite. Checklist in `docs/PUBLISHING.md`.
+
 ## 2.9.2 - 2026-12-08
 - Title card: the action row is one line of equal-height buttons: a compact primary button (▶ Episode N / Open / To the tab), then icon buttons for Recommend, Share, ♥ and 18+, with tooltips. The primary button lost its stray top margin that pushed the row out of line.
 - Mark any title as 18+ by hand (the 18+ button in the card; `item.adultMark` true/false overrides the site rule in `mutate`, synced, so friends stop seeing it too). Titles whose YummyAnime genres include Эротика/Хентай show "Looks like 18+ — Mark as 18+ / No" in the card; "No" is remembered (`adultHintDismissed`).

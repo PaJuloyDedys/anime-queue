@@ -679,5 +679,7 @@ export default {
  "Ні": "No",
  "Позначено 18+: тайтл тепер у вкладці «18+»": "Marked 18+: the title is now in the 18+ tab",
  "Позначено 18+. Друзі його не бачать; окрему вкладку можна ввімкнути в налаштуваннях (Контент 18+).": "Marked 18+. Friends can't see it; a separate tab can be turned on in Settings (18+ content).",
- "Позначку 18+ прибрано": "18+ mark removed"
+ "Позначку 18+ прибрано": "18+ mark removed",
+ "Оновлення з чужого джерела відхилено.": "Update from an unknown source was rejected.",
+ "Пакет не від Tsuzuki (інший ключ розширення). Оновлення відхилено.": "The package isn't Tsuzuki (different extension key). Update rejected."
 };

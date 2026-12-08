@@ -8,6 +8,7 @@ import { t } from '../shared/i18n.js';
 import { send } from '../shared/store.js';
 import { unzip } from '../shared/unzip.js';
 import { fetchRetry } from '../background/sync.js';
+import { SUPABASE } from '../shared/config.js';
 
 const DB = 'tsuzuki-updater', STORE = 'handles', KEY = 'extDir';
 
@@ -87,6 +88,8 @@ export async function updateNow(url, version, onStep = () => {}) {
   if (!dir) dir = await connectFolder();
   if (!(await looksLikeUs(dir))) { await forgetFolder(); throw new Error(t('Папка змінилась. Підключи папку Tsuzuki ще раз.')); }
 
+  // Only packages from our own releases bucket (written by the admin role only).
+  if (!String(url).startsWith(`${SUPABASE.url}/storage/v1/object/public/releases/`)) throw new Error(t('Оновлення з чужого джерела відхилено.'));
   onStep(t('Завантажую {v}…', { v: version }));
   let r;
   try { r = await fetchRetry(url, { timeout: 90000 }); }
@@ -100,6 +103,8 @@ export async function updateNow(url, version, onStep = () => {}) {
   const manifest = entries.find(e => e.name === 'manifest.json');
   if (!manifest) throw new Error(t('У пакеті немає manifest.json'));
   const newVersion = JSON.parse(new TextDecoder().decode(manifest.data)).version;
+  const pkgKey = JSON.parse(new TextDecoder().decode(manifest.data)).key, myKey = chrome.runtime.getManifest().key;
+  if (myKey && pkgKey !== myKey) throw new Error(t('Пакет не від Tsuzuki (інший ключ розширення). Оновлення відхилено.'));
   if (version && newVersion !== version) throw new Error(t('У пакеті версія {a}, а очікувалась {b}', { a: newVersion, b: version }));
 
   const oldFiles = (await readJson(dir, 'files.json')) || [];

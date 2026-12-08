@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.9.2-d9363e">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.9.3-d9363e">
   <img alt="Chrome MV3" src="https://img.shields.io/badge/Chrome-MV3-4285f4">
   <img alt="Languages" src="https://img.shields.io/badge/UI-en%20%7C%20uk%20%7C%20ru-555">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-2fa868">
@@ -20,7 +20,7 @@
 
 Close a title tab and it lands in *Watching*. Watch an episode on YummyAnime and it is ticked off. A new episode airs and a quiet bell tells you. Built around [YummyAnime](https://yummyani.me), with basic support for other anime sites.
 
-Current version: **2.9.2**.
+Current version: **2.9.3**.
 
 <p align="center"><img src="docs/screenshots/dashboard.png" alt="Dashboard overview: continue watching, ongoing schedule, stats" width="820"></p>
 
@@ -114,7 +114,7 @@ extension/                 the extension itself (load this folder)
   CHANGELOG.md, release-notes.json, files.json
 supabase/                  schema.sql (full) and upgrade-*.sql for existing projects
 tools/                     build-files.py, github-release.py, make-icons.py
-docs/                      SUPABASE.md, PERFORMANCE.md, screenshots/
+docs/                      SUPABASE.md, PERFORMANCE.md, PUBLISHING.md, screenshots/
 .github/workflows/         release.yml
 ```
 

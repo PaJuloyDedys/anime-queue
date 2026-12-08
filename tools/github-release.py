@@ -3,6 +3,8 @@
 
   python3 tools/github-release.py            # release the current manifest version if it has none yet
   python3 tools/github-release.py --backfill # also create releases for every older CHANGELOG version
+  python3 tools/github-release.py --rebuild  # delete every release and tag, then backfill
+                                             # (once, after the history rewrite in docs/PUBLISHING.md)
 
 A version without a tag is tagged at the commit whose subject starts with that version
 ("2.0.0: …" or "v1.9.0: …"). The newest release gets the packaged zip attached.
@@ -99,7 +101,24 @@ def release(version, date, text, latest):
     print(f'{tag}: released')
 
 
+def rebuild():
+    """Delete all releases and v* tags: after a history rewrite they point at commits that no
+    longer exist on main (and may still contain removed files)."""
+    repo = os.environ['GITHUB_REPOSITORY']
+    rels = json.loads(sh('gh', 'release', 'list', '--limit', '500', '--json', 'tagName').stdout or '[]')
+    for r in rels:
+        sh('gh', 'release', 'delete', r['tagName'], '--yes', check=False)
+        print(f"{r['tagName']}: release deleted")
+    for tag in sh('git', 'tag', '-l', 'v*').stdout.split():
+        sh('gh', 'api', '-X', 'DELETE', f'repos/{repo}/git/refs/tags/{tag}', check=False)
+        sh('git', 'tag', '-d', tag, check=False)
+        print(f'{tag}: tag deleted')
+
+
 def main():
+    if '--rebuild' in sys.argv:
+        rebuild()
+        sys.argv.append('--backfill')
     cur = current()
     secs = sections()
     known = {v for v, _, _ in secs}
