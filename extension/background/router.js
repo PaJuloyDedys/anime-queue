@@ -98,6 +98,7 @@ export async function handle(msg, sender) {
       if (!['auto', 'winter', 'spring', 'summer', 'autumn', 'off'].includes(next.season)) next.season = 'auto';
       next.motion = next.motion !== false;
       next.holidays = next.holidays !== false;
+      next.recap = next.recap !== false;
       next.seasonIcon = next.seasonIcon !== false;
       if (!/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(next.birthday || '')) next.birthday = '';
       await chrome.storage.local.set({ settings: next });

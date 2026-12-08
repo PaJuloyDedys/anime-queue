@@ -7,6 +7,7 @@ export const DEFAULT_SETTINGS = {
   adultSites: [],  // custom domains marked 18+
   holidays: true,  // holiday looks (New Year, Valentine's, Halloween, birthday)
   birthday: '',    // 'MM-DD'
+  recap: true,     // year recap item in the sidebar (Dec–Jan)
   seasonIcon: true, // seasonal / holiday mark on the toolbar ticket
   shareStats: true, // daily performance report to the admin (numbers only)
   notifyAdds: true, // system notification when a closed tab's title is added

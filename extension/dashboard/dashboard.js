@@ -213,14 +213,6 @@ function renderHome(box) {
     return s;
   };
 
-  if (recapYear()) {
-    const b = document.createElement('button');
-    b.className = 'recap-banner';
-    b.innerHTML = `<span class="rb-y">${recapYear()}</span><span><b>${t('Твої підсумки року готові')}</b><small>${t('Серії, години, жанри й топ року — у сторіс і картці для друзів')}</small></span><span class="rb-go">▶</span>`;
-    b.onclick = showRecap;
-    box.append(b);
-  }
-
   if (watching.length) {
     const s = sec(t('Продовжити перегляд'), fresh.length ? `${t('нові серії в')} ${fresh.length}` : `${watching.length} ${t('тайтл(ів)')}`);
     tilesHtmlInto(s, watching.slice(0, 18), true);
@@ -543,7 +535,7 @@ function renderNav() {
     if (k === 'friends' && !acct.signedIn) return '';
     if (k === 'adult' && !state.settings.adult) return '';
     if (k === 'schedule' && !scheduleCount(items) && view !== 'schedule') return '';
-    if (k === 'recap') return recapYear() ? `<button data-k="recap" class="recap-nav">✦ ${t('Підсумки {y}', { y: recapYear() })}</button>` : '';
+    if (k === 'recap') return recapYear() && state.settings.recap !== false ? `<button data-k="recap" class="recap-nav">✦ ${t('Підсумки {y}', { y: recapYear() })}</button>` : '';
     const sep = ['watching', 'stale', 'deleted'].includes(k) ? '<div class="sep"></div>' : '';
     const extra = k === 'watching' && fresh ? `<span class="new" title="${t('Нові серії')}">+${fresh}</span>`
       : k === 'settings' ? `<span class="gear" aria-hidden="true">${GEAR}</span>`

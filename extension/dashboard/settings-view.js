@@ -76,6 +76,8 @@ export async function renderSettings(box) {
         <label class="switch"><input type="checkbox" id="seasonIcon" ${s.seasonIcon !== false ? 'checked' : ''}><span></span></label></div>
       <div class="row"><div><b>${t('Свята')}</b><p>${t('Новий рік, День закоханих, Гелловін і твій день народження: свої кольори, гірлянда й частинки.')}${holidayOf(s) ? ' ' + t('Зараз: {h}.', { h: HOLIDAY_NAMES[holidayOf(s)] }) : ''}</p></div>
         <label class="switch"><input type="checkbox" id="holidays" ${s.holidays !== false ? 'checked' : ''}><span></span></label></div>
+      <div class="row"><div><b>${t('Підсумки року')}</b><p>${t('Пункт «Підсумки» в меню зліва з грудня по січень.')}</p></div>
+        <label class="switch"><input type="checkbox" id="recapNav" ${s.recap !== false ? 'checked' : ''}><span></span></label></div>
       <div class="row"><div><b>${t('День народження')}</b><p>${t('Того дня дашборд привітає тебе конфеті.')}</p></div>${birthdayPicker(s.birthday)}</div>
       <div class="row"><div><b>${t('Анімації')}</b><p>${t('Вимикає рух в інтерфейсі й сезонні частинки.')}</p></div>
         <label class="switch"><input type="checkbox" id="motion" ${s.motion !== false ? 'checked' : ''}><span></span></label></div>
@@ -410,6 +412,7 @@ $('content').addEventListener('change', async e => {
     return;
   }
   if (el.id === 'motion') await send({ type: 'settings', settings: { motion: el.checked } });
+  if (el.id === 'recapNav') await send({ type: 'settings', settings: { recap: el.checked } });
   if (el.id === 'holidays') await send({ type: 'settings', settings: { holidays: el.checked } });
   if (el.id === 'seasonIcon') await send({ type: 'settings', settings: { seasonIcon: el.checked } });
   if (el.id === 'bdayDay' || el.id === 'bdayMonth') {

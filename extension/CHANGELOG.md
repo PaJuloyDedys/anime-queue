@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.10.1 - 2026-12-08
+- Year recap lives only in the sidebar: the Overview banner is gone. Settings → Appearance → *Year recap* hides the sidebar item too (`settings.recap`).
+
 ## 2.10.0 - 2026-12-08
 - Weekly schedule (`dashboard/schedule-view.js`): the "Watching" ongoings on the weekday and time of their next episode (YummyAnime's `next_date`, repeated weekly), today highlighted, episodes already out this week dimmed, new unwatched ones marked. A compact week strip replaces the old ongoing list on the Overview; the full calendar is the new *Schedule* page (shown in the sidebar when there are ongoings in Watching).
 - Year recap (`dashboard/recap-view.js`): full-screen story slides (episodes and hours, titles, favourite genres, top titles, the biggest marathon or the longest title) with a shareable 1080×1350 PNG card at the end. Available from December 1 to January 31 (sidebar item and a banner on the Overview). 2026 counts everything in the lists.

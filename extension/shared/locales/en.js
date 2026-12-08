@@ -715,5 +715,7 @@ export default {
  "Серії, години, жанри й топ року — у сторіс і картці для друзів": "Episodes, hours, genres and your top titles: as stories and a card for friends",
  "Розклад на тиждень": "This week's schedule",
  "серії з «Дивлюсь»": "episodes from “Watching”",
- "Увесь розклад": "Full schedule"
+ "Увесь розклад": "Full schedule",
+ "Підсумки року": "Year recap",
+ "Пункт «Підсумки» в меню зліва з грудня по січень.": "The “Recap” item in the left menu from December to January."
 };
