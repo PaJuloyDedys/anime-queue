@@ -80,7 +80,7 @@ extension/                 the extension itself (load this folder)
   CHANGELOG.md, release-notes.json, files.json
 supabase/                  schema.sql (full) and upgrade-*.sql for existing projects
 tools/                     build-files.py, github-release.py, make-icons.py
-docs/                      SUPABASE.md
+docs/                 SUPABASE.md, BACKLOG.md
 .github/workflows/         release.yml
 ```
 
