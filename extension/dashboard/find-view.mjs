@@ -9,6 +9,8 @@ import { D } from './ctx.mjs';
 
 const PAGE = 24;
 const listName = s => STATUSES[s] || s;
+// Deleted titles count as not in the lists here: "+ Plans" brings them back.
+const inLists = r => r.known && r.known.status !== 'deleted';
 const watchUrl = r => chrome.runtime.getURL(`watch/watch.html?u=${encodeURIComponent(r.url)}&t=${encodeURIComponent(r.title)}&p=${encodeURIComponent(r.poster || '')}`);
 
 let lastQ = '', results = [], seq = 0, timer = 0, more = false;
@@ -31,7 +33,7 @@ export function yummyCardsHtml(list, from = 0) {
         ${r.status === 'ongoing' ? `<span class="tag soft">${t('онгоінг')}</span>` : r.status === 'announcement' ? `<span class="tag plain">${t('анонс')}</span>` : ''}
         <div class="facts">
           <button class="primary" data-act="watch">▶ ${t('Дивитися')}</button>
-          ${r.known ? `<span class="tag plain">${esc(listName(r.known.status))}</span>` : `<button data-act="plan">+ ${t('В плани')}</button>`}
+          ${inLists(r) ? `<button class="fstate" data-act="card" title="${t('Відкрити картку')}">✓ ${esc(listName(r.known.status))}</button>` : `<button data-act="plan">+ ${t('В плани')}</button>`}
         </div></div>
     </article>`).join('');
 }
@@ -45,10 +47,15 @@ export async function onYummyCardClick(e, list, repaint) {
     if (r.known?.id && r.known.status !== 'deleted') return send({ type: 'open', id: r.known.id });
     return chrome.tabs.create({ url: watchUrl(r) });
   }
+  if (b.dataset.act === 'card') {
+    if (r.known?.id) D.openDrawer(r.known.id);
+    return;
+  }
   if (b.dataset.act === 'plan') {
-    await send({ type: 'add-url', url: r.url, title: r.title, status: 'planned' });
+    const res = await send({ type: 'add-url', url: r.url, title: r.title, status: 'planned' }).catch(() => null);
     D.toast(t('Додано в «В планах»: {t}', { t: r.title }));
-    r.known = { status: 'planned' };
+    r.known = { ...(r.known || {}), id: res?.item?.id || r.known?.id, status: res?.item?.status || 'planned' };
+    if (D.reload) await D.reload();
     repaint();
   }
 }

@@ -824,5 +824,6 @@ export default {
  "Чекаємо, поки завантажиться: {names}": "Waiting for the player to load: {names}",
  "👥 Разом": "👥 Together",
  "Сповіщення про запрошення": "Invite notifications",
- "Коли друг кличе дивитися разом, Windows показує сповіщення з кнопкою «Приєднатися». Запрошення також лишається в дзвіночку.": "When a friend invites you to watch together, Windows shows a notification with a Join button. The invite also stays in the bell."
+ "Коли друг кличе дивитися разом, Windows показує сповіщення з кнопкою «Приєднатися». Запрошення також лишається в дзвіночку.": "When a friend invites you to watch together, Windows shows a notification with a Join button. The invite also stays in the bell.",
+ "Відкрити картку": "Open the card"
 };

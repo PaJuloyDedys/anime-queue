@@ -1,9 +1,13 @@
 # Changelog
 
+## 3.1.3 - 2026-12-09
+- Find cards: the actions always stack the same way (▶ Watch, then the list slot) at a fixed size; a title in the lists shows "✓ <list>" as a button that opens its card in the drawer (it was a small tag that sometimes sat beside Watch, sometimes below); deleted titles count as not in the lists ("+ Plans" brings them back) instead of showing the raw status "deleted".
+- Release notes for 3.1.3 sum up everything since 3.0.0 (the first big update for most installs).
+
 ## 3.1.2 - 2026-12-09
 - Watch page: previous/next episode are centred SVG chevrons (the ‹ › glyphs sat off-centre), and the controls row under the player is a frosted bar that stays readable on any ambient colour (dark in theater mode).
 - The season's falling particles (as on the dashboard) now fall behind the watch page too; theater mode stops them, and they follow the Animations setting.
-- Release notes for 3.1.2 sum up everything since 3.0.0 (the first big update for most installs); the update banner shows "Headline — details" notes with a bold headline.
+- The update banner shows "Headline — details" notes with a bold headline.
 
 ## 3.1.1 - 2026-12-09
 - An invite to watch together also shows a system notification (it stays until answered) with Join and Not now; Join opens the room, the bell note is cleared. Settings → Lists → "Invite notifications" turns it off (`settings.notifyRooms`, on by default). This is the second system notification besides "added to Watching" (owner's decision).

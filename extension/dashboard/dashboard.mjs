@@ -76,6 +76,7 @@ Object.assign(D, {
   splitAdult: (...a) => splitAdult(...a),
   tilesHtmlInto: (...a) => tilesHtmlInto(...a),
   toast: (...a) => toast(...a),
+  openDrawer: (...a) => openDrawer(...a),
   upd: (...a) => upd(...a),
   reload: async () => { state = await getState(); splitAdult(); }
 });
