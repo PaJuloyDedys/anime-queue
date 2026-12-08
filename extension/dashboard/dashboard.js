@@ -359,6 +359,17 @@ function closeDrawer() {
   render(true);
 }
 
+// A title from a regular site whose YummyAnime genres look adult: offer to move it to 18+.
+const ADULT_GENRES = /^(эротика|еротика|хентай|hentai|erotica|ecchi-18)$/i;
+function adultHint(it) {
+  if (it.adult || it.adultMark === false || it.adultHintDismissed) return '';
+  const g = (it.meta?.genres || []).find(x => ADULT_GENRES.test(String(x).trim()));
+  if (!g) return '';
+  return `<div class="adult-hint">${t('Схоже на 18+ (жанр «{g}»).', { g: esc(g) })}
+    <button class="link" data-a="adult-yes">${t('Позначити як 18+')}</button>
+    <button class="link quiet" data-a="adult-no">${t('Ні')}</button></div>`;
+}
+
 function renderDrawer() {
   const it = byId(openId);
   const d = $('drawer');
@@ -376,9 +387,12 @@ function renderDrawer() {
         <div class="t" contenteditable="plaintext-only" spellcheck="false" title="${t('Клікни, щоб перейменувати')}">${esc(it.title)}</div>
         <div class="chips">${chipsHtml(it, { full: true })}</div>
         ${del ? `<button class="primary" data-a="restore">${t('Повернути зі «Видалених»')}</button>`
-          : `<div class="hero-acts"><button class="primary" data-a="open">${it.openTabId ? t('Перейти до вкладки') : caughtUp(it) ? t('Відкрити сторінку') : `${t('Продовжити з серії')} ${next}`}</button>
-             ${acct.signedIn ? `<button data-a="recommend" title="${t('Порадити другу')}">${t('Порадити')}</button><button data-a="share" title="${t('У спільний список')}">${t('У спільний')}</button>` : ''}
-             <button class="fav-btn" data-a="fav" aria-pressed="${!!it.fav}" title="${it.fav ? t('Прибрати з улюбленого') : t('В улюблене')}" aria-label="${t('Улюблене')}">♥</button></div>`}
+          : `<div class="hero-acts">
+             <button class="primary go" data-a="open" title="${it.openTabId ? t('Перейти до вкладки') : caughtUp(it) ? t('Відкрити сторінку') : `${t('Продовжити з серії')} ${next}`}">${ICONS.play}<span>${it.openTabId ? t('До вкладки') : caughtUp(it) ? t('Відкрити') : t('Серія {n}', { n: next })}</span></button>
+             ${acct.signedIn ? `<button class="act" data-a="recommend" title="${t('Порадити другу')}" aria-label="${t('Порадити другу')}">${ICONS.send}</button><button class="act" data-a="share" title="${t('У спільний список')}" aria-label="${t('У спільний список')}">${ICONS.people}</button>` : ''}
+             <button class="act fav-btn" data-a="fav" aria-pressed="${!!it.fav}" title="${it.fav ? t('Прибрати з улюбленого') : t('В улюблене')}" aria-label="${t('Улюблене')}">${ICONS.heart}</button>
+             <button class="act adult-btn" data-a="adult" aria-pressed="${!!it.adult}" title="${it.adult ? t('Прибрати позначку 18+') : t('Позначити як 18+')}" aria-label="18+">18+</button></div>
+             ${adultHint(it)}`}
       </div>
     </div>
     <div class="sec">
@@ -465,6 +479,15 @@ $('drawer').addEventListener('click', async e => {
   if (b.dataset.a === 'open') send({ type: 'open', id: it.id });
   if (b.dataset.a === 'recommend') return recommendDialog(it);
   if (b.dataset.a === 'share') return shareDialog(it);
+  if (b.dataset.a === 'adult' || b.dataset.a === 'adult-yes') {
+    const on = b.dataset.a === 'adult-yes' ? true : !it.adult;
+    await upd(it.id, { adultMark: on });
+    toast(on ? (state.settings.adult ? t('Позначено 18+: тайтл тепер у вкладці «18+»') : t('Позначено 18+. Друзі його не бачать; окрему вкладку можна ввімкнути в налаштуваннях (Контент 18+).'))
+      : t('Позначку 18+ прибрано'));
+    if (on && state.settings.adult) closeDrawer();
+    return;
+  }
+  if (b.dataset.a === 'adult-no') { await upd(it.id, { adultHintDismissed: true }); return; }
   if (b.dataset.a === 'fav') { await upd(it.id, { fav: !it.fav }); toast(it.fav ? t('Прибрано з улюбленого') : t('Додано в улюблене')); }
   if (b.dataset.a === 'restore') {
     const r = await send({ type: 'restore', id: it.id });

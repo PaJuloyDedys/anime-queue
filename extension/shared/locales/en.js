@@ -670,5 +670,14 @@ export default {
  "Остання перевірка: {when}.": "Last checked: {when}.",
  "Ще не перевірялось.": "Not checked yet.",
  "Помилка перевірки:": "Check failed:",
- "Не вдалося завантажити оновлення: немає з’єднання з supabase.co. Увімкни VPN і натисни «Оновити» ще раз або завантаж zip вручну.": "Couldn't download the update: no connection to supabase.co. Turn on a VPN and press “Update” again, or download the zip by hand."
+ "Не вдалося завантажити оновлення: немає з’єднання з supabase.co. Увімкни VPN і натисни «Оновити» ще раз або завантаж zip вручну.": "Couldn't download the update: no connection to supabase.co. Turn on a VPN and press “Update” again, or download the zip by hand.",
+ "До вкладки": "To the tab",
+ "Серія {n}": "Episode {n}",
+ "Прибрати позначку 18+": "Remove the 18+ mark",
+ "Позначити як 18+": "Mark as 18+",
+ "Схоже на 18+ (жанр «{g}»).": "Looks like 18+ (genre “{g}”).",
+ "Ні": "No",
+ "Позначено 18+: тайтл тепер у вкладці «18+»": "Marked 18+: the title is now in the 18+ tab",
+ "Позначено 18+. Друзі його не бачать; окрему вкладку можна ввімкнути в налаштуваннях (Контент 18+).": "Marked 18+. Friends can't see it; a separate tab can be turned on in Settings (18+ content).",
+ "Позначку 18+ прибрано": "18+ mark removed"
 };

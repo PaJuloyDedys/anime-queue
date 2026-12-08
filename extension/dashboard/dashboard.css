@@ -144,7 +144,7 @@ section.block > h2 button { margin-left: auto; font-size: 12.5px; padding: 5px 1
 .drawer .t { font-weight: 700; font-size: 19px; line-height: 1.3; outline: none; border-radius: 6px; padding: 1px 4px; margin: 0 28px 10px -4px; }
 .drawer .t:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
 .drawer .t:focus { background: var(--accent-soft); }
-.drawer .hero .primary { margin-top: 14px; padding: 9px 16px; }
+.drawer .hero-acts { margin-top: 14px; }
 .drawer .sec { padding: 14px 22px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
 .drawer .sec h4 { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .drawer .strip { max-width: none; gap: 3px; flex-wrap: wrap; }
@@ -307,7 +307,19 @@ dialog .field { display: grid; gap: 6px; color: var(--muted); font-size: 13px; m
 /* favourites */
 .tag.fav { background: #e8484d; color: #fff; }
 .hero-acts { display: flex; gap: 8px; align-items: center; }
+.hero-acts > button { height: 38px; margin: 0; }
+.hero-acts .go { display: inline-flex; align-items: center; gap: 7px; padding: 0 16px 0 13px; white-space: nowrap; }
+.hero-acts .go svg { width: 15px; height: 15px; fill: currentColor; }
+.hero-acts .act { width: 38px; padding: 0; display: grid; place-items: center; color: var(--muted); }
+.hero-acts .act svg { width: 18px; height: 18px; fill: currentColor; }
+.hero-acts .act:hover { color: var(--ink); }
+.adult-btn { font-size: 12px; font-weight: 800; letter-spacing: -.02em; }
+.adult-btn[aria-pressed="true"] { color: #fff; background: #7c3aed; border-color: #7c3aed; }
+.adult-btn[aria-pressed="true"]:hover { color: #fff; }
+.adult-hint { margin-top: 10px; font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.adult-hint .quiet { color: var(--muted); font-weight: 500; }
 .fav-btn, .fav-filter { width: 38px; height: 38px; padding: 0; display: grid; place-items: center; font-size: 17px; color: var(--muted); }
+.fav-btn[aria-pressed="true"]:hover { color: #fff; }
 .fav-btn[aria-pressed="true"], .fav-filter[aria-pressed="true"] { color: #fff; background: #e8484d; border-color: #e8484d; }
 
 /* YummyAnime import */

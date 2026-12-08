@@ -52,10 +52,11 @@ export function mutate(fn, opts = {}) {
       const s = await memoState();
       const before = memo.fps || new Map(s.items.map(i => [i.id, fingerprint(i)]));
       const out = await fn(s.items, s.settings, s.progress);
-      // 18+ flag follows the title's site (built-in adult sites, custom domains marked 18+);
+      // 18+ flag follows the title's site (built-in adult sites, custom domains marked 18+),
+      // unless the user marked the title by hand (adultMark true/false, 2.9.2);
       // stored so the server can hide these titles from friends.
       for (const it of s.items) {
-        if (adultFor(it.url, s.settings)) it.adult = true;
+        if (typeof it.adultMark === 'boolean' ? it.adultMark : adultFor(it.url, s.settings)) it.adult = true;
         else delete it.adult;
       }
       // updatedAt = last local change time; sync uses it to decide which version wins.

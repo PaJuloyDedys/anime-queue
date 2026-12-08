@@ -202,6 +202,9 @@ export const ICONS = {
   check: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="currentColor"/></svg>',
   trash: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 3.5h5l.6 1.5H16a.75.75 0 0 1 0 1.5h-.6l-.7 9.1A1.5 1.5 0 0 1 13.2 17H6.8a1.5 1.5 0 0 1-1.5-1.4l-.7-9.1H4a.75.75 0 0 1 0-1.5h2.9z"/></svg>',
   stop: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="2"/></svg>',
+  send: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.2 9.3l12.6-5.6c.6-.3 1.2.3.9.9l-5.6 12.6c-.3.6-1.1.5-1.3-.1L8.6 12 3.4 10.6c-.6-.2-.7-1-.2-1.3z"/></svg>',
+  people: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7.5" cy="7" r="2.8"/><circle cx="13.6" cy="7.8" r="2.2"/><path d="M2.5 15.6c0-2.6 2.2-4.4 5-4.4s5 1.8 5 4.4c0 .4-.3.7-.7.7H3.2c-.4 0-.7-.3-.7-.7zM13.5 16.3h3.3c.4 0 .7-.3.7-.7 0-2.1-1.6-3.6-3.8-3.7.8.9 1.3 2 1.3 3.4 0 .4-.1.7-.3 1z"/></svg>',
+  heart: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.8l-1-.9C5.2 12.5 2.7 10.3 2.7 7.6 2.7 5.4 4.4 3.7 6.6 3.7c1.3 0 2.5.6 3.4 1.6.9-1 2.1-1.6 3.4-1.6 2.2 0 3.9 1.7 3.9 3.9 0 2.7-2.5 4.9-6.3 8.3l-1 .9z"/></svg>',
   grid: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/></svg>'
 };
 

@@ -427,7 +427,7 @@ export async function addUrl(url, title, status = 'watching') {
   });
 }
 
-export const EDITABLE = ['title', 'status', 'total', 'note', 'poster', 'url', 'myRating', 'review', 'ratePromptDismissed', 'fav'];
+export const EDITABLE = ['title', 'status', 'total', 'note', 'poster', 'url', 'myRating', 'review', 'ratePromptDismissed', 'fav', 'adultMark', 'adultHintDismissed'];
 
 // --- Import from a YummyAnime list export ---
 // entries: [{ yaId, title, status, fav, score }], status already mapped to ours by the dashboard.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.9.2 - 2026-12-08
+- Title card: the action row is one line of equal-height buttons: a compact primary button (▶ Episode N / Open / To the tab), then icon buttons for Recommend, Share, ♥ and 18+, with tooltips. The primary button lost its stray top margin that pushed the row out of line.
+- Mark any title as 18+ by hand (the 18+ button in the card; `item.adultMark` true/false overrides the site rule in `mutate`, synced, so friends stop seeing it too). Titles whose YummyAnime genres include Эротика/Хентай show "Looks like 18+ — Mark as 18+ / No" in the card; "No" is remembered (`adultHintDismissed`).
+
 ## 2.9.1 - 2026-12-08
 - Fix: one failed update check hid the update banner for good. `update-status` returned a field named `error`, and `send()` in the pages treats that as a failed request, so the banner (and the page's own re-check, and the admin panel) gave up. The field is now `checkError`. Found on a friend's install updated 2.3 → 2.7.1 whose last check had failed on a blocked network.
 - Start-up is fault-tolerant: alarms are created and the update check runs first; every other install/startup step runs on its own (`step()`), and a failure is logged to `bootErrors` (shown in diagnostics) instead of stopping the rest. Every service-worker wake re-creates missing alarms and re-checks for updates if the last check is older than 35 minutes.
