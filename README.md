@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.11.1-d9363e">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.12.0-d9363e">
   <img alt="Chrome MV3" src="https://img.shields.io/badge/Chrome-MV3-4285f4">
   <img alt="Languages" src="https://img.shields.io/badge/UI-en%20%7C%20uk%20%7C%20ru-555">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-2fa868">
@@ -20,7 +20,7 @@
 
 Close a title tab and it lands in *Watching*. Watch an episode on YummyAnime and it is ticked off. A new episode airs and a quiet bell tells you. Built around [YummyAnime](https://yummyani.me), with basic support for other anime sites.
 
-Current version: **2.11.1**.
+Current version: **2.12.0**.
 
 <p align="center"><img src="docs/screenshots/dashboard.png" alt="Dashboard overview: continue watching, ongoing schedule, stats" width="820"></p>
 
@@ -82,7 +82,7 @@ When a new version is published, the popup and dashboard show a banner with the 
 
 ## Supported sites
 
-YummyAnime on any of its domains (yummyani.me, yummy-ani.me, yummyanime.tv, …; full support: API metadata and episode tracking), AnimeGO, AniLibria, Jut.su, AnimeVost, Anime365, HiAnime, Crunchyroll, Shikimori (queueing only). More domains can be added in *Settings → Sites*, which also checks whether a site is supported; the pool lives in [`extension/shared/sites.js`](extension/shared/sites.js).
+YummyAnime on any of its domains (yummyani.me, yummy-ani.me, yummyanime.tv, …; full support: API metadata and episode tracking), AnimeGO, AniLibria, Jut.su, AnimeVost, Anime365, HiAnime, Crunchyroll, Shikimori (queueing only). More domains can be added in *Settings → Sites*, which also checks whether a site is supported; the pool lives in [`extension/shared/sites.mjs`](extension/shared/sites.mjs).
 
 ## Where data is stored
 
@@ -126,13 +126,13 @@ Versions follow `MAJOR.MINOR.PATCH`. Every release bumps `extension/manifest.jso
 
 ## Adding a language
 
-1. Copy `extension/shared/locales/en.js` to `extension/shared/locales/<code>.js` and translate the values (keys stay Ukrainian).
-2. Import it in `i18n.js`, add it to `DICTS` and to `LANGS`, and add plural forms to `FORMS`.
+1. Copy `extension/shared/locales/en.mjs` to `extension/shared/locales/<code>.js` and translate the values (keys stay Ukrainian).
+2. Import it in `i18n.mjs`, add it to `DICTS` and to `LANGS`, and add plural forms to `FORMS`.
 3. Add `_locales/<code>/messages.json` for the extension name and description, and the chip strings in `content.js`.
 
 ## Your own backend
 
-The extension talks to one Supabase project, set in [`extension/shared/config.js`](extension/shared/config.js). The key there is the *publishable* key: it is meant to be public, and every table is protected by row-level security, so one user can't read or change another's list. To run your own copy, create a Supabase project, run [`supabase/schema.sql`](supabase/schema.sql) in its SQL Editor and put your project URL and publishable key in `config.js` (details in [docs/SUPABASE.md](docs/SUPABASE.md)). The first account that signs up becomes the admin.
+The extension talks to one Supabase project, set in [`extension/shared/config.mjs`](extension/shared/config.mjs). The key there is the *publishable* key: it is meant to be public, and every table is protected by row-level security, so one user can't read or change another's list. To run your own copy, create a Supabase project, run [`supabase/schema.sql`](supabase/schema.sql) in its SQL Editor and put your project URL and publishable key in `config.mjs` (details in [docs/SUPABASE.md](docs/SUPABASE.md)). The first account that signs up becomes the admin.
 
 ## Security
 

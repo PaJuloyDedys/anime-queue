@@ -1,20 +1,20 @@
 // Message router: every message from popup, dashboard and content script.
-import { getState, decodeItems, DEFAULT_SETTINGS, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate, newEpisodes, cleanTitle } from '../shared/store.js';
-import { isAnimeUrl, isTitleUrl, isAdultUrl, ANIME_MATCHES, YUMMY_HOST } from '../shared/sites.js';
-import * as Sync from './sync.js';
-import * as Notes from './notes.js';
-import { t, setLang } from '../shared/i18n.js';
-import { setToolbarIcon } from './icon.js';
-import * as Release from './release.js';
-import * as Friends from './friends.js';
-import * as Perf from './perf.js';
-import { accountStatus, forgetAccount, listAccounts, makeBackup, parkAccount, setSavedRole, pollFriends, rememberCurrent, switchAccount, syncNow, updateStatus, wipeLocal } from './account.js';
-import { NO_TIMING, canAdmin, diagnostics, perfSnapshot, qaAction, reportPerf, role } from './admin.js';
-import { newItem, titleFromUrl } from './items.js';
-import { refreshMeta, searchYummy } from './meta.js';
-import { mutate } from './state.js';
-import { EDITABLE, addFromTab, addUrl, importYummy, offerNext, onHello, onProgress, openDashboard, openItem, parkAll } from './tabs.js';
-import { refreshIcon } from './toolbar.js';
+import { getState, decodeItems, DEFAULT_SETTINGS, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate, newEpisodes, cleanTitle } from '../shared/store.mjs';
+import { isAnimeUrl, isTitleUrl, isAdultUrl, ANIME_MATCHES, YUMMY_HOST } from '../shared/sites.mjs';
+import * as Sync from './sync.mjs';
+import * as Notes from './notes.mjs';
+import { t, setLang } from '../shared/i18n.mjs';
+import { setToolbarIcon } from './icon.mjs';
+import * as Release from './release.mjs';
+import * as Friends from './friends.mjs';
+import * as Perf from './perf.mjs';
+import { accountStatus, forgetAccount, listAccounts, makeBackup, parkAccount, setSavedRole, pollFriends, rememberCurrent, switchAccount, syncNow, updateStatus, wipeLocal } from './account.mjs';
+import { NO_TIMING, canAdmin, diagnostics, perfSnapshot, qaAction, reportPerf, role } from './admin.mjs';
+import { newItem, titleFromUrl } from './items.mjs';
+import { refreshMeta, searchYummy } from './meta.mjs';
+import { mutate } from './state.mjs';
+import { EDITABLE, addFromTab, addUrl, importYummy, offerNext, onHello, onProgress, openDashboard, openItem, parkAll } from './tabs.mjs';
+import { refreshIcon } from './toolbar.mjs';
 
 export async function handle(msg, sender) {
   switch (msg.type) {

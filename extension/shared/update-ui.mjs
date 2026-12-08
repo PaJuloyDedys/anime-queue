@@ -1,6 +1,6 @@
 // "New version" and "What's new" banner, shared by popup and dashboard.
-import { esc, send } from './store.js';
-import { t, getLang } from './i18n.js';
+import { esc, send } from './store.mjs';
+import { t, getLang } from './i18n.mjs';
 
 const pick = notes => (notes && (notes[getLang()] || notes.en || notes.uk)) || [];
 const list = notes => `<ul>${pick(notes).map(n => `<li>${esc(n)}</li>`).join('')}</ul>`;

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.12.0 - 2026-12-08
+- All scripts are `.mjs` now (were `.js`). Yandex Browser on Windows (and possibly other Chromium builds) refuses to let the File System Access API create or open any `.js` file ("getFileHandle: Name is not allowed", Windows Script Host extension), so the one-click Update couldn't write the code. `.mjs` is allowed there and served as JavaScript.
+- Moving from 2.11 to this version works with the old Update button: the package has no `.js` files; leftover `.js` files in the folder are unused.
+- The updater recognises the extension folder by its manifest key, or by the service worker path with either extension.
+
 ## 2.11.1 - 2026-12-08
 - Updater: when Chrome refuses to write a file into the extension folder, the error names the file; documentation files (`*.md`, `*.txt`) that can't be written are skipped instead of stopping the update. (A friend's install stopped on "getFileHandle: Name is not allowed" without saying which file.)
 

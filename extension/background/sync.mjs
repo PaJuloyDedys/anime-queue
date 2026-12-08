@@ -8,9 +8,9 @@
 //  - merge: newer updatedAt wins (last write wins); openTabId always stays local;
 //  - the same title saved on two devices under different ids is folded into one.
 
-import { SUPABASE } from '../shared/config.js';
-import { normUrl } from '../shared/store.js';
-import { t } from '../shared/i18n.js';
+import { SUPABASE } from '../shared/config.mjs';
+import { normUrl } from '../shared/store.mjs';
+import { t } from '../shared/i18n.mjs';
 
 const SES_KEY = 'syncSession';    // { access_token, refresh_token, expires_at, user: { id, email }, role }
 const META_KEY = 'syncMeta';      // { lastPushAt, lastPullAt (ISO), lastSyncAt, lastError }

@@ -1,12 +1,12 @@
 # Sync via Supabase
 
-Status: live since 1.5.0. Project URL and publishable key are in `config.js`.
+Status: live since 1.5.0. Project URL and publishable key are in `config.mjs`.
 
 ## Done
-- Every item carries `updatedAt`, the time of its last change, set by `background.js` on any modification.
+- Every item carries `updatedAt`, the time of its last change, set by `background.mjs` on any modification.
 - Purged items leave a tombstone (`tombstones`) so other devices delete them as well.
 - `supabase/schema.sql` creates the `anime_items` and `anime_kv` tables, row-level security (each user sees only their own rows), and a trigger that keeps an older version from overwriting a newer one.
-- `sync.js` handles email/password auth, pushing changed items, pulling remote changes, and merging them with "newest wins". The merge logic is covered by a test.
+- `sync.mjs` handles email/password auth, pushing changed items, pulling remote changes, and merging them with "newest wins". The merge logic is covered by a test.
 
 ## Supabase Free plan
 - 2 active projects, 500 MB database per project, unlimited API requests. A list of 1,000 titles takes roughly 2-3 MB.

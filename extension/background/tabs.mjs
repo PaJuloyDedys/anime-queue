@@ -1,24 +1,24 @@
 // Tabs: open-tab cache, auto-add on close, episode progress, parking and opening titles.
-import { getState, decodeItems, DEFAULT_SETTINGS, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate, newEpisodes, cleanTitle } from '../shared/store.js';
-import { isAnimeUrl, isTitleUrl, isAdultUrl, ANIME_MATCHES, YUMMY_HOST } from '../shared/sites.js';
-import * as Sync from './sync.js';
-import * as Notes from './notes.js';
-import { t, setLang } from '../shared/i18n.js';
-import { setToolbarIcon } from './icon.js';
-import * as Release from './release.js';
-import * as Friends from './friends.js';
-import * as Perf from './perf.js';
-import { makeBackup } from './account.js';
-import { absorbProgress, newItem, pageInfo, titleFromUrl, undelete } from './items.js';
-import { applyMeta, parseMeta, yummyOrigin, yummySlug } from './meta.js';
-import { AUTO_ADD_MIN_MS, mutate, queue } from './state.js';
-import { flashAdded, refreshIcon } from './toolbar.js';
+import { getState, decodeItems, DEFAULT_SETTINGS, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate, newEpisodes, cleanTitle } from '../shared/store.mjs';
+import { isAnimeUrl, isTitleUrl, isAdultUrl, ANIME_MATCHES, YUMMY_HOST } from '../shared/sites.mjs';
+import * as Sync from './sync.mjs';
+import * as Notes from './notes.mjs';
+import { t, setLang } from '../shared/i18n.mjs';
+import { setToolbarIcon } from './icon.mjs';
+import * as Release from './release.mjs';
+import * as Friends from './friends.mjs';
+import * as Perf from './perf.mjs';
+import { makeBackup } from './account.mjs';
+import { absorbProgress, newItem, pageInfo, titleFromUrl, undelete } from './items.mjs';
+import { applyMeta, parseMeta, yummyOrigin, yummySlug } from './meta.mjs';
+import { AUTO_ADD_MIN_MS, mutate, queue } from './state.mjs';
+import { flashAdded, refreshIcon } from './toolbar.mjs';
 
 // After install/update, inject the episode tracker into already open YummyAnime tabs.
 export async function injectIntoOpenTabs() {
   const tabs = await chrome.tabs.query({ url: chrome.runtime.getManifest().content_scripts[0].matches });
   for (const t of tabs) {
-    chrome.scripting.executeScript({ target: { tabId: t.id }, files: ['content/content.js'] }).catch(() => {});
+    chrome.scripting.executeScript({ target: { tabId: t.id }, files: ['content/content.mjs'] }).catch(() => {});
   }
 }
 

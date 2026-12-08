@@ -6,8 +6,8 @@
 // notes from release-notes.json. Every install checks that table and shows "new version + what
 // changed" with a download link. After an update, the bundled notes are shown once.
 
-import * as Sync from './sync.js';
-import { t } from '../shared/i18n.js';
+import * as Sync from './sync.mjs';
+import { t } from '../shared/i18n.mjs';
 
 export const version = () => chrome.runtime.getManifest().version;
 

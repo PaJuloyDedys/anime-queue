@@ -19,7 +19,7 @@
   let ready = false;        // got the initial state from the extension
   let alive = true;
 
-  // Tiny dictionary for the on-page chip (this is a classic script, it can't import i18n.js).
+  // Tiny dictionary for the on-page chip (this is a classic script, it can't import i18n.mjs).
   const L = {
     en: { ep: 'Episode {e}', of: ' of {n}', listed: 'In queue', saved: 'Progress saved', seen: 'watched {n}', done: 'Watched ✓', mark: 'Mark as watched',
           unmarkT: 'Unmark this episode', markT: 'Count this episode manually', resume: 'Resume from {n}', hide: 'Hide until reload', added: 'Added to Watching' },

@@ -1,8 +1,8 @@
 // Friends page of the dashboard: friend code and requests, friends' lists (read-only),
 // shared lists with everyone's progress, and recommendations. Also the "recommend" and
 // "add to a shared list" dialogs used from the title card.
-import { esc, send, normUrl, STATUSES, loaderHtml } from '../shared/store.js';
-import { t, locale } from '../shared/i18n.js';
+import { esc, send, normUrl, STATUSES, loaderHtml } from '../shared/store.mjs';
+import { t, locale } from '../shared/i18n.mjs';
 
 let ctx = null;          // { toast, render, items: () => state.items }
 let cache = null;        // last overview, for the dialogs

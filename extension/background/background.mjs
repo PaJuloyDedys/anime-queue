@@ -1,19 +1,19 @@
 // Service worker entry: wires Chrome events to the modules (state, tabs, meta, account, admin, router).
-import { getState, decodeItems, DEFAULT_SETTINGS, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate, newEpisodes, cleanTitle } from '../shared/store.js';
-import { isAnimeUrl, isTitleUrl, isAdultUrl, ANIME_MATCHES, YUMMY_HOST } from '../shared/sites.js';
-import * as Sync from './sync.js';
-import * as Notes from './notes.js';
-import { t, setLang } from '../shared/i18n.js';
-import { setToolbarIcon } from './icon.js';
-import * as Release from './release.js';
-import * as Friends from './friends.js';
-import * as Perf from './perf.js';
-import { dailyBackup, makeBackup, pollFriends, syncNow } from './account.js';
-import { refreshMeta, yummySlug } from './meta.js';
-import { mutate } from './state.js';
-import { addFromLastSession, addFromTab, addUrl, injectIntoOpenTabs, openDashboard, reconcile } from './tabs.js';
-import { refreshIcon, updateBadge } from './toolbar.js';
-import './router.js';
+import { getState, decodeItems, DEFAULT_SETTINGS, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate, newEpisodes, cleanTitle } from '../shared/store.mjs';
+import { isAnimeUrl, isTitleUrl, isAdultUrl, ANIME_MATCHES, YUMMY_HOST } from '../shared/sites.mjs';
+import * as Sync from './sync.mjs';
+import * as Notes from './notes.mjs';
+import { t, setLang } from '../shared/i18n.mjs';
+import { setToolbarIcon } from './icon.mjs';
+import * as Release from './release.mjs';
+import * as Friends from './friends.mjs';
+import * as Perf from './perf.mjs';
+import { dailyBackup, makeBackup, pollFriends, syncNow } from './account.mjs';
+import { refreshMeta, yummySlug } from './meta.mjs';
+import { mutate } from './state.mjs';
+import { addFromLastSession, addFromTab, addUrl, injectIntoOpenTabs, openDashboard, reconcile } from './tabs.mjs';
+import { refreshIcon, updateBadge } from './toolbar.mjs';
+import './router.mjs';
 
 // --- Context menu, shortcuts, messages ---
 

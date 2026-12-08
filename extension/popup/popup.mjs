@@ -1,8 +1,8 @@
-import { renderUpdate } from '../shared/update-ui.js';
-import { getState, normUrl, cleanTitle, touched, isStale, ago, esc, send, stripHtml, progressText, resumeEpisode, newEpisodes, untilText, ICONS } from '../shared/store.js';
-import { isAnimeUrl, isTitleUrl } from '../shared/sites.js';
-import { applyTheme } from '../shared/theme.js';
-import { t, plural, setLang, getLang, translateDom } from '../shared/i18n.js';
+import { renderUpdate } from '../shared/update-ui.mjs';
+import { getState, normUrl, cleanTitle, touched, isStale, ago, esc, send, stripHtml, progressText, resumeEpisode, newEpisodes, untilText, ICONS } from '../shared/store.mjs';
+import { isAnimeUrl, isTitleUrl } from '../shared/sites.mjs';
+import { applyTheme } from '../shared/theme.mjs';
+import { t, plural, setLang, getLang, translateDom } from '../shared/i18n.mjs';
 
 translateDom();
 

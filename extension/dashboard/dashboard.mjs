@@ -1,21 +1,21 @@
-import { renderUpdate } from '../shared/update-ui.js';
-import * as Updater from './updater.js';
-import { ANIME_SITES, checkSite, customHosts, adultHosts } from '../shared/sites.js';
-import { parseExport, openImport } from './import-yummy.js';
-import { initFriends, renderFriends, onFriendsClick, onFriendsSubmit, recommendDialog, shareDialog } from './friends-view.js';
+import { renderUpdate } from '../shared/update-ui.mjs';
+import * as Updater from './updater.mjs';
+import { ANIME_SITES, checkSite, customHosts, adultHosts } from '../shared/sites.mjs';
+import { parseExport, openImport } from './import-yummy.mjs';
+import { initFriends, renderFriends, onFriendsClick, onFriendsSubmit, recommendDialog, shareDialog } from './friends-view.mjs';
 import {
   getState, touched, isStale, ago, esc, send, STATUSES, stripHtml, progressText, resumeEpisode,
   newEpisodes, untilText, hoursText, ICONS,
   loaderHtml
-} from '../shared/store.js';
-import { THEMES, MODES, SEASONS, SEASON_NAMES, holidayOf, applyTheme, resolveTheme, resolveSeason, seasonOf, startSeason, recolorSeason } from '../shared/theme.js';
-import { t, plural, setLang, getLang, translateDom, locale, LANGS } from '../shared/i18n.js';
+} from '../shared/store.mjs';
+import { THEMES, MODES, SEASONS, SEASON_NAMES, holidayOf, applyTheme, resolveTheme, resolveSeason, seasonOf, startSeason, recolorSeason } from '../shared/theme.mjs';
+import { t, plural, setLang, getLang, translateDom, locale, LANGS } from '../shared/i18n.mjs';
 
-import { D } from './ctx.js';
-import { renderSchedule, scheduleStripInto, scheduleCount } from './schedule-view.js';
-import { openRecap, recapYear } from './recap-view.js';
-import { loadPerf, paintQaSwitch, renderAdmin } from './admin-view.js';
-import { loadUsers, onAuthSubmit, paintAccounts, paintUpdFolder, paintUpdStatus, renderSettings } from './settings-view.js';
+import { D } from './ctx.mjs';
+import { renderSchedule, scheduleStripInto, scheduleCount } from './schedule-view.mjs';
+import { openRecap, recapYear } from './recap-view.mjs';
+import { loadPerf, paintQaSwitch, renderAdmin } from './admin-view.mjs';
+import { loadUsers, onAuthSubmit, paintAccounts, paintUpdFolder, paintUpdStatus, renderSettings } from './settings-view.mjs';
 translateDom();
 
 const $ = id => document.getElementById(id);

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_appName__",
-  "version": "2.11.1",
+  "version": "2.12.0",
   "description": "__MSG_appDesc__",
   "permissions": [
     "storage",
@@ -58,13 +58,13 @@
         "*://*.yummyanime.ru/*"
       ],
       "js": [
-        "content/content.js"
+        "content/content.mjs"
       ],
       "run_at": "document_idle"
     }
   ],
   "background": {
-    "service_worker": "background/background.js",
+    "service_worker": "background/background.mjs",
     "type": "module"
   },
   "action": {

@@ -1,4 +1,15 @@
 {
+  "2.12.0": {
+    "uk": [
+      "Кнопка «Оновити» знову працює в Yandex Browser на Windows: браузер не давав записувати файли коду, тепер вони в іншому форматі."
+    ],
+    "en": [
+      "The Update button works again in Yandex Browser on Windows: the browser refused to write code files, which now use a different format."
+    ],
+    "ru": [
+      "Кнопка «Обновить» снова работает в Yandex Browser на Windows: браузер не давал записывать файлы кода, теперь они в другом формате."
+    ]
+  },
   "2.11.1": {
     "uk": [
       "Оновлення: якщо Chrome не дає записати якийсь файл, тепер видно, який саме, а файли-довідки просто пропускаються."

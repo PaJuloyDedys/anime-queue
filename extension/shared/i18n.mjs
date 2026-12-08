@@ -5,8 +5,8 @@
 // Pages cache the chosen language in localStorage so module-level labels are correct on import;
 // the background worker gets it from settings (see setLang in background.js).
 
-import en from './locales/en.js';
-import ru from './locales/ru.js';
+import en from './locales/en.mjs';
+import ru from './locales/ru.mjs';
 
 export const LANGS = { en: 'English', uk: 'Українська', ru: 'Русский' };
 const DICTS = { en, ru };

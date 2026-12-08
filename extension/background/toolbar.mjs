@@ -1,14 +1,14 @@
 // Toolbar icon: count pill, +1 flash, notification dot.
-import { getState, decodeItems, DEFAULT_SETTINGS, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate, newEpisodes, cleanTitle } from '../shared/store.js';
-import { isAnimeUrl, isTitleUrl, isAdultUrl, ANIME_MATCHES, YUMMY_HOST } from '../shared/sites.js';
-import * as Sync from './sync.js';
-import * as Notes from './notes.js';
-import { t, setLang } from '../shared/i18n.js';
-import { setToolbarIcon } from './icon.js';
-import { tintOf } from '../shared/theme.js';
-import * as Release from './release.js';
-import * as Friends from './friends.js';
-import * as Perf from './perf.js';
+import { getState, decodeItems, DEFAULT_SETTINGS, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate, newEpisodes, cleanTitle } from '../shared/store.mjs';
+import { isAnimeUrl, isTitleUrl, isAdultUrl, ANIME_MATCHES, YUMMY_HOST } from '../shared/sites.mjs';
+import * as Sync from './sync.mjs';
+import * as Notes from './notes.mjs';
+import { t, setLang } from '../shared/i18n.mjs';
+import { setToolbarIcon } from './icon.mjs';
+import { tintOf } from '../shared/theme.mjs';
+import * as Release from './release.mjs';
+import * as Friends from './friends.mjs';
+import * as Perf from './perf.mjs';
 
 // Toolbar icon: the number of titles in "Watching" is printed on the ticket (no badge),
 // a green "+1" shows for two seconds after a title is added, and a bell appears for notifications.

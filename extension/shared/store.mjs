@@ -1,5 +1,5 @@
 // Shared helpers for background, popup and dashboard.
-import { t, plural } from './i18n.js';
+import { t, plural } from './i18n.mjs';
 
 export const DEFAULT_SETTINGS = {
   staleDays: 14,   // days without activity before a "watching" title counts as stale

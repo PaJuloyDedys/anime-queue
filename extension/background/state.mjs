@@ -1,15 +1,15 @@
 // Data queue: every change to the list goes through mutate().
-import { getState, decodeItems, DEFAULT_SETTINGS, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate, newEpisodes, cleanTitle } from '../shared/store.js';
-import { isAnimeUrl, isTitleUrl, isAdultUrl, ANIME_MATCHES, YUMMY_HOST } from '../shared/sites.js';
-import * as Sync from './sync.js';
-import * as Notes from './notes.js';
-import { t, setLang } from '../shared/i18n.js';
-import { setToolbarIcon } from './icon.js';
-import * as Release from './release.js';
-import * as Friends from './friends.js';
-import * as Perf from './perf.js';
-import { scheduleSync } from './account.js';
-import { refreshIcon, updateBadge } from './toolbar.js';
+import { getState, decodeItems, DEFAULT_SETTINGS, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate, newEpisodes, cleanTitle } from '../shared/store.mjs';
+import { isAnimeUrl, isTitleUrl, isAdultUrl, ANIME_MATCHES, YUMMY_HOST } from '../shared/sites.mjs';
+import * as Sync from './sync.mjs';
+import * as Notes from './notes.mjs';
+import { t, setLang } from '../shared/i18n.mjs';
+import { setToolbarIcon } from './icon.mjs';
+import * as Release from './release.mjs';
+import * as Friends from './friends.mjs';
+import * as Perf from './perf.mjs';
+import { scheduleSync } from './account.mjs';
+import { refreshIcon, updateBadge } from './toolbar.mjs';
 
 // Minimum time a title page must stay open to be auto-added when its tab is closed.
 // Only guards against accidental clicks.

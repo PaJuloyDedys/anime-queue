@@ -1,7 +1,7 @@
 // Theme, colour mode, seasonal decoration and motion preferences.
-import { hostOf } from './store.js';
-import { t } from './i18n.js';
-import { drawIcon } from '../background/icon.js';
+import { hostOf } from './store.mjs';
+import { t } from './i18n.mjs';
+import { drawIcon } from '../background/icon.mjs';
 
 export const THEMES = {
   auto: t('Авто'),      // YummyAnime unless most titles come from other sites

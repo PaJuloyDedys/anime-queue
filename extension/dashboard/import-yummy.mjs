@@ -1,8 +1,8 @@
 // Import a YummyAnime list export (JSON from the profile page).
 // Completed -> Completed, Planned -> Planned, Watching -> a checklist: ticked titles go to
 // Watching, the rest to Planned. Favourites keep their heart, scores become "my score".
-import { esc, send } from '../shared/store.js';
-import { t } from '../shared/i18n.js';
+import { esc, send } from '../shared/store.mjs';
+import { t } from '../shared/i18n.mjs';
 
 const MAP = { completed: 'done', planned: 'planned', dropped: 'dropped', on_hold: 'paused', postponed: 'paused', rewatching: 'watching' };
 

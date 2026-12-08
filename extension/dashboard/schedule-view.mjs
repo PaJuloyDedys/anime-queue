@@ -1,9 +1,9 @@
 // Weekly release schedule (2.10): the "Watching" ongoings placed on the weekday and time of their
 // next episode (YummyAnime gives only the next date; ongoings air weekly, so the slot repeats).
 // A strip on the Overview and the full "Schedule" page.
-import { esc, newEpisodes, dayKey } from '../shared/store.js';
-import { t, locale } from '../shared/i18n.js';
-import { D } from './ctx.js';
+import { esc, newEpisodes, dayKey } from '../shared/store.mjs';
+import { t, locale } from '../shared/i18n.mjs';
+import { D } from './ctx.mjs';
 
 const WEEK_MS = 7 * 864e5;
 

@@ -4,8 +4,8 @@
 // Polling: with every sync the background asks for new recommendations and for titles friends
 // added to shared lists since the last check, and turns them into bell notifications.
 
-import * as Sync from './sync.js';
-import { normUrl } from '../shared/store.js';
+import * as Sync from './sync.mjs';
+import { normUrl } from '../shared/store.mjs';
 
 const POLL_KEY = 'friendsPoll';   // { lastSharedAt (ISO), seenRecs: [ids] }
 

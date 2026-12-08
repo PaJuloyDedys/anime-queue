@@ -2,8 +2,8 @@
 // the busiest day) and a final card that can be saved as a PNG to send to friends.
 // Shown from December 1 to January 31. 2026, the first year, counts everything in the lists
 // (there was no per-day log yet); from then on episodes count by item.epDays.
-import { esc } from '../shared/store.js';
-import { t, plural, locale } from '../shared/i18n.js';
+import { esc } from '../shared/store.mjs';
+import { t, plural, locale } from '../shared/i18n.mjs';
 
 export const FIRST_YEAR = 2026;
 const DEFAULT_EP_SEC = 24 * 60;

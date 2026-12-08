@@ -4,11 +4,11 @@
 // IndexedDB). "Update" then downloads the published zip, writes its files into that folder,
 // removes files the new version no longer has (only ones listed in the old files.json), and
 // reloads the extension. Chrome asks to confirm folder access again once per browser session.
-import { t } from '../shared/i18n.js';
-import { send } from '../shared/store.js';
-import { unzip } from '../shared/unzip.js';
-import { fetchRetry } from '../background/sync.js';
-import { SUPABASE } from '../shared/config.js';
+import { t } from '../shared/i18n.mjs';
+import { send } from '../shared/store.mjs';
+import { unzip } from '../shared/unzip.mjs';
+import { fetchRetry } from '../background/sync.mjs';
+import { SUPABASE } from '../shared/config.mjs';
 
 const DB = 'tsuzuki-updater', STORE = 'handles', KEY = 'extDir';
 
@@ -46,7 +46,8 @@ async function looksLikeUs(dir) {
   if (!m || !Array.isArray(files)) return false;
   const mine = chrome.runtime.getManifest();
   if (mine.key && m.key) return m.key === mine.key;
-  return m.background?.service_worker === mine.background?.service_worker;
+  const sw = x => String(x?.background?.service_worker || '').replace(/\.m?js$/, '');   // .js until 2.11, .mjs since 2.12
+  return !!sw(m) && sw(m) === sw(mine);
 }
 
 async function granted(dir, ask) {
