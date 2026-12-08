@@ -478,7 +478,7 @@ export async function importYummy(entries) {
         ratePromptDismissed: true   // don't ask to rate a hundred finished titles at once
       });
       applyMeta(it, meta);
-      if (it.status === 'done' && it.total) setWatched(it, Array.from({ length: it.total }, (_, k) => k + 1));
+      if (it.status === 'done' && it.total) setWatched(it, Array.from({ length: it.total }, (_, k) => k + 1), { log: false });
       items.push(it);
       res.added++;
     }

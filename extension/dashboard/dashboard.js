@@ -12,6 +12,8 @@ import { THEMES, MODES, SEASONS, SEASON_NAMES, holidayOf, applyTheme, resolveThe
 import { t, plural, setLang, getLang, translateDom, locale, LANGS } from '../shared/i18n.js';
 
 import { D } from './ctx.js';
+import { renderSchedule, scheduleStripInto, scheduleCount } from './schedule-view.js';
+import { openRecap, recapYear } from './recap-view.js';
 import { loadPerf, paintQaSwitch, renderAdmin } from './admin-view.js';
 import { loadUsers, onAuthSubmit, paintAccounts, paintUpdFolder, paintUpdStatus, renderSettings } from './settings-view.js';
 translateDom();
@@ -27,9 +29,11 @@ let state = { items: [], settings: {} };
 
 const VIEWS = [
   ['home', t('Огляд')],
+  ['schedule', t('Розклад')],
   ...Object.entries(STATUSES),
   ['stale', t('Застигло')],
   ['all', t('Усі тайтли')],
+  ['recap', ''],
   ['adult', '18+'],
   ['deleted', t('Видалені')],
   ['friends', t('Друзі')],
@@ -44,6 +48,7 @@ const SUBS = {
   done: t('Досмотрене до кінця.'),
   dropped: t('Кинуте.'),
   stale: t('Тайтли в «Дивлюсь», які давно не відкривав.'),
+  schedule: t('Коли виходять нові серії того, що ти дивишся.'),
   adult: t('Тайтли з 18+ сайтів. Їх немає в інших списках, і друзі їх не бачать.'),
   all: t('Усе, крім видаленого.'),
   deleted: t('Усе, що ти видаляв. Звідси можна повернути будь-який тайтл.'),
@@ -192,8 +197,6 @@ function renderHome(box) {
   const watching = items.filter(i => i.status === 'watching')
     .sort((a, b) => (!!b.openTabId - !!a.openTabId) || (!!newEpisodes(b) - !!newEpisodes(a)) || touched(b) - touched(a));
   const fresh = watching.filter(i => newEpisodes(i) > 0);
-  const ongoing = items.filter(i => ['watching', 'paused', 'planned'].includes(i.status) && i.meta?.status === 'ongoing')
-    .sort((a, b) => (a.meta.nextDate || Infinity) - (b.meta.nextDate || Infinity));
   const stale = items.filter(i => isStale(i, state.settings));
   const planned = items.filter(i => i.status === 'planned');
 
@@ -210,6 +213,14 @@ function renderHome(box) {
     return s;
   };
 
+  if (recapYear()) {
+    const b = document.createElement('button');
+    b.className = 'recap-banner';
+    b.innerHTML = `<span class="rb-y">${recapYear()}</span><span><b>${t('Твої підсумки року готові')}</b><small>${t('Серії, години, жанри й топ року — у сторіс і картці для друзів')}</small></span><span class="rb-go">▶</span>`;
+    b.onclick = showRecap;
+    box.append(b);
+  }
+
   if (watching.length) {
     const s = sec(t('Продовжити перегляд'), fresh.length ? `${t('нові серії в')} ${fresh.length}` : `${watching.length} ${t('тайтл(ів)')}`);
     tilesHtmlInto(s, watching.slice(0, 18), true);
@@ -221,21 +232,10 @@ function renderHome(box) {
     }
   }
 
-  if (ongoing.length) {
-    const s = sec(t('Розклад онгоінгів'), t('коли вийде наступна серія'));
-    const g = document.createElement('div');
-    g.className = 'schedule';
-    for (const it of ongoing.slice(0, 12)) {
-      const m = it.meta;
-      const d = document.createElement('div');
-      d.className = 'sched'; d.dataset.id = it.id; d.tabIndex = 0;
-      const when = m.nextDate ? new Date(m.nextDate) : null;
-      d.innerHTML = `${poster(it)}
-        <div class="w"><b>${esc(it.title)}</b><span>${t('вийшло')} ${m.aired}${m.count ? ` ${t('з')} ${m.count}` : ''}${t(', переглянуто')} ${it.watched.length}</span></div>
-        <div class="when">${when ? `<b>${when.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })}</b>${esc(untilText(m.nextDate))}` : t('дата невідома')}</div>`;
-      g.append(d);
-    }
-    s.append(g);
+  if (scheduleCount(items)) {
+    const s = sec(t('Розклад на тиждень'), t('серії з «Дивлюсь»'), `<button class="quiet" id="toSchedule">${t('Увесь розклад')}</button>`);
+    if (!scheduleStripInto(s, items)) s.remove();
+    else s.querySelector('#toSchedule').onclick = () => go('schedule');
   }
 
   if (stale.length) {
@@ -534,7 +534,7 @@ document.addEventListener('keydown', e => {
 function renderNav() {
   const items = state.items;
   const stale = items.filter(i => isStale(i, state.settings));
-  const count = k => ['home', 'settings', 'admin', 'friends'].includes(k) ? '' : k === 'all' ? live().length : k === 'stale' ? stale.length
+  const count = k => ['home', 'settings', 'admin', 'friends'].includes(k) ? '' : k === 'schedule' ? scheduleCount(items) : k === 'all' ? live().length : k === 'stale' ? stale.length
     : k === 'adult' ? state.adult.length : items.filter(i => i.status === k).length;
   const fresh = items.filter(i => i.status === 'watching' && newEpisodes(i) > 0).length;
   $('nav').innerHTML = VIEWS.map(([k, v]) => {
@@ -542,6 +542,8 @@ function renderNav() {
     if (k === 'admin' && !isStaff()) return '';
     if (k === 'friends' && !acct.signedIn) return '';
     if (k === 'adult' && !state.settings.adult) return '';
+    if (k === 'schedule' && !scheduleCount(items) && view !== 'schedule') return '';
+    if (k === 'recap') return recapYear() ? `<button data-k="recap" class="recap-nav">✦ ${t('Підсумки {y}', { y: recapYear() })}</button>` : '';
     const sep = ['watching', 'stale', 'deleted'].includes(k) ? '<div class="sep"></div>' : '';
     const extra = k === 'watching' && fresh ? `<span class="new" title="${t('Нові серії')}">+${fresh}</span>`
       : k === 'settings' ? `<span class="gear" aria-hidden="true">${GEAR}</span>`
@@ -638,12 +640,13 @@ async function renderInner(force) {
   $('sub').textContent = view === 'home'
     ? `${greeting(holidayOf(state.settings)) || `${t('Зараз')} ${SEASON_NAMES[seasonOf()]}.`}${live().filter(i => i.status === 'watching').length ? ` ${t('У «Дивлюсь»')} ${live().filter(i => i.status === 'watching').length} ${t('тайтл(ів).')}` : ''}`
     : SUBS[view] || '';
-  $('ctrl').hidden = ['home', 'settings', 'admin', 'friends'].includes(view);
+  $('ctrl').hidden = ['home', 'schedule', 'settings', 'admin', 'friends'].includes(view);
   const box = $('content');
   box.innerHTML = '';
   box.classList.toggle('enter', firstPaint);
   firstPaint = false;
   if (view === 'home') renderHome(box);
+  else if (view === 'schedule') renderSchedule(box, live());
   else if (view === 'settings') {
     await renderSettings(box);
     $('authForm')?.addEventListener('submit', onAuthSubmit);
@@ -666,8 +669,10 @@ function go(k) {
   render(true);
 }
 
+const showRecap = () => openRecap(state.all || state.items, recapYear(), { motion: state.settings.motion !== false && !matchMedia('(prefers-reduced-motion: reduce)').matches });
 $('nav').addEventListener('click', e => {
   const k = e.target.closest('button')?.dataset.k;
+  if (k === 'recap') return showRecap();
   if (k) go(k);
 });
 $('q').addEventListener('input', () => render(true));

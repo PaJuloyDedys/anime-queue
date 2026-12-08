@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.0 - 2026-12-08
+- Weekly schedule (`dashboard/schedule-view.js`): the "Watching" ongoings on the weekday and time of their next episode (YummyAnime's `next_date`, repeated weekly), today highlighted, episodes already out this week dimmed, new unwatched ones marked. A compact week strip replaces the old ongoing list on the Overview; the full calendar is the new *Schedule* page (shown in the sidebar when there are ongoings in Watching).
+- Year recap (`dashboard/recap-view.js`): full-screen story slides (episodes and hours, titles, favourite genres, top titles, the biggest marathon or the longest title) with a shareable 1080×1350 PNG card at the end. Available from December 1 to January 31 (sidebar item and a banner on the Overview). 2026 counts everything in the lists.
+- Episode log: newly watched episodes are counted per day in `item.epDays` (synced with the item), so later recaps are exact. Imports and manual catch-up marks of more than 3 episodes at once aren't logged.
+
 ## 2.9.3 - 2026-12-08
 - Updater safety: the Update button only installs packages from the project's own Supabase `releases` bucket, and only when the package's manifest `key` matches the installed extension (so a package that isn't Tsuzuki can't be written into the folder).
 - Release workflow hardening before the repository goes public: runs only on `main` of `PaJuloyDedys/anime-queue`, `actions/checkout` pinned to a commit, credentials not persisted, one run at a time; new `rebuild` input recreates all releases and tags after a history rewrite. Checklist in `docs/PUBLISHING.md`.

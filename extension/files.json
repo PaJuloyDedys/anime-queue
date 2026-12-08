@@ -35,6 +35,8 @@
  "dashboard/dashboard.js",
  "dashboard/friends-view.js",
  "dashboard/import-yummy.js",
+ "dashboard/recap-view.js",
+ "dashboard/schedule-view.js",
  "dashboard/settings-view.js",
  "dashboard/updater.js",
  "files.json",

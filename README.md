@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.9.3-d9363e">
+  <img alt="Version" src="https://img.shields.io/badge/version-2.10.0-d9363e">
   <img alt="Chrome MV3" src="https://img.shields.io/badge/Chrome-MV3-4285f4">
   <img alt="Languages" src="https://img.shields.io/badge/UI-en%20%7C%20uk%20%7C%20ru-555">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-2fa868">
@@ -20,7 +20,7 @@
 
 Close a title tab and it lands in *Watching*. Watch an episode on YummyAnime and it is ticked off. A new episode airs and a quiet bell tells you. Built around [YummyAnime](https://yummyani.me), with basic support for other anime sites.
 
-Current version: **2.9.3**.
+Current version: **2.10.0**.
 
 <p align="center"><img src="docs/screenshots/dashboard.png" alt="Dashboard overview: continue watching, ongoing schedule, stats" width="820"></p>
 
@@ -44,7 +44,9 @@ Current version: **2.9.3**.
 - **Episode tracking on YummyAnime.** The extension reads the selected episode from the Kodik player URL and counts an episode as watched when the player reports 85%+ played or the end of the episode, when you move on to the next episode after 3+ minutes, after 20 minutes on the page, or when you mark it manually. Watched episodes get a dot right on the site's episode buttons.
 - **Resume.** Opening a title from the extension jumps straight to the episode you stopped at.
 - **New-episode alerts.** Episode counts, air dates, ratings, genres and descriptions come from the YummyAnime API. The toolbar icon (a ticket) has a small white pill in the bottom-right corner with how many titles you are watching (green +1 when a title is added) and an orange dot in the top-right corner for notifications.
-- **Dashboard.** A full-width page with an *Overview* (continue watching, ongoing schedule, stale titles, a random pick from your plans), a poster grid per list, and a side drawer with the episode strip, notes, description and the franchise watch order.
+- **Weekly schedule.** A calendar of when the next episodes of what you're watching come out, on the Overview and its own page.
+- **Year recap.** Every December: stories about your year in anime and a card to share with friends.
+- **Dashboard.** A full-width page with an *Overview* (continue watching, this week's schedule, stale titles, a random pick from your plans), a poster grid per list, and a side drawer with the episode strip, notes, description and the franchise watch order.
 - **Only anime sites.** Tabs outside the built-in site pool (or your own domains from settings) are ignored.
 - **Notifications.** A quiet bell for new episodes, new franchise entries and finished ongoings; episode alerts clear themselves once you watch.
 - **Search.** Find titles on YummyAnime right from the popup and add them to a list.

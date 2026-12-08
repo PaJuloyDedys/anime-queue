@@ -36,7 +36,7 @@ export async function handle(msg, sender) {
       if ('total' in msg.patch) it.total = Math.max(0, Number(it.total) || 0);
       if ('url' in msg.patch) it.lastUrl = it.url;
       if ('title' in msg.patch) it.autoTitle = false;
-      if ('watched' in msg.patch) setWatched(it, msg.patch.watched);
+      if ('watched' in msg.patch) setWatched(it, msg.patch.watched, { bulk: 3 });
       if ('status' in msg.patch) { it.statusAt = Date.now(); if (it.status !== 'deleted') it.deletedAt = 0; }
       if ('myRating' in msg.patch) { it.myRating = Math.max(0, Math.min(10, Number(it.myRating) || 0)); it.ratedAt = Date.now(); }
       return { item: it, finished: !wasDone && it.status === 'done' };

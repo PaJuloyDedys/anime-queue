@@ -51,8 +51,22 @@ export function migrate(it) {
   return it;
 }
 
-export function setWatched(it, list) {
+// Local calendar day, 'YYYY-MM-DD' (episode log and schedules use the user's own day).
+export function dayKey(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// log: newly watched episodes are counted in it.epDays['YYYY-MM-DD'] (year recap, 2.10).
+// Imports pass { log: false } so old history doesn't land on today; bulk: a manual mark of more
+// than `bulk` episodes at once is catching up on old history, not watching, so it isn't logged.
+export function setWatched(it, list, { log = true, bulk = Infinity } = {}) {
+  const before = new Set(it.watched || []);
   it.watched = [...new Set(list.map(Number).filter(n => n > 0))].sort((a, b) => a - b);
+  const added = log ? it.watched.filter(n => !before.has(n)).length : 0;
+  if (added && added <= bulk) {
+    const k = dayKey();
+    it.epDays = { ...(it.epDays || {}), [k]: ((it.epDays || {})[k] || 0) + added };
+  }
   it.episode = it.watched.length ? it.watched[it.watched.length - 1] : 0;
   it.episodeAt = Date.now();
   // aired count at the time of the last watch, to tell genuinely new episodes apart
