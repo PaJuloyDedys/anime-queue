@@ -1,0 +1,147 @@
+// YummyAnime API: title metadata and search.
+import { getState, decodeItems, DEFAULT_SETTINGS, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate, newEpisodes, cleanTitle } from '../shared/store.js';
+import { isAnimeUrl, isTitleUrl, isAdultUrl, ANIME_MATCHES, YUMMY_HOST } from '../shared/sites.js';
+import * as Sync from './sync.js';
+import * as Notes from './notes.js';
+import { t, setLang } from '../shared/i18n.js';
+import { setToolbarIcon } from './icon.js';
+import * as Release from './release.js';
+import * as Friends from './friends.js';
+import * as Perf from './perf.js';
+import { mutate } from './state.js';
+import { refreshIcon } from './toolbar.js';
+
+// --- Title metadata from the YummyAnime API: episode count, aired, next air date, rating, genres ---
+
+export const META_TTL = 6 * 3600 * 1000;
+
+export function yummySlug(url) {
+  try {
+    const u = new URL(url);
+    if (!YUMMY_HOST.test(u.hostname)) return null;
+    const m = u.pathname.match(/^\/catalog\/item\/([^/]+)/);
+    return m ? { origin: u.origin, slug: m[1] } : null;
+  } catch { return null; }
+}
+
+export function absUrl(u) {
+  if (!u) return '';
+  return u.startsWith('//') ? 'https:' + u : u;
+}
+
+export async function fetchMeta(url) {
+  const s = yummySlug(url);
+  if (!s) return null;
+  const r = await fetch(`${s.origin}/api/anime/${encodeURIComponent(s.slug)}`, { credentials: 'omit' });
+  if (!r.ok) throw new Error('API ' + r.status);
+  const a = (await r.json()).response;
+  return a ? parseMeta(a) : null;
+}
+
+export function parseMeta(a) {
+  const ep = a.episodes || {};
+  const count = Number(ep.count) || 0;
+  let aired = Number(ep.aired) || 0;
+  // The API sometimes reports aired=0 for finished shows: treat them as fully aired.
+  if (!aired && a.anime_status?.alias === 'released') aired = count;
+  return {
+    title: a.title || '',
+    poster: absUrl(a.poster?.big || a.poster?.medium || a.poster?.fullsize),
+    status: a.anime_status?.alias || '',          // ongoing | released | announcement
+    statusTitle: a.anime_status?.title || '',
+    count, aired,
+    nextDate: (Number(ep.next_date) || 0) * 1000,
+    rating: Math.round((a.rating?.average || a.rating?.myanimelist_rating || 0) * 100) / 100,
+    genres: (a.genres || []).map(g => g.title).slice(0, 6),
+    year: a.year || 0,
+    type: a.type?.shortname || a.type?.name || '',
+    epDuration: count && a.duration ? Math.round(a.duration / count) : 0,
+    description: (a.description || '').slice(0, 600),
+    shikimoriId: a.remote_ids?.shikimori_id || 0,
+    order: (a.viewing_order || []).map(o => ({ title: o.data?.title || o.title || '', url: o.data?.anime_url || o.anime_url || '', type: o.data?.type?.shortname || '' }))
+      .filter(o => o.url).slice(0, 12),
+    fetchedAt: Date.now()
+  };
+}
+
+export function applyMeta(it, meta) {
+  if (it.airedAtWatch === undefined) it.airedAtWatch = meta.aired; // episodes aired before adding are not "new"
+  it.meta = meta;
+  const total = meta.count || meta.aired;
+  if (total) it.total = total;
+  if (meta.poster) it.poster = meta.poster;
+  if (meta.title && (!it.title || it.autoTitle)) { it.title = meta.title; it.autoTitle = false; }
+}
+
+export let metaRunning = false, metaPending = null;
+export async function refreshMeta(opts = {}) { return Perf.timed('meta', refreshMetaInner(opts)); }
+export async function refreshMetaInner({ force = false, ids = null } = {}) {
+  if (metaRunning) {
+    // queue the request and run it after the current refresh
+    metaPending = metaPending
+      ? { force: metaPending.force || force, ids: metaPending.ids && ids ? [...new Set([...metaPending.ids, ...ids])] : null }
+      : { force, ids };
+    return { busy: true };
+  }
+  metaRunning = true;
+  let updated = 0;
+  try {
+    const { items } = await getState();
+    const due = items.filter(it => yummySlug(it.url) && it.status !== 'deleted' && (!ids || ids.includes(it.id)) &&
+      (force || !it.meta || Date.now() - (it.meta.fetchedAt || 0) > (it.meta.status === 'released' ? 7 * 24 : 6) * 3600 * 1000));
+    for (const it of due) {
+      try {
+        const meta = await fetchMeta(it.url);
+        if (meta) {
+          const fresh = await mutate(list => {
+            const x = list.find(i => i.id === it.id);
+            if (!x) return [];
+            const prev = x.meta;
+            applyMeta(x, meta);
+            return Notes.diffMeta(x, prev, meta, list);
+          });
+          if (fresh?.length) {
+            const { items: now } = await getState();
+            if (await Notes.addNotes(fresh, now)) refreshIcon({ animate: true });
+          }
+          updated++;
+        }
+      } catch (e) { console.warn('meta', it.url, e.message); }
+      await new Promise(r => setTimeout(r, 350)); // be gentle with the site
+    }
+  } finally { metaRunning = false; }
+  if (metaPending) { const p = metaPending; metaPending = null; refreshMeta(p); } // requests that arrived during the refresh
+  return { updated };
+}
+
+chrome.alarms.onAlarm.addListener(a => { if (a.name === 'meta') refreshMeta(); if (a.name === 'notes') refreshIcon(); });
+
+
+
+// --- Search on YummyAnime (popup) ---
+
+export async function yummyOrigin() {
+  const { yummyOrigin: o } = await chrome.storage.local.get('yummyOrigin');
+  if (o) return o;
+  const { items } = await getState();
+  const y = items.find(i => yummySlug(i.url));
+  return y ? new URL(y.url).origin : 'https://old.yummy-ani.me';
+}
+
+export async function searchYummy(q) {
+  const origin = await yummyOrigin();
+  const r = await fetch(`${origin}/api/search?q=${encodeURIComponent(q)}&limit=8`, { credentials: 'omit' });
+  if (!r.ok) throw new Error(t('Пошук не відповів ({n})', { n: r.status }));
+  const list = (await r.json()).response || [];
+  const { items } = await getState();
+  return list.map(a => {
+    const url = `${origin}/catalog/item/${a.anime_url}`;
+    const known = items.find(i => normUrl(i.url) === normUrl(url));
+    return {
+      title: a.title, url, year: a.year || 0, type: a.type?.shortname || '',
+      status: a.anime_status?.alias || '', poster: absUrl(a.poster?.small || a.poster?.medium),
+      episodes: a.episodes?.count || a.episodes?.aired || 0,
+      known: known ? { id: known.id, status: known.status } : null
+    };
+  });
+}
