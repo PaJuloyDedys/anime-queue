@@ -86,27 +86,70 @@ function drawDeco(ctx, s, deco) {
   ctx.restore();
 }
 
-// label: null -> no pill; '9' / '12' / '+1' -> pill in the bottom-right corner
+// Holiday tickets (2.12.1): the whole icon changes colour, not just a corner mark.
+const HOLIDAY_LOOK = {
+  newyear:   { bg: '#1f7a43', ticket: '#ffffff', mark: '#d9363e', stub: 'rgba(31,122,67,.45)' },
+  valentine: { bg: '#e8457a', ticket: '#ffffff', mark: '#e8457a', stub: 'rgba(232,69,122,.4)', symbol: 'heart' },
+  halloween: { bg: '#2b1838', ticket: '#ff8a1f', mark: '#2b1838', stub: 'rgba(43,24,56,.45)', symbol: 'pumpkin' },
+  birthday:  { bg: '#7c3aed', ticket: '#ffffff', mark: '#7c3aed', stub: 'rgba(124,58,237,.4)' },
+};
+const PLAIN = { bg: CORAL, ticket: '#ffffff', mark: CORAL, stub: 'rgba(232,72,77,.45)' };
+
+function heartPath(ctx, cx, cy, r) {
+  ctx.beginPath(); ctx.moveTo(cx, cy + r);
+  ctx.bezierCurveTo(cx - r * 1.7, cy - r * .1, cx - r * .6, cy - r * 1.4, cx, cy - r * .4);
+  ctx.bezierCurveTo(cx + r * .6, cy - r * 1.4, cx + r * 1.7, cy - r * .1, cx, cy + r);
+}
+
+// Santa hat (New Year) or a striped party hat (birthday) on the top-left corner.
+function drawHat(ctx, s, kind) {
+  ctx.save();
+  if (kind === 'newyear') {
+    ctx.fillStyle = '#d9363e';
+    ctx.beginPath(); ctx.moveTo(s * .02, s * .34); ctx.quadraticCurveTo(s * .2, -s * .06, s * .5, s * .06); ctx.lineTo(s * .44, s * .3); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.roundRect(-s * .02, s * .26, s * .5, s * .12, s * .06); ctx.fill();
+    ctx.beginPath(); ctx.arc(s * .5, s * .08, s * .08, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.translate(s * .2, s * .02); ctx.rotate(-.35);
+    ctx.beginPath(); ctx.moveTo(-s * .16, s * .34); ctx.lineTo(0, -s * .02); ctx.lineTo(s * .16, s * .34); ctx.closePath();
+    ctx.fillStyle = '#ffd23f'; ctx.fill();
+    ctx.save(); ctx.clip(); ctx.fillStyle = '#3fa7ff';
+    for (let k = 0; k < 3; k++) ctx.fillRect(-s * .2, s * (.06 + k * .11), s * .4, s * .045);
+    ctx.restore();
+    ctx.fillStyle = '#ff5d8f'; ctx.beginPath(); ctx.arc(0, -s * .02, s * .055, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+// label: null -> no pill
 export function drawIcon(ctx, s, { label = null, labelColor = CORAL, bell = false, dot = false, angle = 0, deco = null } = {}) {
+  const look = HOLIDAY_LOOK[deco] || PLAIN;
   ctx.clearRect(0, 0, s, s);
-  ctx.fillStyle = CORAL;
+  ctx.fillStyle = look.bg;
   rr(ctx, 0, 0, s, s, s * 0.24); ctx.fill();
   // ticket body (a bit taller at 16 px so digits fit)
   const small = s <= 16;
   const x0 = s * 0.1, x1 = s * 0.9, y0 = s * (small ? 0.2 : 0.25), y1 = s * (small ? 0.8 : 0.75);
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = look.ticket;
   rr(ctx, x0, y0, x1 - x0, y1 - y0, s * 0.08); ctx.fill();
-  ctx.fillStyle = CORAL;
+  ctx.fillStyle = look.bg;
   const nr = s * 0.07;
   for (const cx of [x0, x1]) { ctx.beginPath(); ctx.arc(cx, s / 2, nr, 0, Math.PI * 2); ctx.fill(); }
   if (!small) {
-    ctx.fillStyle = 'rgba(232,72,77,.45)';
+    ctx.fillStyle = look.stub;
     for (let k = 0; k < 5; k++) ctx.fillRect(s * 0.3, y0 + s * 0.055 + k * s * 0.08, Math.max(1, s * 0.02), s * 0.045);
   }
   const cx = s * 0.58, cy = s / 2, r = s * 0.13;
-  ctx.fillStyle = CORAL;
-  ctx.beginPath(); ctx.moveTo(cx - r * 0.55, cy - r); ctx.lineTo(cx - r * 0.55, cy + r); ctx.lineTo(cx + r, cy); ctx.closePath(); ctx.fill();
-  if (deco) drawDeco(ctx, s, deco);
+  ctx.fillStyle = look.mark;
+  if (look.symbol === 'heart') { heartPath(ctx, cx, cy, r * 1.05); ctx.fill(); }
+  else if (look.symbol === 'pumpkin') {          // jack-o'-lantern eyes and grin on the orange ticket
+    const e = r * .42;
+    for (const dx of [-r * .6, r * .6]) { ctx.beginPath(); ctx.moveTo(cx + dx - e, cy - r * .05); ctx.lineTo(cx + dx, cy - r * .75); ctx.lineTo(cx + dx + e, cy - r * .05); ctx.closePath(); ctx.fill(); }
+    ctx.beginPath(); ctx.moveTo(cx - r * 1.1, cy + r * .25); ctx.quadraticCurveTo(cx, cy + r * 1.25, cx + r * 1.1, cy + r * .25); ctx.quadraticCurveTo(cx, cy + r * .7, cx - r * 1.1, cy + r * .25); ctx.fill();
+  } else { ctx.beginPath(); ctx.moveTo(cx - r * 0.55, cy - r); ctx.lineTo(cx - r * 0.55, cy + r); ctx.lineTo(cx + r, cy); ctx.closePath(); ctx.fill(); }
+  if (deco === 'newyear' || deco === 'birthday') drawHat(ctx, s, deco);
+  else if (deco && !HOLIDAY_LOOK[deco]) drawDeco(ctx, s, deco);
   if (label) drawPill(ctx, s, label, labelColor);
   if (bell || dot) drawDot(ctx, s, angle);
 }

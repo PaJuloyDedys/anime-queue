@@ -174,7 +174,7 @@ export function openRecap(items, year, { motion = true } = {}) {
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', t('Підсумки {y}', { y: year }));
   el.innerHTML = `<div class="rc-bar-top">${list.map(() => '<i><b></b></i>').join('')}</div>
-    <button class="rc-close" aria-label="${t('Закрити')}">×</button>
+    <button class="rc-close" aria-label="${t('Закрити')}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
     <div class="rc-stage">${list.map((h, i) => `<section class="rc-slide" data-i="${i}" hidden>${h}</section>`).join('')}</div>
     <button class="rc-nav prev" aria-label="${t('Назад')}"></button><button class="rc-nav next" aria-label="${t('Далі')}"></button>`;
   document.body.append(el);
