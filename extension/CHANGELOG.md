@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.12.2 - 2026-12-09
+- Season icons change the whole ticket too, like the holidays: winter — blue with a snowflake, spring — pink with a sakura flower, summer — sunny orange with a sun, autumn — rust with a leaf (the emblem shows from 32 px; at 16 px the colour carries it). The old corner marks (snow cap, petal, sun, leaf) are gone.
+
 ## 2.12.1 - 2026-12-08
 - Holiday icons change the whole ticket (toolbar, logo, tab icon): New Year — green with a Santa hat, Valentine's — pink with a heart, Halloween — a dark-purple tile with an orange jack-o'-lantern ticket, birthday — purple with a party hat. Seasons keep their small marks.
 - Year recap: the close button's cross is an SVG centred in its circle; the focus ring shows only for keyboard focus.
