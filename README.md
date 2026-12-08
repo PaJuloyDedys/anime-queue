@@ -4,7 +4,7 @@
 
 A Chrome extension that keeps your anime tabs in a queue, tracks which episodes you have watched, and tells you when new ones air. Built around [YummyAnime](https://yummyani.me), with basic support for other anime sites.
 
-Current version: **2.7.0**. See [CHANGELOG.md](extension/CHANGELOG.md) for the history.
+Current version: **2.7.1**. See [CHANGELOG.md](extension/CHANGELOG.md) for the history.
 
 > The interface is available in English, Ukrainian and Russian (Settings → Appearance → Language). Code, comments and docs are in English.
 
@@ -42,7 +42,7 @@ When a new version is published, the popup and dashboard show a banner with the 
 1. Bump `version` in `extension/manifest.json`, add a section to `extension/CHANGELOG.md` and the notes to `extension/release-notes.json` (en/uk/ru; this is what users see in the banner).
 2. Run `python3 tools/build-files.py` if files were added or moved.
 3. Commit and push. The *Release* workflow tags the commit and creates the GitHub release with the zip.
-4. Reload the extension, open Admin panel → Releases → **Publish**. Every install sees the update within 6 hours (or at once via *Check for updates*).
+4. Reload the extension, open Admin panel → Releases → **Publish**. Every install sees the update within 30 minutes or on the next popup/dashboard open (or at once via *Check for updates*).
 
 ## Supported sites
 

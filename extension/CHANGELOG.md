@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.7.1 - 2026-12-08
+- Update checks every 30 minutes instead of 6 hours, plus on every popup/dashboard open when the last check is older than 5 minutes (in the background: the banner renders from the cached answer and repaints if a new version appears).
+
 ## 2.7.0 - 2026-12-08
 - One-click self-update for unpacked installs (`dashboard/updater.js`): the user connects the extension folder once (File System Access API, handle kept in IndexedDB; Settings → Data → Connect folder, or on the first Update). "Update" in the banner downloads the published zip, unpacks it (`shared/unzip.js`, stored + deflate), writes the files (manifest last), removes files dropped from `files.json`, backs up the list, and calls `chrome.runtime.reload()`; the dashboard reopens and shows "What's new". The folder is checked to be ours (same manifest key) and the package version must match the release.
 - The popup's update banner has an Update button that opens the dashboard's banner (the folder prompt needs a page).

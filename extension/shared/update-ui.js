@@ -8,7 +8,20 @@ const list = notes => `<ul>${pick(notes).map(n => `<li>${esc(n)}</li>`).join('')
 // Returns true when something was shown.
 // updater: dashboard passes { run(url, version, onStep) } for the one-click update;
 // the popup passes { open() } to send the user to the dashboard instead.
-export async function renderUpdate(box, { compact = false, onChange, updater } = {}) {
+const FRESH_MS = 5 * 60e3;   // opening the popup/dashboard re-checks if the last check is older
+
+export async function renderUpdate(box, opts = {}) {
+  const shown = await paint(box, opts);
+  // Render from the cached answer first (never wait for the network), then refresh in the
+  // background and repaint if a new version turned up.
+  send({ type: 'update-status' }).then(s => {
+    if (Date.now() - (s.checkedAt || 0) < FRESH_MS) return;
+    send({ type: 'update-check' }).then(n => { if (n.available?.version !== s.available?.version) paint(box, opts); }).catch(() => {});
+  }).catch(() => {});
+  return shown;
+}
+
+async function paint(box, { compact = false, onChange, updater } = {}) {
   if (!box) return false;
   let s;
   try { s = await send({ type: 'update-status' }); } catch { box.hidden = true; return false; }
@@ -51,7 +64,7 @@ export async function renderUpdate(box, { compact = false, onChange, updater } =
       return;
     }
     if (b.dataset.upd === 'now' && updater?.open) { updater.open(); return; }
-    await renderUpdate(box, { compact, onChange });
+    await paint(box, { compact, onChange, updater });
     onChange?.();
   };
   return true;

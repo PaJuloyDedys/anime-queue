@@ -909,7 +909,7 @@ chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
   chrome.alarms.create('backup', { periodInMinutes: 360 });
   chrome.alarms.create('sync', { periodInMinutes: 30 });
   chrome.alarms.create('notes', { periodInMinutes: 30 });
-  chrome.alarms.create('update', { periodInMinutes: 360 });
+  chrome.alarms.create('update', { periodInMinutes: 30 });
   refreshIcon();
   refreshMeta();
   syncNow('install').catch(() => {});
@@ -966,7 +966,7 @@ chrome.runtime.onStartup.addListener(async () => {
   chrome.alarms.create('backup', { periodInMinutes: 360 });
   chrome.alarms.create('sync', { periodInMinutes: 30 });
   chrome.alarms.create('notes', { periodInMinutes: 30 });
-  chrome.alarms.create('update', { periodInMinutes: 360 });
+  chrome.alarms.create('update', { periodInMinutes: 30 });
   refreshIcon();
   dailyBackup();
   Release.checkForUpdate().catch(() => {});
