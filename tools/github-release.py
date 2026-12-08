@@ -51,6 +51,24 @@ def commit_for(version):
     return None
 
 
+def touches_workflows(sha):
+    files = sh('git', 'diff-tree', '--no-commit-id', '--name-only', '-r', sha).stdout.split()
+    return any(f.startswith('.github/workflows/') for f in files)
+
+
+def taggable(sha):
+    """The workflow token may not create a tag on an old commit that changes a workflow file
+    (GitHub answers 403). Use the next commit on main that doesn't: same release, one step later."""
+    head = sh('git', 'rev-parse', 'HEAD').stdout.strip()
+    if sha == head or not touches_workflows(sha):
+        return sha
+    later = sh('git', 'rev-list', '--reverse', '--first-parent', f'{sha}..HEAD').stdout.split()
+    for c in later:
+        if c == head or not touches_workflows(c):
+            return c
+    return head
+
+
 def release_exists(tag):
     return sh('gh', 'release', 'view', tag, check=False).returncode == 0
 
@@ -94,10 +112,13 @@ def release(version, date, text, latest):
         if not sha:
             print(f'{tag}: no matching commit, skipped')
             return
-        args += ['--target', sha]
+        args += ['--target', taggable(sha)]
     if latest:
         args.append(package(version))
-    sh(*args)
+    r = sh(*args, check=latest)          # an old version failing must not stop the others
+    if r.returncode:
+        print(f'{tag}: FAILED, skipped\n{r.stderr.strip()}')
+        return
     print(f'{tag}: released')
 
 

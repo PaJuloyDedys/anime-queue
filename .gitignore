@@ -4,3 +4,7 @@ node_modules/
 .env
 __pycache__/
 *.whl
+
+# Private notes live in PaJuloyDedys/anime-queue-notes
+CLAUDE.md
+docs/BACKLOG.md
