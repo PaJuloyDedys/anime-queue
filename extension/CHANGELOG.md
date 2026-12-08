@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.4.0 - 2026-12-08
+- Auto-add rule B (owner's choice, with Watching for both paths): a title that isn't known yet is added to Watching as soon as its first episode counts as watched (85 % played, the player's "ended" event, or the chip's manual mark), while the tab is still open. The page shows a small green "Added to Watching" toast in the top-right corner and the toolbar icon flashes +1. Closing a title tab still adds it to Watching as before.
+- Tabs open when the browser quits are no longer lost: the open-tab cache is mirrored to `storage.local`, and on the next start (or extension reload) titles whose tabs are gone are added. A closed tab is forgotten only after the list is saved.
+
 ## 2.3.0 - 2026-12-08
 - Sites are back in *Settings* for everyone (they had moved to the admin panel). A checker takes a link or domain and says whether the site is fully supported (YummyAnime), built in, one of yours, or not supported, and what the extension does there.
 - An unsupported domain is added with one button; your sites are chips with a remove ×. The built-in pool is listed in a collapsible section.

@@ -440,7 +440,8 @@ async function wipeLocal({ keepBackups = true } = {}) {
   }, { remote: true });
   await chrome.storage.local.set({ tombstones: {} });
   if (!keepBackups) await chrome.storage.local.remove('backups');
-  await chrome.storage.session.set({ tabCache: {}, resumeTabs: {} });
+  await chrome.storage.session.set({ resumeTabs: {} });
+  await saveTabCache({});
 }
 
 async function accountStatus() {
@@ -509,12 +510,17 @@ async function getTabCache() {
   const { tabCache = {} } = await chrome.storage.session.get('tabCache');
   return tabCache;
 }
+// The session copy is fast but dies with the browser; the local mirror survives a browser exit,
+// so titles whose tabs were open when Chrome quit are still added on the next start.
+function saveTabCache(c) {
+  return Promise.all([chrome.storage.session.set({ tabCache: c }), chrome.storage.local.set({ tabCacheMirror: c })]);
+}
 let cacheQueue = Promise.resolve();
 function editTabCache(fn) {
   cacheQueue = cacheQueue.then(async () => {
     const c = await getTabCache();
     const out = await fn(c);
-    await chrome.storage.session.set({ tabCache: c });
+    await saveTabCache(c);
     return out;
   }).catch(e => console.error(e));
   return cacheQueue;
@@ -683,9 +689,26 @@ async function onHello(msg, tab) {
   });
 }
 
+// Rule: a new title goes to "Watching" as soon as its first episode counts as watched
+// (85 % played or manually marked), without waiting for the tab to close. Closing the tab
+// still adds it too (autoAdd). Titles already known in any list are never touched.
 async function onProgress(msg, tab) {
-  return mutate((items, _s, progress) => {
-    const it = findForTab(items, tab.id, msg.url);
+  const cached = (await getTabCache())[tab.id];
+  const r = await mutate((items, settings, progress) => {
+    let it = findForTab(items, tab.id, msg.url);
+    if (!it && msg.watched > 0 && isTitleUrl(msg.url, settings)) {
+      const same = cached && normUrl(cached.url) === normUrl(msg.url);
+      it = newItem({
+        title: (same && cached.title) || progress[normUrl(msg.url)]?.title || titleFromUrl(msg.url),
+        autoTitle: !(same && cached.title) || !!yummySlug(msg.url),
+        url: same ? cached.url : msg.url, lastUrl: msg.url,
+        poster: (same && cached.poster) || msg.poster || '', favicon: (same && cached.favicon) || '',
+        autoAdded: true, addedBy: 'episode', openTabId: tab.id, lastOpenedAt: Date.now()
+      });
+      absorbProgress(it, progress);
+      items.unshift(it);
+      it.justAdded = true;
+    }
     const target = it || (progress[normUrl(msg.url)] ||= { watched: [], current: 0, total: 0, title: msg.title || '' });
     if (msg.total > 0) target.total = msg.total;
     if (msg.episode > 0) target.current = msg.episode;
@@ -703,7 +726,9 @@ async function onProgress(msg, tab) {
       it.episodeAt = Date.now();
       it.lastUrl = msg.url;
       if (it.total && it.watched.length >= it.total && it.status === 'watching') it.status = 'done';
-      return snapshot(it);
+      const added = !!it.justAdded;
+      delete it.justAdded;
+      return { ...snapshot(it), added };
     }
     // Keep progress for at most 300 titles that are not in the list.
     const keys = Object.keys(progress);
@@ -712,6 +737,8 @@ async function onProgress(msg, tab) {
     }
     return { tracked: false, watched: target.watched, current: target.current, total: target.total };
   });
+  if (r?.added) flashAdded();
+  return r;
 }
 
 // --- Tab events ---
@@ -744,8 +771,9 @@ function autoAdd(items, settings, progress, cached) {
 }
 
 chrome.tabs.onRemoved.addListener(async tabId => {
-  let cached = null;
-  await editTabCache(c => { cached = c[tabId]; delete c[tabId]; });
+  // Read first, forget only after the list is saved: if the browser quits midway,
+  // the entry stays in the mirror and addFromLastSession() handles it on the next start.
+  const cached = (await getTabCache())[tabId] || null;
   mutate((items, settings, progress) => {
     const tracked = items.find(i => i.openTabId === tabId);
     if (tracked) {
@@ -755,7 +783,10 @@ chrome.tabs.onRemoved.addListener(async tabId => {
       return;
     }
     return autoAdd(items, settings, progress, cached);
-  }).then(added => { if (added) flashAdded(); });
+  }).then(added => {
+    editTabCache(c => { delete c[tabId]; });
+    if (added) flashAdded();
+  });
 });
 
 chrome.tabs.onUpdated.addListener(async (tabId, change, tab) => {
@@ -791,7 +822,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, change, tab) => {
 async function reconcile() {
   const { settings } = await getState();
   const tabs = await chrome.tabs.query({});
-  await chrome.storage.session.set({ tabCache: {} });
+  await saveTabCache({});
   for (const t of tabs) if (isTitleUrl(t.url, settings)) await rememberTab(t, settings);
   await mutate(async items => {
     for (const it of items) {
@@ -840,6 +871,7 @@ chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
   buildMenus();
   await makeBackup('update');   // snapshot before any migration runs
   await cleanupLegacy();
+  await addFromLastSession();
   await reconcile();
   injectIntoOpenTabs();
   chrome.alarms.create('meta', { periodInMinutes: 180 });
@@ -853,7 +885,24 @@ chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
   Release.checkForUpdate().catch(() => {});
   pollFriends();
 });
+// Title tabs that were still open when the browser quit (or closed while the service worker
+// was down) count as closed then.
+async function addFromLastSession() {
+  const { tabCacheMirror = {} } = await chrome.storage.local.get('tabCacheMirror');
+  // Skip tabs that are still open on the same page (extension reload/update, restored session).
+  const open = new Map((await chrome.tabs.query({})).map(t => [String(t.id), normUrl(t.url || '')]));
+  const entries = Object.entries(tabCacheMirror).filter(([id, c]) => open.get(id) !== normUrl(c.url)).map(([, c]) => c);
+  if (!entries.length) return;
+  let added = 0;
+  await mutate((items, settings, progress) => {
+    for (const cached of entries) if (autoAdd(items, settings, progress, cached)) added++;
+  });
+  await chrome.storage.local.set({ tabCacheMirror: {} });
+  if (added) flashAdded();
+}
+
 chrome.runtime.onStartup.addListener(async () => {
+  await addFromLastSession();
   await reconcile();
   chrome.alarms.create('meta', { periodInMinutes: 180 });
   chrome.alarms.create('backup', { periodInMinutes: 360 });

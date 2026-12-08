@@ -22,11 +22,11 @@
   // Tiny dictionary for the on-page chip (this is a classic script, it can't import i18n.js).
   const L = {
     en: { ep: 'Episode {e}', of: ' of {n}', listed: 'In queue', saved: 'Progress saved', seen: 'watched {n}', done: 'Watched ✓', mark: 'Mark as watched',
-          unmarkT: 'Unmark this episode', markT: 'Count this episode manually', resume: 'Resume from {n}', hide: 'Hide until reload' },
+          unmarkT: 'Unmark this episode', markT: 'Count this episode manually', resume: 'Resume from {n}', hide: 'Hide until reload', added: 'Added to Watching' },
     uk: { ep: 'Серія {e}', of: ' з {n}', listed: 'В черзі', saved: 'Прогрес збережено', seen: 'переглянуто {n}', done: 'Переглянуто ✓', mark: 'Позначити переглянутою',
-          unmarkT: 'Зняти позначку з цієї серії', markT: 'Зарахувати серію вручну', resume: 'Продовжити з {n}', hide: 'Сховати плашку до перезавантаження' },
+          unmarkT: 'Зняти позначку з цієї серії', markT: 'Зарахувати серію вручну', resume: 'Продовжити з {n}', hide: 'Сховати плашку до перезавантаження', added: 'Додано в «Дивлюсь»' },
     ru: { ep: 'Серия {e}', of: ' из {n}', listed: 'В очереди', saved: 'Прогресс сохранён', seen: 'просмотрено {n}', done: 'Просмотрено ✓', mark: 'Отметить просмотренной',
-          unmarkT: 'Снять отметку с этой серии', markT: 'Засчитать серию вручную', resume: 'Продолжить с {n}', hide: 'Скрыть до перезагрузки' }
+          unmarkT: 'Снять отметку с этой серии', markT: 'Засчитать серию вручную', resume: 'Продолжить с {n}', hide: 'Скрыть до перезагрузки', added: 'Добавлено в «Смотрю»' }
   };
   let lang = 'en';
   const tr = (k, v = {}) => (L[lang] || L.en)[k].replace(/\{(\w)\}/g, (_, x) => v[x] ?? '');
@@ -124,7 +124,7 @@
     if (!ep) return;
     const seen = state.watched.includes(ep);
     const r = await call({ type: 'progress', episode: ep, total: totalEpisodes(), [seen ? 'unwatched' : 'watched']: ep, poster: poster() });
-    if (r) { state = { ...state, ...r }; render(); }
+    if (r) { state = { ...state, ...r }; render(); addedToast(r); }
   };
 
   function render() {
@@ -147,10 +147,23 @@
     rb.textContent = tr('resume', { n: resumeTarget });
   }
 
+  // Small toast in the top-right corner when the title was just added to the list.
+  function addedToast(r) {
+    if (!r?.added) return;
+    const el = document.createElement('div');
+    el.textContent = 'Tsuzuki · ' + tr('added');
+    el.style.cssText = 'position:fixed;top:16px;right:16px;z-index:2147483647;padding:10px 14px;border-radius:10px;'
+      + 'background:#1f9d55;color:#fff;font:600 13px/1.3 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);'
+      + 'opacity:0;transform:translateY(-6px);transition:opacity .25s,transform .25s;pointer-events:none';
+    document.body.append(el);
+    requestAnimationFrame(() => { el.style.opacity = '1'; el.style.transform = 'none'; });
+    setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3500);
+  }
+
   async function markWatched(n) {
     if (!n || state.watched.includes(n)) return;
     const r = await call({ type: 'progress', episode: ep, watched: n, total: totalEpisodes(), poster: poster() });
-    if (r) { state = { ...state, ...r }; render(); }
+    if (r) { state = { ...state, ...r }; render(); addedToast(r); }
   }
 
   async function onEpisodeChange(next) {
