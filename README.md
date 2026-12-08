@@ -4,7 +4,7 @@
 
 A Chrome extension that keeps your anime tabs in a queue, tracks which episodes you have watched, and tells you when new ones air. Built around [YummyAnime](https://yummyani.me), with basic support for other anime sites.
 
-Current version: **2.6.0**. See [CHANGELOG.md](extension/CHANGELOG.md) for the history.
+Current version: **2.7.0**. See [CHANGELOG.md](extension/CHANGELOG.md) for the history.
 
 > The interface is available in English, Ukrainian and Russian (Settings → Appearance → Language). Code, comments and docs are in English.
 
@@ -33,7 +33,7 @@ Current version: **2.6.0**. See [CHANGELOG.md](extension/CHANGELOG.md) for the h
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the `Tsuzuki` folder.
 3. Pin the extension. Shortcut `Alt+Shift+S` parks the current tab.
 
-When a new version is published, the popup and dashboard show a banner with the changes. Download the zip, unzip it over the same folder and press ⟳ on the extension card. Your list stays: it is in your account, and the extension ID never changes.
+When a new version is published, the popup and dashboard show a banner with the changes and an **Update** button: it replaces the files in the extension folder and restarts the extension (the first time, pick the `Tsuzuki` folder and allow access). Manual fallback: download the zip, unzip it over the same folder and press ⟳ on the extension card. Your list stays: it is in your account, and the extension ID never changes.
 
 **From the repository (development).** Clone it and load the `extension/` folder the same way. After `git pull`, press ⟳.
 

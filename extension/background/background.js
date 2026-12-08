@@ -887,6 +887,12 @@ chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
   if (reason === 'update' && previousVersion && Release.cmp(Release.version(), previousVersion) > 0) {
     await chrome.storage.local.set({ whatsNew: { from: previousVersion, to: Release.version() } });
   }
+  // Updated from the dashboard's "Update" button: bring the dashboard back (reload closed it).
+  const { reopenAfterUpdate } = await chrome.storage.local.get('reopenAfterUpdate');
+  if (reopenAfterUpdate) {
+    await chrome.storage.local.remove('reopenAfterUpdate');
+    if (Date.now() - reopenAfterUpdate < 5 * 60e3) openDashboard();
+  }
   if (reason === 'update') {
     const { settings } = await chrome.storage.local.get('settings');
     if (settings && !settings.lang) await chrome.storage.local.set({ settings: { ...settings, lang: 'uk' } });
@@ -912,7 +918,7 @@ chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
 });
 async function openDashboard(msg = {}) {
   const base = chrome.runtime.getURL('dashboard/dashboard.html');
-  const url = msg.id ? `${base}?view=all&id=${msg.id}` : msg.list ? `${base}?view=${msg.list}` : base;
+  const url = msg.id ? `${base}?view=all&id=${msg.id}` : msg.list ? `${base}?view=${msg.list}${msg.update ? '&update=1' : ''}` : base;
   const [tab] = await chrome.tabs.query({ url: base + '*' });
   if (tab) { await chrome.tabs.update(tab.id, { active: true, url }); await chrome.windows.update(tab.windowId, { focused: true }); }
   else await chrome.tabs.create({ url });
@@ -1232,7 +1238,7 @@ async function handle(msg, sender) {
     case 'sync-now': { const r = await syncNow('manual'); return { ...r, ...(await accountStatus()) }; }
     case 'admin-users': if ((await role()) !== 'admin') throw new Error(t('Лише для адміна')); return { users: await Sync.listUsers() };
     case 'admin-set-role': if ((await role()) !== 'admin') throw new Error(t('Лише для адміна')); await Sync.setRole(msg.id, msg.role); return { ok: true };
-    case 'backup-now': return makeBackup('manual');
+    case 'backup-now': return makeBackup(msg.reason === 'before-update' ? 'before-update' : 'manual');
     case 'backups-list': {
       const { backups = [] } = await chrome.storage.local.get('backups');
       return { backups: backups.map(({ at, reason, count }) => ({ at, reason, count })) };
@@ -1258,6 +1264,7 @@ async function handle(msg, sender) {
     }
     case 'refresh-meta': return refreshMeta({ force: !!msg.force, ids: msg.ids || null });
     case 'open-dashboard': await openDashboard(msg); return {};
+    case 'open-update': await openDashboard({ list: 'home', update: true }); return {};
     default: throw new Error('Unknown action: ' + msg.type);
   }
 }

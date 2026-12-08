@@ -224,3 +224,7 @@ button.pip.on:hover { filter: brightness(1.15); }
   0%, 100% { transform: translateY(0) rotate(-6deg); }
   50% { transform: translateY(-8px) rotate(6deg); }
 }
+.upd .upd-step { margin: 8px 0 0; font-weight: 600; }
+.upd .upd-step.err { color: var(--danger, #d33); }
+.upd .upd-hint { margin: 8px 0 0; color: var(--muted); font-size: 12.5px; }
+.upd a.quiet { color: var(--muted); font-size: 12.5px; text-decoration: underline; }

@@ -1,4 +1,5 @@
 import { renderUpdate } from '../shared/update-ui.js';
+import * as Updater from './updater.js';
 import { ANIME_SITES, checkSite, customHosts, adultHosts } from '../shared/sites.js';
 import { parseExport, openImport } from './import-yummy.js';
 import { initFriends, renderFriends, onFriendsClick, onFriendsSubmit, recommendDialog, shareDialog } from './friends-view.js';
@@ -529,6 +530,8 @@ async function renderSettings(box) {
       <h2>${t('Дані')}</h2>
       <div class="row"><div><b>${t('Експорт')}</b><p>${t('Увесь список з прогресом, нотатками й даними про тайтли в одному файлі JSON.')}</p></div>
         <div class="btns"><button class="primary" id="export">${t('Експортувати')}</button></div></div>
+      <div class="row"><div><b>${t('Оновлення в один клік')}</b><p id="updFolderText">${t('Підключи папку, у якій лежить розширення, і нові версії встановлюватимуться кнопкою «Оновити».')}</p></div>
+        <div class="btns"><button id="updFolder">${t('Підключити папку')}</button></div></div>
       <div class="row"><div><b>${t('Імпорт з YummyAnime')}</b><p>${t('Перенеси свої списки з профілю YummyAnime: файл JSON з експорту списку. Перед імпортом обереш, що дивишся зараз.')}</p></div>
         <div class="btns"><button id="ymImport">${t('Обрати файл')}</button></div></div>
       <input type="file" id="ymFile" accept="application/json,.json" hidden>
@@ -658,6 +661,19 @@ async function renderAdmin(box) {
 
     </div>
   </div>`;
+}
+
+// ---------- one-click update folder ----------
+
+async function paintUpdFolder() {
+  const b = $('updFolder'), p = $('updFolderText');
+  if (!b) return;
+  if (!Updater.supported()) { b.disabled = true; return; }
+  const dir = await Updater.savedFolder();
+  if (dir) {
+    b.textContent = t('Змінити папку');
+    p.textContent = t('Папку «{name}» підключено: нові версії ставляться кнопкою «Оновити» в плашці оновлення.', { name: dir.name });
+  }
 }
 
 // ---------- sites ----------
@@ -815,10 +831,15 @@ async function onSettingsClick(e) {
   if (b.id === 'checkUpd') {
     const r = await send({ type: 'update-check' });
     toast(r.error ? t('Не вдалося:') + ' ' + r.error : r.available ? t('Є новіша версія {v}', { v: r.available.version }) : t('Це найновіша версія'));
-    renderUpdate($('upd'));
+    renderUpdate($('upd'), { updater: { run: Updater.updateNow } });
     return render(true);
   }
   if (b.dataset.qa) return qaClick(b);
+  if (b.id === 'updFolder') {
+    try { await Updater.connectFolder(); toast(t('Папку підключено. Тепер оновлення ставляться кнопкою «Оновити».')); }
+    catch (x) { if (x.name !== 'AbortError') toast(t('Не вдалося:') + ' ' + x.message); }
+    return paintUpdFolder();
+  }
   if (b.id === 'export') return exportJson();
   if (b.id === 'ymImport') return $('ymFile').click();
   if (b.id === 'import') return $('file').click();
@@ -975,6 +996,7 @@ async function render(force) {
   else if (view === 'settings') {
     await renderSettings(box);
     $('authForm')?.addEventListener('submit', onAuthSubmit);
+    paintUpdFolder();
   }
   else if (view === 'admin') { await renderAdmin(box); loadUsers(); }
   else if (view === 'friends') {
@@ -1034,4 +1056,5 @@ await render(true);
 if (params.get('id') && byId(params.get('id'))) openDrawer(params.get('id'));
 setInterval(() => render(), 60000);
 
-renderUpdate($('upd'));
+renderUpdate($('upd'), { updater: { run: Updater.updateNow } });
+if (params.get('update')) $('upd').scrollIntoView({ block: 'center' });

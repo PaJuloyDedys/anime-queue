@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.0 - 2026-12-08
+- One-click self-update for unpacked installs (`dashboard/updater.js`): the user connects the extension folder once (File System Access API, handle kept in IndexedDB; Settings → Data → Connect folder, or on the first Update). "Update" in the banner downloads the published zip, unpacks it (`shared/unzip.js`, stored + deflate), writes the files (manifest last), removes files dropped from `files.json`, backs up the list, and calls `chrome.runtime.reload()`; the dashboard reopens and shows "What's new". The folder is checked to be ours (same manifest key) and the package version must match the release.
+- The popup's update banner has an Update button that opens the dashboard's banner (the folder prompt needs a page).
+- The zip link stays as a manual fallback.
+
 ## 2.6.0 - 2026-12-08
 - Tiles: on hover, a row of icon buttons moves the title to another list (the current one is left out), with an Undo toast. Hidden on touch screens.
 - Titles added because their tab was closed (or found open after a browser exit) raise a quiet system notification (`notifications` permission); a click opens the title card. `settings.notifyAdds`, switch in Settings → Lists.

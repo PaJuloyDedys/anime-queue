@@ -476,4 +476,4 @@ chrome.storage.onChanged.addListener((ch) => {
 refreshAcct();
 loadNotes();
 
-renderUpdate($('upd'), { compact: true });
+renderUpdate($('upd'), { compact: true, updater: { open: () => { send({ type: 'open-update' }); window.close(); } } });

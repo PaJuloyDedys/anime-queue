@@ -23,6 +23,7 @@
  "dashboard/dashboard.js",
  "dashboard/friends-view.js",
  "dashboard/import-yummy.js",
+ "dashboard/updater.js",
  "files.json",
  "manifest.json",
  "popup/popup.html",
@@ -37,5 +38,6 @@
  "shared/style.css",
  "shared/theme-boot.js",
  "shared/theme.js",
+ "shared/unzip.js",
  "shared/update-ui.js"
 ]
