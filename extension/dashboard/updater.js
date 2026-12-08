@@ -7,6 +7,7 @@
 import { t } from '../shared/i18n.js';
 import { send } from '../shared/store.js';
 import { unzip } from '../shared/unzip.js';
+import { fetchRetry } from '../background/sync.js';
 
 const DB = 'tsuzuki-updater', STORE = 'handles', KEY = 'extDir';
 
@@ -87,7 +88,11 @@ export async function updateNow(url, version, onStep = () => {}) {
   if (!(await looksLikeUs(dir))) { await forgetFolder(); throw new Error(t('Папка змінилась. Підключи папку Tsuzuki ще раз.')); }
 
   onStep(t('Завантажую {v}…', { v: version }));
-  const r = await fetch(url, { cache: 'no-store' });
+  let r;
+  try { r = await fetchRetry(url, { timeout: 90000 }); }
+  catch (e) {
+    throw new Error(t('Не вдалося завантажити оновлення: немає з’єднання з supabase.co. Увімкни VPN і натисни «Оновити» ще раз або завантаж zip вручну.'));
+  }
   if (!r.ok) throw new Error(t('Не вдалося завантажити оновлення ({n})', { n: r.status }));
   const entries = (await unzip(await r.arrayBuffer()))
     .map(e => ({ ...e, name: e.name.replace(/^Tsuzuki\//, '') }))

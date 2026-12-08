@@ -32,6 +32,7 @@ export async function diagnostics() {
   const lastMeta = Math.max(0, ...items.map(i => i.meta?.fetchedAt || 0));
   return {
     version: chrome.runtime.getManifest().version, lang: settings.lang, role: await role(),
+    bootErrors: (await chrome.storage.local.get('bootErrors')).bootErrors || [],
     counts, total: items.length, progress: Object.keys(progress).length,
     notes: notes.length, activeNotes: notes.filter(Notes.isActive).length,
     openTabs: Object.keys(tabCache).length, bytes,

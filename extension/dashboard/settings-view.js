@@ -38,6 +38,8 @@ export async function renderSettings(box) {
       <h2>${t('Дані')}</h2>
       <div class="row"><div><b>${t('Експорт')}</b><p>${t('Увесь список з прогресом, нотатками й даними про тайтли в одному файлі JSON.')}</p></div>
         <div class="btns"><button class="primary" id="export">${t('Експортувати')}</button></div></div>
+      <div class="row"><div><b>${t('Версія {v}', { v: chrome.runtime.getManifest().version })}</b><p id="updStatusText">${t('Перевіряю…')}</p></div>
+        <div class="btns"><button id="checkUpd">${t('Перевірити оновлення')}</button></div></div>
       <div class="row"><div><b>${t('Оновлення в один клік')}</b><p id="updFolderText">${t('Підключи папку, у якій лежить розширення, і нові версії встановлюватимуться кнопкою «Оновити».')}</p></div>
         <div class="btns"><button id="updFolder">${t('Підключити папку')}</button></div></div>
       <div class="row"><div><b>${t('Статистика продуктивності')}</b><p>${t('Раз на добу надсилати адміну цифри про швидкість розширення: час відкриття сторінок, збереження, розмір списку. Без назв тайтлів і посилань.')}</p></div>
@@ -90,6 +92,27 @@ function birthdayPicker(v = '') {
     const x = String(k + 1).padStart(2, '0'); return `<option value="${x}" ${x === d ? 'selected' : ''}>${k + 1}</option>`; }).join('')}</select>
     <select id="bdayMonth" aria-label="${t('Місяць')}"><option value="">—</option>${months.map((n, k) => {
     const x = String(k + 1).padStart(2, '0'); return `<option value="${x}" ${x === m ? 'selected' : ''}>${esc(n)}</option>`; }).join('')}</select></div>`;
+}
+
+// ---------- update status (every user sees when the last check ran and why it failed) ----------
+
+export async function paintUpdStatus() {
+  const p = $('updStatusText');
+  if (!p) return;
+  const s = await send({ type: 'update-status' }).catch(() => null);
+  if (!s) { p.textContent = ''; return; }
+  const when = s.checkedAt ? new Date(s.checkedAt).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+  const parts = [];
+  if (s.available) parts.push(t('Доступна нова версія {v}.', { v: s.available.version }));
+  else if (s.checkedAt && !s.checkError) parts.push(t('Це найновіша версія.'));
+  if (when) parts.push(t('Остання перевірка: {when}.', { when }));
+  p.textContent = parts.join(' ') || t('Ще не перевірялось.');
+  p.classList.toggle('err', false);
+  if (s.checkError) {
+    const e = document.createElement('span');
+    e.className = 'err'; e.textContent = ' ' + t('Помилка перевірки:') + ' ' + s.checkError;
+    p.append(e);
+  }
 }
 
 // ---------- one-click update folder ----------
@@ -297,8 +320,10 @@ export async function onSettingsClick(e) {
     return D.toast(t('Посилання скопійовано. Воно завжди веде на найновішу версію.'));
   }
   if (b.id === 'checkUpd') {
-    const r = await send({ type: 'update-check' });
-    D.toast(r.error ? t('Не вдалося:') + ' ' + r.error : r.available ? t('Є новіша версія {v}', { v: r.available.version }) : t('Це найновіша версія'));
+    b.disabled = true;
+    const r = await send({ type: 'update-check' }).finally(() => { b.disabled = false; });
+    D.toast(r.checkError ? t('Не вдалося:') + ' ' + r.checkError : r.available ? t('Є новіша версія {v}', { v: r.available.version }) : t('Це найновіша версія'));
+    paintUpdStatus();
     renderUpdate($('upd'), { updater: { run: Updater.updateNow } });
     return D.render(true);
   }

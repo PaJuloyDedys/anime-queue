@@ -156,8 +156,19 @@ export async function rpc(name, args = {}) {
 // --- releases (Supabase Storage + releases table) ---
 
 // Public read: works signed out, so a friend's install can check for updates.
+// GET with a timeout and two retries; network failures become err.network with a clear message.
+export async function fetchRetry(url, { headers: h, timeout = 20000, tries = 3 } = {}) {
+  for (let attempt = 0; ; attempt++) {
+    try { return await fetch(url, { headers: h, cache: 'no-store', signal: AbortSignal.timeout(timeout) }); }
+    catch (e) {
+      if (attempt >= tries - 1) throw netError(e);
+      await new Promise(res => setTimeout(res, 1500 * (attempt + 1)));
+    }
+  }
+}
+
 export async function latestRelease() {
-  const r = await fetch(`${SUPABASE.url}/rest/v1/releases?select=version,notes,file_path,published_at&order=published_at.desc&limit=1`, { headers: headers() });
+  const r = await fetchRetry(`${SUPABASE.url}/rest/v1/releases?select=version,notes,file_path,published_at&order=published_at.desc&limit=1`, { headers: headers() });
   if (!r.ok) throw new Error(t('Сервер відповів {n}:', { n: r.status }) + ' ' + (await r.text()).slice(0, 120));
   return (await r.json())[0] || null;
 }

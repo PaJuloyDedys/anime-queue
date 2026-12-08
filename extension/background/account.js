@@ -122,7 +122,9 @@ export async function updateStatus() {
   const notes = await Release.bundledNotes();
   const available = update.available && Release.cmp(update.available.version, Release.version()) > 0 ? update.available : null;
   return {
-    current: Release.version(), latest: update.latest || '', checkedAt: update.checkedAt || 0, error: update.error || '',
+    // Never name a field `error` here: send() in the pages treats `error` as a failed request, which
+    // hid the banner for good after one failed check (2.3 → 2.7.1 friend's install, fixed in 2.9.1).
+    current: Release.version(), latest: update.latest || '', checkedAt: update.checkedAt || 0, checkError: update.error || '',
     available, dismissed: update.dismissed || '',
     whatsNew: whatsNew ? { ...whatsNew, notes: notes[whatsNew.to] || null } : null,
     localNotes: notes[Release.version()] || null

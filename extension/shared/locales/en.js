@@ -662,5 +662,13 @@ export default {
  "З Новим роком! 🎄": "Happy New Year! 🎄",
  "З Днем закоханих! ♥": "Happy Valentine's Day! ♥",
  "Щасливого Гелловіну! 🎃": "Happy Halloween! 🎃",
- "З днем народження! 🎉": "Happy birthday! 🎉"
+ "З днем народження! 🎉": "Happy birthday! 🎉",
+ "Версія {v}": "Version {v}",
+ "Перевіряю…": "Checking…",
+ "Доступна нова версія {v}.": "Version {v} is available.",
+ "Це найновіша версія.": "This is the latest version.",
+ "Остання перевірка: {when}.": "Last checked: {when}.",
+ "Ще не перевірялось.": "Not checked yet.",
+ "Помилка перевірки:": "Check failed:",
+ "Не вдалося завантажити оновлення: немає з’єднання з supabase.co. Увімкни VPN і натисни «Оновити» ще раз або завантаж zip вручну.": "Couldn't download the update: no connection to supabase.co. Turn on a VPN and press “Update” again, or download the zip by hand."
 };

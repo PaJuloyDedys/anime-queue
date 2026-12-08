@@ -40,53 +40,78 @@ async function cleanupLegacy() {
   });
 }
 
+// Periodic jobs. Created first on install/startup and re-checked on every service-worker wake,
+// so a failing step (e.g. old data after a big version jump) can never leave them missing.
+const ALARMS = { meta: 180, backup: 360, sync: 30, notes: 30, update: 30 };
+async function ensureAlarms(force = false) {
+  for (const [name, periodInMinutes] of Object.entries(ALARMS)) {
+    if (force || !(await chrome.alarms.get(name))) chrome.alarms.create(name, { periodInMinutes });
+  }
+}
+
+// Runs one start-up step; a failure is logged and kept for diagnostics instead of stopping the rest.
+async function step(name, fn) {
+  try { await fn(); }
+  catch (e) {
+    console.warn('startup step failed:', name, e);
+    const { bootErrors = [] } = await chrome.storage.local.get('bootErrors');
+    await chrome.storage.local.set({ bootErrors: [...bootErrors, { step: name, error: String(e?.message || e), at: Date.now(), v: Release.version() }].slice(-10) });
+  }
+}
+
+// Update check if the last one is stale (alarms can be lost; the check is cheap).
+async function checkIfStale() {
+  const u = await Release.getUpdate();
+  if (Date.now() - (u.checkedAt || 0) > 35 * 60e3) Release.checkForUpdate().catch(() => {});
+}
+
 chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
-  if (reason === 'update' && previousVersion && Release.cmp(Release.version(), previousVersion) > 0) {
-    await chrome.storage.local.set({ whatsNew: { from: previousVersion, to: Release.version() } });
-  }
+  await step('whats-new', async () => {
+    if (reason === 'update' && previousVersion && Release.cmp(Release.version(), previousVersion) > 0) {
+      await chrome.storage.local.set({ whatsNew: { from: previousVersion, to: Release.version() } });
+    }
+  });
+  await ensureAlarms(true);
+  Release.checkForUpdate().catch(() => {});
   // Updated from the dashboard's "Update" button: bring the dashboard back (reload closed it).
-  const { reopenAfterUpdate } = await chrome.storage.local.get('reopenAfterUpdate');
-  if (reopenAfterUpdate) {
-    await chrome.storage.local.remove('reopenAfterUpdate');
-    if (Date.now() - reopenAfterUpdate < 5 * 60e3) openDashboard();
-  }
-  if (reason === 'update') {
-    const { settings } = await chrome.storage.local.get('settings');
-    if (settings && !settings.lang) await chrome.storage.local.set({ settings: { ...settings, lang: 'uk' } });
-  }
-  const st = await getState();
-  setLang(st.settings.lang || 'en');
-  buildMenus();
-  await makeBackup('update');   // snapshot before any migration runs
-  await cleanupLegacy();
-  await addFromLastSession();
-  await reconcile();
-  injectIntoOpenTabs();
-  chrome.alarms.create('meta', { periodInMinutes: 180 });
-  chrome.alarms.create('backup', { periodInMinutes: 360 });
-  chrome.alarms.create('sync', { periodInMinutes: 30 });
-  chrome.alarms.create('notes', { periodInMinutes: 30 });
-  chrome.alarms.create('update', { periodInMinutes: 30 });
+  await step('reopen', async () => {
+    const { reopenAfterUpdate } = await chrome.storage.local.get('reopenAfterUpdate');
+    if (reopenAfterUpdate) {
+      await chrome.storage.local.remove('reopenAfterUpdate');
+      if (Date.now() - reopenAfterUpdate < 5 * 60e3) openDashboard();
+    }
+  });
+  await step('lang', async () => {
+    if (reason === 'update') {
+      const { settings } = await chrome.storage.local.get('settings');
+      if (settings && !settings.lang) await chrome.storage.local.set({ settings: { ...settings, lang: 'uk' } });
+    }
+    const st = await getState();
+    setLang(st.settings.lang || 'en');
+  });
+  await step('menus', buildMenus);
+  await step('backup', () => makeBackup('update'));   // snapshot before any migration runs
+  await step('cleanup', cleanupLegacy);
+  await step('last-session', addFromLastSession);
+  await step('reconcile', reconcile);
+  await step('inject', injectIntoOpenTabs);
   refreshIcon();
   refreshMeta();
   syncNow('install').catch(() => {});
-  Release.checkForUpdate().catch(() => {});
   pollFriends();
 });
 chrome.runtime.onStartup.addListener(async () => {
-  await addFromLastSession();
-  await reconcile();
-  chrome.alarms.create('meta', { periodInMinutes: 180 });
-  chrome.alarms.create('backup', { periodInMinutes: 360 });
-  chrome.alarms.create('sync', { periodInMinutes: 30 });
-  chrome.alarms.create('notes', { periodInMinutes: 30 });
-  chrome.alarms.create('update', { periodInMinutes: 30 });
+  await ensureAlarms(true);
+  Release.checkForUpdate().catch(() => {});
+  await step('last-session', addFromLastSession);
+  await step('reconcile', reconcile);
   refreshIcon();
   dailyBackup();
-  Release.checkForUpdate().catch(() => {});
   refreshMeta();
   syncNow('startup').catch(() => {});
 });
+ensureAlarms().catch(() => {});
+checkIfStale().catch(() => {});
 
 // New titles fetch API metadata right away.
 chrome.storage.onChanged.addListener((ch, area) => {

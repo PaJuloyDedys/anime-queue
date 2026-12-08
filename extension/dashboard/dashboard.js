@@ -13,7 +13,7 @@ import { t, plural, setLang, getLang, translateDom, locale, LANGS } from '../sha
 
 import { D } from './ctx.js';
 import { loadPerf, paintQaSwitch, renderAdmin } from './admin-view.js';
-import { loadUsers, onAuthSubmit, paintAccounts, paintUpdFolder, renderSettings } from './settings-view.js';
+import { loadUsers, onAuthSubmit, paintAccounts, paintUpdFolder, paintUpdStatus, renderSettings } from './settings-view.js';
 translateDom();
 
 const $ = id => document.getElementById(id);
@@ -626,6 +626,7 @@ async function renderInner(force) {
     $('authForm')?.addEventListener('submit', onAuthSubmit);
     paintAccounts();
     paintUpdFolder();
+    paintUpdStatus();
   }
   else if (view === 'admin') { await renderAdmin(box); loadUsers(); loadPerf(); paintQaSwitch(); }
   else if (view === 'friends') {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.9.1 - 2026-12-08
+- Fix: one failed update check hid the update banner for good. `update-status` returned a field named `error`, and `send()` in the pages treats that as a failed request, so the banner (and the page's own re-check, and the admin panel) gave up. The field is now `checkError`. Found on a friend's install updated 2.3 → 2.7.1 whose last check had failed on a blocked network.
+- Start-up is fault-tolerant: alarms are created and the update check runs first; every other install/startup step runs on its own (`step()`), and a failure is logged to `bootErrors` (shown in diagnostics) instead of stopping the rest. Every service-worker wake re-creates missing alarms and re-checks for updates if the last check is older than 35 minutes.
+- Update check and the Update download retry twice with timeouts (`Sync.fetchRetry`); a blocked network gives a clear message with "turn on a VPN or download the zip".
+- Settings → Data shows the version, the last check time, the last check error and a *Check for updates* button for every user.
+
 ## 2.9.0 - 2026-12-08
 - Remembered accounts: "Remember this account" on sign-in/sign-up keeps its refresh token in `savedAccounts` (max 6; `background/account.js`). Settings → Account and the popup list the other accounts with one-click Switch (syncs and wipes the current local copy, resumes the other session, pulls its list) and Forget. "Sign in to another account" parks the current one without forgetting it. Sign-out forgets the account.
 - Admin panel → Test events: "Switch to QA account" / "Back to admin account" when both are remembered (the saved role follows `admin-set-role`).

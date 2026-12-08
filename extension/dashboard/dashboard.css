@@ -422,3 +422,5 @@ table.perf td.slow { color: var(--danger, #d33); font-weight: 600; }
 
 .bday { display: flex; gap: 6px; flex: none; }
 .bday select { padding: 5px 8px; font: inherit; font-size: 13px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+
+#updStatusText .err { color: var(--danger, #c0392b); }
