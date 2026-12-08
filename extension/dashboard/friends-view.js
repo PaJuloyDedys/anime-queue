@@ -1,7 +1,7 @@
 // Friends page of the dashboard: friend code and requests, friends' lists (read-only),
 // shared lists with everyone's progress, and recommendations. Also the "recommend" and
 // "add to a shared list" dialogs used from the title card.
-import { esc, send, normUrl, STATUSES } from '../shared/store.js';
+import { esc, send, normUrl, STATUSES, loaderHtml } from '../shared/store.js';
 import { t, locale } from '../shared/i18n.js';
 
 let ctx = null;          // { toast, render, items: () => state.items }
@@ -24,7 +24,7 @@ const progress = p => !p ? `<span class="muted">${t('ще не почав')}</sp
 
 export async function renderFriends(box, header) {
   const p = params();
-  box.innerHTML = `<div class="empty">${t('Завантажую…')}</div>`;   // network-backed: never a blank page
+  box.innerHTML = loaderHtml(t('Завантажую…'));   // network-backed: never a blank page
   try {
     if (p.get('friend')) return await friendPage(box, header, p.get('friend'));
     if (p.get('list')) return await listPage(box, header, p.get('list'));

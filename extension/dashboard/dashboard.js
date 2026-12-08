@@ -4,7 +4,8 @@ import { parseExport, openImport } from './import-yummy.js';
 import { initFriends, renderFriends, onFriendsClick, onFriendsSubmit, recommendDialog, shareDialog } from './friends-view.js';
 import {
   getState, touched, isStale, ago, esc, send, STATUSES, stripHtml, progressText, resumeEpisode,
-  newEpisodes, untilText, hoursText, ICONS
+  newEpisodes, untilText, hoursText, ICONS,
+  loaderHtml
 } from '../shared/store.js';
 import { THEMES, MODES, SEASONS, SEASON_NAMES, applyTheme, resolveTheme, resolveSeason, seasonOf, startSeason, recolorSeason } from '../shared/theme.js';
 import { t, plural, setLang, getLang, translateDom, locale, LANGS } from '../shared/i18n.js';
@@ -105,6 +106,9 @@ const caughtUp = it => it.meta?.status === 'ongoing' && it.meta.aired && (it.wat
 
 // ---------- poster tile ----------
 
+// Quick move buttons shown on tile hover (the current list is left out).
+const QUICK = [['watching', 'play'], ['paused', 'pause'], ['planned', 'plan'], ['done', 'check'], ['dropped', 'stop']];
+
 function tile(it) {
   const el = document.createElement('article');
   el.className = 'tile' + (it.openTabId ? ' is-open' : '');
@@ -123,6 +127,8 @@ function tile(it) {
       ${it.poster ? `<img src="${esc(it.poster)}" alt="" loading="lazy">` : `<div class="ph">${esc((it.title || '?')[0].toUpperCase())}</div>`}
       <div class="badges">${it.fav ? `<span class="tag fav" title="${t('Улюблене')}">♥</span>` : ''}${it.myRating ? `<span class="tag mine" title="${t('Моя оцінка')}">★ ${it.myRating}</span>` : ''}${chipsHtml(it)}${isStale(it, state.settings) ? `<span class="tag plain">${t('давно не відкривав')}</span>` : ''}</div>
       ${it.status === 'deleted' ? '' : `<button class="play" data-a="play" title="${it.openTabId ? t('Перейти до вкладки') : `${t('Продовжити з серії')} ${next}`}" aria-label="${t('Продовжити з серії')} ${next}">${ICONS.play}</button>`}
+      ${it.status === 'deleted' ? '' : `<div class="qmove" role="group" aria-label="${t('Перенести в список')}">${QUICK.filter(([k]) => k !== it.status)
+        .map(([k, icon]) => `<button data-move="${k}" title="${t('В «{list}»', { list: STATUSES[k] })}" aria-label="${t('В «{list}»', { list: STATUSES[k] })}">${ICONS[icon]}</button>`).join('')}</div>`}
       <div class="shade">${stripHtml(it, { max: 40 })}<span>${it.status === 'deleted' ? '' : caughtUp(it) ? t('усе, що вийшло, переглянуто') : `${t('далі серія')} ${next}`}</span></div>
     </div>
     <div class="name">${esc(it.title)}</div>
@@ -435,6 +441,14 @@ $('content').addEventListener('click', e => {
   const host = e.target.closest('[data-id]');
   if (!host) return;
   if (e.target.closest('[data-a="play"]')) { e.stopPropagation(); send({ type: 'open', id: host.dataset.id }); return; }
+  const mv = e.target.closest('[data-move]');
+  if (mv) {
+    e.stopPropagation();
+    const it = byId(host.dataset.id), prev = it.status;
+    upd(it.id, { status: mv.dataset.move });
+    toast(t('«{title}» → {list}', { title: it.title, list: STATUSES[mv.dataset.move] }), () => upd(it.id, { status: prev }));
+    return;
+  }
   if (e.target.closest('button')) return;
   openDrawer(host.dataset.id);
 });
@@ -525,6 +539,8 @@ async function renderSettings(box) {
       <h2>${t('Списки')}</h2>
       <div class="row"><div><b>${t('«Давно не відкривав»')}</b><p>${t('Через скільки днів тайтл у «Дивлюсь» вважається застиглим.')}</p></div>
         <label class="num"><input id="staleDays" type="number" min="1" max="365" value="${s.staleDays}"> ${t('дн')}</label></div>
+      <div class="row"><div><b>${t('Сповіщення про додані тайтли')}</b><p>${t('Коли тайтл додається після закриття вкладки, Windows коротко показує сповіщення. Клік відкриває картку тайтлу.')}</p></div>
+        <label class="switch"><input type="checkbox" id="notifyAdds" ${s.notifyAdds !== false ? 'checked' : ''}><span></span></label></div>
       <div class="row"><div><b>${t('Контент 18+')}</b><p>${t('Окрема вкладка «18+» для тайтлів з 18+ сайтів (HentaiHub, HentaiLib і твої сайти з позначкою 18+). Поки вимкнено, такі тайтли лежать у звичайних списках. Друзі їх не бачать у будь-якому разі.')}</p></div>
         <label class="switch"><input type="checkbox" id="adultOn" ${s.adult ? 'checked' : ''}><span></span></label></div>
     </section>
@@ -587,6 +603,7 @@ function kv(label, value) { return `<div><span>${label}</span><b>${value}</b></d
 
 async function renderAdmin(box) {
   if (!isStaff()) { box.innerHTML = `<div class="empty">${t('Немає доступу. Адмін-панель доступна лише адміну та QA-акаунту.')}</div>`; return; }
+  box.innerHTML = loaderHtml(t('Завантажую…'));
   let diag, backups = [], rel = {};
   try { [diag, { backups = [] }, rel] = await Promise.all([send({ type: 'diag' }), send({ type: 'backups-list' }), send({ type: 'update-status' })]); }
   catch (x) { box.innerHTML = `<div class="empty">${esc(x.message)}</div>`; return; }
@@ -608,7 +625,7 @@ async function renderAdmin(box) {
       <div class="btns"><button id="syncNow">${t('Синхронізувати')}</button><button id="refresh">${t('Оновити дані з YummyAnime')}</button></div>
     </section>
 
-    ${acct.role === 'admin' ? `<section class="card"><h2>${t('Користувачі')}</h2><p class="lead">${t('Адмін керує всім, QA тестує на власному списку, користувач бачить лише базові налаштування. Свою роль змінити не можна.')}</p><div id="users" class="users muted">${t('Завантажую…')}</div></section>` : ''}
+    ${acct.role === 'admin' ? `<section class="card"><h2>${t('Користувачі')}</h2><p class="lead">${t('Адмін керує всім, QA тестує на власному списку, користувач бачить лише базові налаштування. Свою роль змінити не можна.')}</p><div id="users" class="users muted">${loaderHtml(t('Завантажую…'))}</div></section>` : ''}
 
 
 
@@ -894,6 +911,7 @@ $('content').addEventListener('change', async e => {
     return;
   }
   if (el.id === 'motion') await send({ type: 'settings', settings: { motion: el.checked } });
+  if (el.id === 'notifyAdds') await send({ type: 'settings', settings: { notifyAdds: el.checked } });
   if (el.id === 'adultOn') {
     await send({ type: 'settings', settings: { adult: el.checked } });
     toast(el.checked ? t('Вкладка «18+» увімкнена') : t('Вкладка «18+» вимкнена, тайтли повернулись у звичайні списки'));

@@ -392,3 +392,15 @@ button.link:hover { text-decoration: underline; }
 .adult-toggle[aria-pressed="true"] { background: #c2185b; border-color: #c2185b; color: #fff; }
 .a18check { display: flex; align-items: center; gap: 5px; font-size: 13px; white-space: nowrap; }
 .a18check input { width: auto; }
+
+/* quick move on tile hover */
+.tile .qmove { position: absolute; left: 10px; bottom: 52px; display: flex; gap: 4px;
+  opacity: 0; transform: translateY(4px); pointer-events: none; z-index: 2; }
+.tile:hover .qmove, .tile:focus-within .qmove { opacity: 1; transform: none; pointer-events: auto; }
+.tile .qmove button { width: 27px; height: 27px; padding: 0; display: grid; place-items: center; border-radius: 9px; border: 0;
+  background: rgba(20, 18, 24, .72); color: #fff; backdrop-filter: blur(6px); cursor: pointer; }
+.tile .qmove button:hover { background: var(--accent); }
+.tile .qmove svg { width: 13px; height: 13px; fill: currentColor; }
+@media (hover: none) { .tile .qmove { display: none; } }
+@media (prefers-reduced-motion: no-preference) { .tile .qmove { transition: opacity .15s, transform .15s; } }
+:root[data-motion="off"] .tile .qmove { transition: none; }

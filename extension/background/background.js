@@ -731,10 +731,12 @@ async function onProgress(msg, tab) {
     if (it) {
       it.episodeAt = Date.now();
       it.lastUrl = msg.url;
-      if (it.total && it.watched.length >= it.total && it.status === 'watching') it.status = 'done';
+      if (it.total && it.watched.length >= it.total && it.status === 'watching') { it.status = 'done'; it.statusAt = Date.now(); it.justFinished = true; }
       const added = !!it.justAdded;
+      const finished = !!it.justFinished;
+      delete it.justFinished;
       delete it.justAdded;
-      return { ...snapshot(it), added };
+      return { ...snapshot(it), added, finished, id: it.id };
     }
     // Keep progress for at most 300 titles that are not in the list.
     const keys = Object.keys(progress);
@@ -744,7 +746,24 @@ async function onProgress(msg, tab) {
     return { tracked: false, watched: target.watched, current: target.current, total: target.total };
   });
   if (r?.added) flashAdded();
+  if (r?.finished) offerNext(r.id);
   return r;
+}
+
+// Finished a title: suggest the next unwatched entry of its franchise watch order (bell note
+// with "Add to plans"). Entries already in any list are skipped.
+async function offerNext(id) {
+  const { items } = await getState();
+  const it = items.find(i => i.id === id);
+  const order = it?.meta?.order || [];
+  const slug = yummySlug(it?.url || '')?.slug;
+  const at = order.findIndex(o => o.url === slug);
+  if (!it || at < 0) return;
+  const origin = new URL(it.url).origin;
+  const next = order.slice(at + 1).map(o => ({ ...o, full: `${origin}/catalog/item/${o.url}` }))
+    .find(o => !items.some(i => normUrl(i.url) === normUrl(o.full)));
+  if (!next) return;
+  if (await Notes.addNotes([{ kind: 'season', next: true, itemId: it.id, url: next.full, newTitle: next.title || next.url }], items)) refreshIcon({ animate: true });
 }
 
 // --- Tab events ---
@@ -773,7 +792,7 @@ function autoAdd(items, settings, progress, cached) {
   });
   absorbProgress(it, progress);
   items.unshift(it);
-  return true;
+  return { id: it.id, title: it.title };
 }
 
 chrome.tabs.onRemoved.addListener(async tabId => {
@@ -791,7 +810,7 @@ chrome.tabs.onRemoved.addListener(async tabId => {
     return autoAdd(items, settings, progress, cached);
   }).then(added => {
     editTabCache(c => { delete c[tabId]; });
-    if (added) flashAdded();
+    if (added) { flashAdded(); notifyAdded([added]); }
   });
 });
 
@@ -891,6 +910,33 @@ chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
   Release.checkForUpdate().catch(() => {});
   pollFriends();
 });
+async function openDashboard(msg = {}) {
+  const base = chrome.runtime.getURL('dashboard/dashboard.html');
+  const url = msg.id ? `${base}?view=all&id=${msg.id}` : msg.list ? `${base}?view=${msg.list}` : base;
+  const [tab] = await chrome.tabs.query({ url: base + '*' });
+  if (tab) { await chrome.tabs.update(tab.id, { active: true, url }); await chrome.windows.update(tab.windowId, { focused: true }); }
+  else await chrome.tabs.create({ url });
+}
+
+// System notification for titles added when their tab was closed (the page is gone, so the
+// on-page toast can't show). Quiet, disappears by itself; a click opens the title card.
+async function notifyAdded(added) {
+  const { settings } = await getState();
+  if (settings.notifyAdds === false || !added?.length) return;
+  const one = added.length === 1;
+  chrome.notifications.create(one ? 'added:' + added[0].id : 'added:', {
+    type: 'basic', iconUrl: chrome.runtime.getURL('assets/icons/128.png'), silent: true, priority: 0,
+    title: 'Tsuzuki',
+    message: one ? t('Додано в «Дивлюсь»: {title}', { title: added[0].title }) : t('Додано в «Дивлюсь»: {n} тайтлів', { n: added.length })
+  }).catch?.(() => {});
+}
+chrome.notifications?.onClicked.addListener(id => {
+  if (!id.startsWith('added:')) return;
+  const itemId = id.slice(6);
+  openDashboard(itemId ? { id: itemId } : { list: 'watching' });
+  chrome.notifications.clear(id);
+});
+
 // Title tabs that were still open when the browser quit (or closed while the service worker
 // was down) count as closed then.
 async function addFromLastSession() {
@@ -899,12 +945,12 @@ async function addFromLastSession() {
   const open = new Map((await chrome.tabs.query({})).map(t => [String(t.id), normUrl(t.url || '')]));
   const entries = Object.entries(tabCacheMirror).filter(([id, c]) => open.get(id) !== normUrl(c.url)).map(([, c]) => c);
   if (!entries.length) return;
-  let added = 0;
+  const added = [];
   await mutate((items, settings, progress) => {
-    for (const cached of entries) if (autoAdd(items, settings, progress, cached)) added++;
+    for (const cached of entries) { const a = autoAdd(items, settings, progress, cached); if (a) added.push(a); }
   });
   await chrome.storage.local.set({ tabCacheMirror: {} });
-  if (added) flashAdded();
+  if (added.length) { flashAdded(); notifyAdded(added); }
 }
 
 chrome.runtime.onStartup.addListener(async () => {
@@ -1033,6 +1079,7 @@ async function handle(msg, sender) {
     case 'update': return mutate(items => {
       const it = items.find(i => i.id === msg.id);
       if (!it) return;
+      const wasDone = it.status === 'done';
       for (const k of EDITABLE) if (k in msg.patch) it[k] = msg.patch[k];
       if ('total' in msg.patch) it.total = Math.max(0, Number(it.total) || 0);
       if ('url' in msg.patch) it.lastUrl = it.url;
@@ -1040,8 +1087,8 @@ async function handle(msg, sender) {
       if ('watched' in msg.patch) setWatched(it, msg.patch.watched);
       if ('status' in msg.patch) { it.statusAt = Date.now(); if (it.status !== 'deleted') it.deletedAt = 0; }
       if ('myRating' in msg.patch) { it.myRating = Math.max(0, Math.min(10, Number(it.myRating) || 0)); it.ratedAt = Date.now(); }
-      return { item: it };
-    });
+      return { item: it, finished: !wasDone && it.status === 'done' };
+    }).then(r => { if (r?.finished) offerNext(r.item.id); return r; });
     // "Delete" moves the item to "deleted", from where it can be restored.
     case 'delete': return mutate(items => {
       const it = items.find(i => i.id === msg.id);
@@ -1210,14 +1257,7 @@ async function handle(msg, sender) {
       });
     }
     case 'refresh-meta': return refreshMeta({ force: !!msg.force, ids: msg.ids || null });
-    case 'open-dashboard': {
-      const base = chrome.runtime.getURL('dashboard/dashboard.html');
-      const url = msg.id ? `${base}?view=all&id=${msg.id}` : msg.list ? `${base}?view=${msg.list}` : base;
-      const [t] = await chrome.tabs.query({ url: base + '*' });
-      if (t) { await chrome.tabs.update(t.id, { active: true, url }); await chrome.windows.update(t.windowId, { focused: true }); }
-      else await chrome.tabs.create({ url });
-      return {};
-    }
+    case 'open-dashboard': await openDashboard(msg); return {};
     default: throw new Error('Unknown action: ' + msg.type);
   }
 }

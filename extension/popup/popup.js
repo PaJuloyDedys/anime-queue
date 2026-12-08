@@ -75,7 +75,7 @@ function row(it, settings) {
   li.innerHTML = `
     ${posterHtml(it)}
     <div class="info">
-      <div class="title">${esc(it.title)}</div>
+      <div class="title">${it.fav ? `<span class="fav" title="${t('Улюблене')}">♥</span> ` : ''}${esc(it.title)}</div>
       ${stripHtml(it)}
       <div class="meta">${metaHtml(it, settings)}</div>
     </div>
@@ -240,6 +240,7 @@ function noteText(n) {
     const to = n.to || n.ep, from = n.from || to;
     return from === to ? t('Вийшла {n} серія', { n: to }) : t('Вийшли серії {a}–{b}', { a: from, b: to });
   }
+  if (n.kind === 'season' && n.next) return t('Досмотрено! Далі у франшизі: {title}', { title: n.newTitle || '' });
   if (n.kind === 'season') return t('У франшизі з\u2019явилось: {title}', { title: n.newTitle || '' });
   if (n.kind === 'recommend') return n.message ? t('{who} радить: «{m}»', { who: n.who, m: n.message }) : t('{who} радить подивитись', { who: n.who });
   if (n.kind === 'shared') return t('{who} додав у «{list}»', { who: n.who, list: n.listName });

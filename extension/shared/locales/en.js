@@ -557,5 +557,13 @@ export default {
  "Позначити як 18+ сайт": "Mark as an 18+ site",
  "Тайтли з цього сайту позначаються як 18+.": "Titles from this site are marked 18+.",
  "Позначку 18+ знято: {h}": "18+ mark removed: {h}",
- "Позначено як 18+: {h}": "Marked as 18+: {h}"
+ "Позначено як 18+: {h}": "Marked as 18+: {h}",
+ "Перенести в список": "Move to list",
+ "В «{list}»": "To “{list}”",
+ "«{title}» → {list}": "“{title}” → {list}",
+ "Додано в «Дивлюсь»: {title}": "Added to Watching: {title}",
+ "Додано в «Дивлюсь»: {n} тайтлів": "Added to Watching: {n} titles",
+ "Сповіщення про додані тайтли": "Notify about added titles",
+ "Коли тайтл додається після закриття вкладки, Windows коротко показує сповіщення. Клік відкриває картку тайтлу.": "When a title is added after you close its tab, a short system notification appears. Clicking it opens the title card.",
+ "Досмотрено! Далі у франшизі: {title}": "Finished! Next in the franchise: {title}"
 };

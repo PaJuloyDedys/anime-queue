@@ -5,6 +5,7 @@ export const DEFAULT_SETTINGS = {
   staleDays: 14,   // days without activity before a "watching" title counts as stale
   customSites: [], // extra anime site domains on top of the built-in pool
   adultSites: [],  // custom domains marked 18+
+  notifyAdds: true, // system notification when a closed tab's title is added
   adult: false,    // 18+ section: adult titles leave the normal lists and get their own tab
   theme: 'auto',    // auto | classic | yummy | violet
   mode: 'system',   // system | light | dark
@@ -191,5 +192,15 @@ export const ICONS = {
   x: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5l9 9m0-9l-9 9" stroke-width="2" stroke-linecap="round" fill="none" stroke="currentColor"/></svg>',
   check: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="currentColor"/></svg>',
   trash: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 3.5h5l.6 1.5H16a.75.75 0 0 1 0 1.5h-.6l-.7 9.1A1.5 1.5 0 0 1 13.2 17H6.8a1.5 1.5 0 0 1-1.5-1.4l-.7-9.1H4a.75.75 0 0 1 0-1.5h2.9z"/></svg>',
+  stop: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="2"/></svg>',
   grid: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/></svg>'
 };
+
+// Loading state for network-backed views: the Tsuzuki ticket bobbing and tilting.
+export function loaderHtml(text) {
+  return `<div class="loader" role="status"><svg viewBox="0 0 64 64" aria-hidden="true">
+    <rect width="64" height="64" rx="15" fill="#e8484d"/>
+    <path fill="#fff" d="M12 20a3 3 0 0 1 3-3h34a3 3 0 0 1 3 3v6a6 6 0 0 0 0 12v6a3 3 0 0 1-3 3H15a3 3 0 0 1-3-3v-6a6 6 0 0 0 0-12z"/>
+    <path d="M23 18v28" stroke="#e8484d" stroke-width="2" stroke-dasharray="3 3"/>
+    <path fill="#e8484d" d="M31 25.5v13l11-6.5z"/></svg><span>${esc(text)}</span></div>`;
+}

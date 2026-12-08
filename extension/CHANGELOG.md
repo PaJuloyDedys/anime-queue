@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.6.0 - 2026-12-08
+- Tiles: on hover, a row of icon buttons moves the title to another list (the current one is left out), with an Undo toast. Hidden on touch screens.
+- Titles added because their tab was closed (or found open after a browser exit) raise a quiet system notification (`notifications` permission); a click opens the title card. `settings.notifyAdds`, switch in Settings → Lists.
+- Finishing a title (manually or by watching the last episode) adds a bell note with the next entry of its franchise watch order that isn't in any list yet, with "Add to plans".
+- `loaderHtml()`: an animated Tsuzuki ticket for network-backed views (friends, admin panel, users).
+- Popup: ♥ before favourite titles.
+
 ## 2.5.0 - 2026-12-08
 - 18+ content: `settings.adult` switch (Settings → Lists). Titles from adult sites carry `adult: true` (recomputed in `mutate()` from the site, so marking a site re-marks its titles). When on, they leave every regular list, counters and stats and live in a separate "18+" nav section with a status filter; the popup gets an "18+" tab. When off, they stay in the regular lists.
 - Built-in sites HentaiHub (`*.hentai-hub.*`, title pages `/hentai/<id>-slug`; `normUrl` drops the `vN.` mirror prefix) and HentaiLib (`hentailib.me|org|net`, `/ru/manga|anime/<id>--slug` and old `/<slug>`).
