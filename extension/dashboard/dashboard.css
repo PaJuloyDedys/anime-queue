@@ -537,3 +537,10 @@ body.no-scroll { overflow: hidden; }
 .fmeta { font-size: 13px; color: var(--muted); }
 .fbody .tag { align-self: flex-start; }
 .facts { display: flex; gap: 8px; align-items: center; margin-top: auto; flex-wrap: wrap; }
+
+.find-browse { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; }
+.find-browse[hidden] { display: none; }
+.find-browse select { padding: 7px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; max-width: 220px; }
+.find-more { display: flex; justify-content: center; margin: 18px 0; }
+.yummy-results { margin-top: 26px; }
+.yummy-results .find-grid { margin-top: 10px; }

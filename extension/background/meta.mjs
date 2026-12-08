@@ -128,20 +128,53 @@ export async function yummyOrigin() {
   return y ? new URL(y.url).origin : 'https://old.yummy-ani.me';
 }
 
+// One YummyAnime catalogue entry → the shape pages use (search, Find collections).
+function catalogEntry(a, origin, items) {
+  const url = `${origin}/catalog/item/${a.anime_url}`;
+  const known = items.find(i => normUrl(i.url) === normUrl(url));
+  return {
+    title: a.title, url, year: a.year || 0, type: a.type?.shortname || '',
+    status: a.anime_status?.alias || '', poster: absUrl(a.poster?.small || a.poster?.medium),
+    episodes: a.episodes?.count || a.episodes?.aired || 0, rating: a.rating?.average || 0, big: absUrl(a.poster?.medium || a.poster?.big || a.poster?.small),
+    known: known ? { id: known.id, status: known.status } : null
+  };
+}
+
 export async function searchYummy(q, limit = 8) {
   const origin = await yummyOrigin();
   const r = await fetch(`${origin}/api/search?q=${encodeURIComponent(q)}&limit=${Math.min(40, Math.max(1, limit | 0 || 8))}`, { credentials: 'omit' });
   if (!r.ok) throw new Error(t('Пошук не відповів ({n})', { n: r.status }));
   const list = (await r.json()).response || [];
   const { items } = await getState();
-  return list.map(a => {
-    const url = `${origin}/catalog/item/${a.anime_url}`;
-    const known = items.find(i => normUrl(i.url) === normUrl(url));
-    return {
-      title: a.title, url, year: a.year || 0, type: a.type?.shortname || '',
-      status: a.anime_status?.alias || '', poster: absUrl(a.poster?.small || a.poster?.medium),
-      episodes: a.episodes?.count || a.episodes?.aired || 0, rating: a.rating?.average || 0, big: absUrl(a.poster?.medium || a.poster?.big || a.poster?.small),
-      known: known ? { id: known.id, status: known.status } : null
-    };
-  });
+  return list.map(a => catalogEntry(a, origin, items));
+}
+
+// Find page collections (3.0.1): /api/anime is sorted by rating; filters: status, years, genre, type.
+export async function catalogYummy({ status = '', year = 0, genre = 0, kind = 0, offset = 0, limit = 24 } = {}) {
+  const origin = await yummyOrigin();
+  const p = new URLSearchParams({ limit: String(Math.min(48, limit)), offset: String(Math.max(0, offset | 0)) });
+  if (status) p.set('status', status);
+  if (year) { p.set('from_year', String(year)); p.set('to_year', String(year)); }
+  if (genre) p.set('genres', String(genre));
+  if (kind) p.set('types', String(kind));
+  const r = await fetch(`${origin}/api/anime?${p}`, { credentials: 'omit' });
+  if (!r.ok) throw new Error(t('Каталог не відповів ({n})', { n: r.status }));
+  const list = (await r.json()).response || [];
+  const { items } = await getState();
+  return list.map(a => catalogEntry(a, origin, items));
+}
+
+// Genres and types for the Find filters, cached for a day.
+export async function catalogFilters() {
+  const { yummyFilters: c } = await chrome.storage.local.get('yummyFilters');
+  if (c && Date.now() - c.at < 864e5) return c;
+  const origin = await yummyOrigin();
+  const j = (await (await fetch(`${origin}/api/anime/catalog?limit=1`, { credentials: 'omit' })).json()).response || {};
+  const out = {
+    at: Date.now(),
+    genres: (j.genres?.genres || []).map(g => ({ id: g.value, title: g.title })).sort((a, b) => a.title.localeCompare(b.title)),
+    types: (j.types || []).map(x => ({ id: x.type?.value, title: x.type?.shortname || x.type?.name, count: x.count })).filter(x => x.id)
+  };
+  await chrome.storage.local.set({ yummyFilters: out });
+  return out;
 }

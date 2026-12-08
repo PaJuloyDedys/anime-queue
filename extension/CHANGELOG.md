@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.1 - 2026-12-09
+- Watch page redesign: the player with a side panel — poster and title, the list it's in (a status picker; picking one adds a title that isn't in a list yet), progress and the next episode's air date, an episode grid and the dubs as a list (Kodik/Aksor first, the rest under "No automatic episode marks"). Under the player: episode, dub, player and length, then the title's year, type, rating, genres and description. Theater mode puts the panel below the player.
+- The popup recognises the watch page as the title's tab (the "now watching" card and Save/Park work there too); `addFromTab` maps it as well.
+- One search for everything: the list search box also searches YummyAnime and shows the titles that aren't in your lists below your matches, with ▶ Watch and + Plans. "/" opens Find on pages without the search box.
+- Find: collections (ongoing, best of this year, best of all time) with genre and type filters and "Show more" (`catalog` and `catalog-filters` messages; `/api/anime` and `/api/anime/catalog`, filters cached for a day).
+
 ## 3.0.0 - 2026-12-09
 - **Watch in Tsuzuki** (`watch/watch.html?u=<title url>&ep=N`): plays YummyAnime titles with the players YummyAnime publishes (`/api/anime/{id}/videos`), with an episode strip, previous/next, a dub picker, "Skip opening" (from the API's `skips`), the next episode after a 5-second countdown when the ending starts, theater mode (T) and "✓ Watched".
 - The watch page counts as the title's tab: `tabTitleUrl()` maps it to the title URL in the tab cache, `reconcile`, last-session restore and `openTabId`; it sends the same `hello`/`progress` messages as `content.mjs`. Auto-add to Watching (rule 1), closing the tab, the bell, the episode log and "To the tab" behave exactly as on YummyAnime.

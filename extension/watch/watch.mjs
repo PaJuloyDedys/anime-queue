@@ -8,9 +8,9 @@
 //
 // Kodik and Aksor post their state and accept commands (WATCH-3.0.md); CVH and Alloha only play,
 // so with them episodes are marked by hand.
-import { getState, send, normUrl } from '../shared/store.mjs';
+import { getState, send, normUrl, esc, STATUSES } from '../shared/store.mjs';
 import { applyTheme } from '../shared/theme.mjs';
-import { t, setLang, getLang, translateDom } from '../shared/i18n.mjs';
+import { t, setLang, getLang, translateDom, locale, plural } from '../shared/i18n.mjs';
 import { YUMMY_HOST } from '../shared/sites.mjs';
 
 const $ = id => document.getElementById(id);
@@ -28,7 +28,7 @@ const PLAYERS = [
 const playerOf = v => PLAYERS.find(p => p.test.test(v.data.player) || p.test.test(v.iframe_url)) || null;
 
 let item = null;            // hello snapshot: { id, tracked, watched, dub, total }
-let videos = [], list = [], dubKey = '', current = null, frame = null;
+let videos = [], list = [], dubKey = '', current = null, frame = null, anime = null, titleName = '';
 let time = 0, duration = 0, markedEp = null, nextTimer = 0, endingFired = false;
 
 const keyOf = v => `${v.data.player}|${v.data.dubbing}`;
@@ -51,12 +51,16 @@ function renderDubs() {
   for (const v of videos) groups.set(keyOf(v), (groups.get(keyOf(v)) || 0) + 1);
   const live = k => PLAYERS.some(p => p.test.test(k.split('|')[0]));
   const keys = [...groups.keys()].sort((a, b) => (live(b) - live(a)) || groups.get(b) - groups.get(a));
-  const saved = item?.dub && keys.find(k => k === `${item.dub.player}|${item.dub.dubbing}`);
-  dubKey = saved || keys[0];
-  $('dub').innerHTML = keys.map(k => {
+  if (!dubKey) {
+    const saved = item?.dub && keys.find(k => k === `${item.dub.player}|${item.dub.dubbing}`);
+    dubKey = saved || keys[0];
+  }
+  const btn = k => {
     const [p, d] = k.split('|');
-    return `<option value="${k.replace(/"/g, '&quot;')}" ${k === dubKey ? 'selected' : ''}>${d} · ${p.replace(/^Плеер /, '')}${live(k) ? '' : ' · ' + t('без автовідмітки')}</option>`;
-  }).join('');
+    return `<button data-dub="${esc(k)}" aria-pressed="${k === dubKey}"><span>${esc(d.replace(/^Озвучка /, ''))}</span><small>${esc(p.replace(/^Плеер /, ''))} · ${groups.get(k)}</small></button>`;
+  };
+  const a = keys.filter(live), b = keys.filter(k => !live(k));
+  $('dubs').innerHTML = a.map(btn).join('') + (b.length ? `<div class="sep">${t('Без автовідмітки серій')}</div>` + b.map(btn).join('') : '');
 }
 
 function renderEps() {
@@ -65,6 +69,8 @@ function renderEps() {
   $('eps').innerHTML = list.map(v => `<button data-ep="${v.number}" class="${seen.has(epNum(v)) ? 'seen' : ''}" aria-current="${!!current && v.number === current.number}">${v.number}</button>`).join('');
   const n = current ? epNum(current) : 0;
   $('epLabel').textContent = current ? t('Серія {n}', { n: current.number }) + (list.length ? ` / ${list.at(-1).number}` : '') : '';
+  $('epDub').textContent = current ? [current.data.dubbing.replace(/^Озвучка /, ''), current.data.player.replace(/^Плеер /, ''), current.duration ? `${Math.round(current.duration / 60)} ${t('хв')}` : ''].filter(Boolean).join(' · ') : '';
+  renderSide();
   $('markEp').setAttribute('aria-pressed', String(seen.has(n)));
   const i = current ? list.findIndex(v => v.number === current.number) : -1;
   $('prevEp').disabled = i <= 0;
@@ -79,6 +85,56 @@ function pickEpisode(want) {
     || list.find(v => !seen.has(epNum(v)))
     || list.at(-1);
 }
+
+// ---------- side panel and title info ----------
+
+function renderSide() {
+  const watched = item?.watched || [];
+  const total = totalEpisodes();
+  const st = item?.tracked ? item.status : '';
+  $('status').innerHTML = (st ? '' : `<option value="" selected>${t('Ще не в списку')}</option>`) +
+    Object.entries(STATUSES).filter(([k]) => k !== 'deleted').map(([k, v]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${esc(v)}</option>`).join('');
+  $('progBar').style.width = total ? `${Math.min(100, watched.length / total * 100)}%` : '0';
+  $('progText').textContent = total ? t('{a} з {b}', { a: watched.length, b: total }) : String(watched.length);
+}
+
+function renderAbout() {
+  if (!anime) return;
+  const year = anime.year || '', type = anime.type?.shortname || anime.type?.name || '';
+  const rating = anime.rating?.average ? `★ ${(+anime.rating.average).toFixed(1)}` : '';
+  const eps = anime.episodes?.count ? `${anime.episodes.count} ${t('сер.')}` : '';
+  const poster = anime.poster?.medium || anime.poster?.big || anime.poster?.small || '';
+  $('title').textContent = titleName;
+  $('meta').textContent = [year, type, eps, rating, anime.anime_status?.title || ''].filter(Boolean).join(' · ');
+  $('genres').innerHTML = (anime.genres || []).slice(0, 8).map(g => `<span>${esc(g.title)}</span>`).join('');
+  const d = (anime.description || '').trim();
+  $('desc').textContent = d;
+  $('desc').classList.toggle('clamp', d.length > 260);
+  $('descMore').hidden = d.length <= 260;
+  $('about').hidden = false;
+  if (poster) { $('poster').src = abs(poster); $('poster').hidden = false; }
+  $('sideTitle').textContent = titleName;
+  $('sideSub').textContent = [year, type, rating].filter(Boolean).join(' · ');
+  const next = anime.episodes?.next_date;
+  if (anime.anime_status?.alias === 'ongoing' && next) {
+    const at = new Date(next * (next < 1e12 ? 1000 : 1));
+    $('nextAir').textContent = t('Наступна серія: {d}', { d: at.toLocaleString(locale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) });
+    $('nextAir').hidden = false;
+  }
+}
+$('descMore').onclick = () => { const c = $('desc').classList.toggle('clamp'); $('descMore').textContent = c ? t('Більше') : t('Менше'); };
+
+$('status').onchange = async () => {
+  const status = $('status').value;
+  if (!status) return;
+  if (item?.tracked && item.id) await send({ type: 'update', id: item.id, patch: { status } }).catch(() => {});
+  else {
+    await send({ type: 'add-url', url: titleUrl, title: titleName, status }).catch(() => {});
+    item = { ...(item || {}), ...(await call({ type: 'hello', title: titleName })) };
+  }
+  if (item) { item.status = status; item.tracked = true; }
+  renderSide();
+};
 
 const totalEpisodes = () => item?.total || (list.length ? epNum(list.at(-1)) : 0);
 
@@ -100,7 +156,7 @@ async function mark(ep, watched = true) {
   if (!item) item = {};
   if (Array.isArray(r?.watched)) item.watched = r.watched;
   else item.watched = watched ? [...new Set([...(item.watched || []), ep])] : (item.watched || []).filter(n => n !== ep);
-  if (r?.id) { item.id = r.id; item.tracked = true; }
+  if (r?.id) { item.id = r.id; item.tracked = r.tracked !== false; if (r.status) item.status = r.status; }
   renderEps();
 }
 
@@ -171,8 +227,11 @@ $('prevEp').onclick = () => step(-1);
 $('nextEp').onclick = () => step(1);
 $('markEp').onclick = () => current && mark(epNum(current), $('markEp').getAttribute('aria-pressed') !== 'true');
 $('eps').onclick = e => { const b = e.target.closest('[data-ep]'); if (b) play(list.find(v => v.number === b.dataset.ep)); };
-$('dub').onchange = () => {
-  dubKey = $('dub').value;
+$('dubs').onclick = e => {
+  const b = e.target.closest('[data-dub]');
+  if (!b || b.dataset.dub === dubKey) return;
+  dubKey = b.dataset.dub;
+  $('dubs').querySelectorAll('[data-dub]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
   const [player, dubbing] = dubKey.split('|');
   if (item?.id && item.tracked) send({ type: 'update', id: item.id, patch: { dub: { player, dubbing } } }).catch(() => {});
   if (item) item.dub = { player, dubbing };
@@ -209,7 +268,8 @@ async function main() {
   if (!titleUrl) return stage(t('Тайтл не вказано.'));
   const known = items.find(i => normUrl(i.url) === normUrl(titleUrl));
   const name = known?.title || params.get('t') || '';
-  $('title').textContent = name;
+  titleName = name;
+  $('sideTitle').textContent = name;
   document.title = name || 'Tsuzuki';
   $('onSite').href = titleUrl;
 
@@ -227,14 +287,16 @@ async function main() {
     $('sub').textContent = t('Знайдено на YummyAnime: {t}', { t: hit.title });
   }
   stage(t('Завантажую плеєри…'));
-  let anime;
   try {
     anime = (await (await fetch(`${y.origin}/api/anime/${y.slug}`)).json()).response;
     videos = (await (await fetch(`${y.origin}/api/anime/${anime.anime_id}/videos`)).json()).response || [];
   } catch {
     return stage(`${t('Не вдалося отримати плеєри з YummyAnime.')}<br><a href="${titleUrl}">${t('Відкрити на сайті')}</a>`);
   }
-  if (!name && anime?.title) { $('title').textContent = anime.title; document.title = anime.title; call({ type: 'hello', title: anime.title }); }
+  if (!name && anime?.title) { titleName = anime.title; document.title = anime.title; call({ type: 'hello', title: anime.title }); }
+  if (!titleName) titleName = anime?.title || '';
+  renderAbout();
+  renderSide();
   if (!videos.length) return stage(`${t('YummyAnime ще не має плеєрів для цього тайтлу.')}<br><a href="${titleUrl}">${t('Відкрити на сайті')}</a>`);
   if (!item?.total && anime?.episodes?.count && item) item.total = anime.episodes.count;
   renderDubs();

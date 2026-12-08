@@ -12,32 +12,57 @@
 <body>
 <header class="wtop">
   <a class="wordmark brand" href="../dashboard/dashboard.html" title="Огляд"><img src="../assets/icons/48.png" alt=""><span class="wm">Tsuzuki</span></a>
-  <div class="wtitle"><h1 id="title"></h1><span id="sub" class="muted"></span></div>
+  <span class="grow"></span>
   <button id="theater" class="quiet" aria-pressed="false" title="Режим кінотеатру (T)">Кінотеатр</button>
   <a id="onSite" class="quiet linkbtn" target="_blank" rel="noopener">На YummyAnime ↗</a>
 </header>
-<main class="wmain">
-  <div class="stage" id="stage">
-    <div class="msg" id="stageMsg">…</div>
-  </div>
-  <div class="overlays">
-    <button id="skipOp" class="skip" hidden>Пропустити опенінг ⏭</button>
-    <div id="nextCard" class="nextcard" hidden>
-      <span id="nextText"></span>
-      <button id="nextNow" class="primary">Зараз</button><button id="nextCancel">Скасувати</button>
+<div class="wgrid">
+  <section class="wplayer">
+    <div class="stage" id="stage"><div class="msg">…</div></div>
+    <div class="overlays">
+      <button id="skipOp" class="skip" hidden>Пропустити опенінг ⏭</button>
+      <div id="nextCard" class="nextcard" hidden>
+        <span id="nextText"></span>
+        <button id="nextNow" class="primary">Зараз</button><button id="nextCancel">Скасувати</button>
+      </div>
     </div>
-  </div>
-  <div class="wctl">
-    <button id="prevEp" class="quiet" aria-label="Попередня серія">‹</button>
-    <b id="epLabel"></b>
-    <button id="nextEp" class="quiet" aria-label="Наступна серія">›</button>
-    <button id="markEp" aria-pressed="false">✓ Переглянуто</button>
-    <span class="grow"></span>
-    <label class="dubl"><span>Озвучка</span><select id="dub"></select></label>
-  </div>
-  <p id="hint" class="hint" hidden></p>
-  <div class="eps" id="eps"></div>
-</main>
+    <div class="wctl">
+      <button id="prevEp" class="quiet" aria-label="Попередня серія">‹</button>
+      <div class="eplab"><b id="epLabel"></b><span id="epDub" class="muted"></span></div>
+      <button id="nextEp" class="quiet" aria-label="Наступна серія">›</button>
+      <span class="grow"></span>
+      <button id="markEp" aria-pressed="false">✓ Переглянуто</button>
+    </div>
+    <p id="hint" class="hint" hidden></p>
+    <div class="about" id="about" hidden>
+      <h1 id="title"></h1>
+      <p class="meta" id="meta"></p>
+      <div class="genres" id="genres"></div>
+      <p class="desc" id="desc"></p>
+      <button class="quiet more" id="descMore" hidden>Більше</button>
+    </div>
+  </section>
+  <aside class="wside">
+    <div class="card info">
+      <img id="poster" alt="" hidden>
+      <div class="ititle"><b id="sideTitle"></b><span id="sideSub" class="muted"></span></div>
+    </div>
+    <div class="card">
+      <label class="lbl" for="status">Список</label>
+      <select id="status"></select>
+      <div class="prog"><div class="bar"><i id="progBar"></i></div><span id="progText" class="muted"></span></div>
+      <p id="nextAir" class="muted small" hidden></p>
+    </div>
+    <div class="card">
+      <div class="lbl">Серії</div>
+      <div class="eps" id="eps"></div>
+    </div>
+    <div class="card">
+      <div class="lbl">Озвучка</div>
+      <div class="dubs" id="dubs"></div>
+    </div>
+  </aside>
+</div>
 <script type="module" src="watch.mjs"></script>
 </body>
 </html>

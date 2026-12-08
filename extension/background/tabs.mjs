@@ -66,6 +66,7 @@ export async function rememberTab(tab, settings) {
 
 // Add or update an item from a tab. close=true also closes the tab.
 export async function addFromTab(tab, close, { bulk = false } = {}) {
+  tab = { ...tab, url: tabTitleUrl(tab.url) };
   const { settings } = await getState();
   if (!isAnimeUrl(tab.url, settings)) return { skipped: true };
   const info = await pageInfo(tab.id);

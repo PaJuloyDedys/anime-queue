@@ -13,7 +13,7 @@ import { t, plural, setLang, getLang, translateDom, locale, LANGS } from '../sha
 
 import { D } from './ctx.mjs';
 import { renderSchedule, scheduleStripInto, scheduleCount } from './schedule-view.mjs';
-import { renderFind } from './find-view.mjs';
+import { renderFind, yummyCardsHtml, onYummyCardClick } from './find-view.mjs';
 import { openRecap, recapYear } from './recap-view.mjs';
 import { loadPerf, paintQaSwitch, renderAdmin } from './admin-view.mjs';
 import { loadUsers, onAuthSubmit, paintAccounts, paintUpdFolder, paintUpdStatus, renderSettings } from './settings-view.mjs';
@@ -282,6 +282,28 @@ function sorter(kind) {
   }[kind];
 }
 
+// One search for everything (3.0.1): below the matches in your lists, the same query on YummyAnime.
+let ySearch = { q: '', results: null, timer: 0 };
+function yummyResultsInto(box, q) {
+  const sec = document.createElement('section');
+  sec.className = 'block yummy-results';
+  sec.innerHTML = `<h2>${t('На YummyAnime')} <small>${esc(q)}</small></h2><div class="find-grid"><p class="find-hint">${t('Шукаю на YummyAnime…')}</p></div>`;
+  box.append(sec);
+  const grid = sec.querySelector('.find-grid');
+  const paint = () => {
+    const list = (ySearch.results || []).filter(r => !r.known || r.known.status === 'deleted');
+    grid.innerHTML = list.length ? yummyCardsHtml(list) : `<p class="find-hint">${t('На YummyAnime нічого нового за цим запитом.')}</p>`;
+    grid.onclick = e => onYummyCardClick(e, list, paint);
+  };
+  if (ySearch.q === q && ySearch.results) return paint();
+  clearTimeout(ySearch.timer);
+  ySearch.timer = setTimeout(async () => {
+    try { ySearch = { q, results: (await send({ type: 'search', q, limit: 12 })).results || [], timer: 0 }; }
+    catch { grid.innerHTML = `<p class="find-hint">${t('Пошук не вдався:')} YummyAnime</p>`; return; }
+    if ($('q').value.trim() === q && grid.isConnected) paint();
+  }, 450);
+}
+
 function renderList(box) {
   const items = state.items;
   const stale = items.filter(i => isStale(i, state.settings));
@@ -306,12 +328,14 @@ function renderList(box) {
     bar.onclick = e => { const b = e.target.closest('[data-as]'); if (b) { adultStatus = b.dataset.as; render(true); } };
   }
   if (!list.length) {
-    box.innerHTML = `<div class="empty">${q || genre || favOnly ? t('Нічого не знайдено.') : view === 'deleted' ? t('Видалених немає.') : t('Тут поки порожньо.')}</div>`;
+    box.innerHTML = `<div class="empty">${q || genre || favOnly ? t('У твоїх списках нічого не знайдено.') : view === 'deleted' ? t('Видалених немає.') : t('Тут поки порожньо.')}</div>`;
     if (bar) box.prepend(bar);
+    if (q.length >= 2 && view !== 'deleted') yummyResultsInto(box, $('q').value.trim());
     return;
   }
   tilesHtmlInto(box, list);
   if (bar) box.prepend(bar);
+  if (q.length >= 2 && view !== 'deleted') yummyResultsInto(box, $('q').value.trim());
 
   if (view === 'deleted' && !q && !genre) {
     const d = document.createElement('div');
@@ -520,7 +544,8 @@ $('content').addEventListener('keydown', e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && openId) closeDrawer();
   if (e.key === '/' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) {
-    e.preventDefault(); $('q').focus();
+    e.preventDefault();
+    if ($('ctrl').hidden) go('find'); else $('q').focus();
   }
 });
 

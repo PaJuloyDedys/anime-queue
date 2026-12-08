@@ -11,7 +11,7 @@ import * as Perf from './perf.mjs';
 import { accountStatus, forgetAccount, listAccounts, makeBackup, parkAccount, setSavedRole, pollFriends, rememberCurrent, switchAccount, syncNow, updateStatus, wipeLocal } from './account.mjs';
 import { NO_TIMING, canAdmin, diagnostics, perfSnapshot, qaAction, reportPerf, role } from './admin.mjs';
 import { newItem, titleFromUrl } from './items.mjs';
-import { refreshMeta, searchYummy } from './meta.mjs';
+import { refreshMeta, searchYummy, catalogYummy, catalogFilters } from './meta.mjs';
 import { mutate } from './state.mjs';
 import { EDITABLE, addFromTab, addUrl, importYummy, offerNext, onHello, onProgress, openDashboard, openItem, parkAll } from './tabs.mjs';
 import { refreshIcon } from './toolbar.mjs';
@@ -117,6 +117,8 @@ export async function handle(msg, sender) {
       return { settings: next };
     }
     case 'search': return { results: await searchYummy(msg.q, msg.limit) };
+    case 'catalog': return { results: await catalogYummy(msg) };
+    case 'catalog-filters': return await catalogFilters();
     case 'notes-list': {
       const notes = await Notes.resolveNotes((await getState()).items);
       return { notes: notes.filter(Notes.isActive), snoozed: notes.filter(n => !n.dismissed && !Notes.isActive(n)).length };

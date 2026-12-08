@@ -20,6 +20,12 @@ const MOVED = { watching: t('Повернуто в «Дивлюсь»'), paused:
 let list = 'watching';
 try { list = localStorage.getItem('list') || 'watching'; } catch {}
 let activeTab = null;
+// Tsuzuki's own watch page counts as the title's tab (3.0): show the title it plays.
+const WATCH_PAGE = chrome.runtime.getURL('watch/watch.html');
+const asTitleTab = tab => {
+  if (!tab?.url?.startsWith(WATCH_PAGE)) return tab;
+  try { return { ...tab, url: new URL(tab.url).searchParams.get('u') || tab.url, favIconUrl: '' }; } catch { return tab; }
+};
 let toastTimer = null;
 
 $('dash').innerHTML = ICONS.grid;
@@ -509,7 +515,7 @@ async function addCurrent(close) {
   try {
     const r = await send({ type: 'add-tab', tabId: activeTab.id, close });
     toast(r.existed ? t('Оновлено в списку') : close ? t('Вкладку сховано') : t('Збережено'));
-    if (close) [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (close) activeTab = asTitleTab((await chrome.tabs.query({ active: true, currentWindow: true }))[0]);
     render();
   } catch (e) { toast(t('Не вдалося:') + ' ' + e.message); }
 }
@@ -519,7 +525,7 @@ $('save').onclick = () => addCurrent(false);
 $('parkAll').onclick = async () => {
   const r = await send({ type: 'park-all' });
   toast(r.added ? `${t('Сховано вкладок:')} ${r.count}${t(', нових тайтлів:')} ${r.added}` : `${t('Сховано вкладок:')} ${r.count}`);
-  [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  activeTab = asTitleTab((await chrome.tabs.query({ active: true, currentWindow: true }))[0]);
   render();
 };
 $('dash').onclick = async () => { await send({ type: 'open-dashboard' }); window.close(); };
@@ -530,7 +536,7 @@ chrome.storage.onChanged.addListener((ch) => {
   if (ch.syncMeta || ch.syncSession) refreshAcct(); else render();
 });
 
-[activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+activeTab = asTitleTab((await chrome.tabs.query({ active: true, currentWindow: true }))[0]);
 refreshAcct();
 loadNotes();
 
