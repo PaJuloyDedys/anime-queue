@@ -45,7 +45,30 @@ export async function pollInvites() {
   if (!fresh.length) return;
   const known = new Set((await Notes.getNotes()).filter(n => n.kind === 'room').map(n => n.itemId));
   const add = fresh.filter(f => !known.has(f.itemId));
-  if (add.length && await Notes.addNotes(add, (await getState()).items)) refreshIcon({ animate: true });
+  if (!add.length) return;
+  const { items, settings } = await getState();
+  if (await Notes.addNotes(add, items)) refreshIcon({ animate: true });
+  // An invite is only useful right now, so (unlike the rest of the bell) it also gets a system
+  // notification; a click joins the room. Settings → Lists can turn it off (`notifyRooms`).
+  if (settings.notifyRooms === false) return;
+  for (const f of add.slice(0, 3)) {
+    chrome.notifications?.create('room:' + f.roomId, {
+      type: 'basic', iconUrl: chrome.runtime.getURL('assets/icons/128.png'), priority: 2, requireInteraction: true,
+      title: t('{who} кличе дивитися разом', { who: f.who }),
+      message: f.ep ? `${f.title} · ${t('Серія {n}', { n: f.ep })}` : f.title,
+      buttons: [{ title: t('Приєднатися') }, { title: t('Не зараз') }]
+    }).catch?.(() => {});
+  }
 }
+
+async function answerNote(roomId, join) {
+  chrome.notifications.clear('room:' + roomId);
+  const n = (await Notes.getNotes()).find(x => x.kind === 'room' && x.roomId === roomId && !x.handled);
+  if (n) await Notes.updateNote(n.id, join ? { dismissed: true, handled: true } : { seen: true });
+  if (join) chrome.tabs.create({ url: chrome.runtime.getURL(`watch/watch.html?room=${encodeURIComponent(roomId)}`) });
+  refreshIcon();
+}
+chrome.notifications?.onClicked.addListener(id => { if (id.startsWith('room:')) answerNote(id.slice(5), true); });
+chrome.notifications?.onButtonClicked.addListener((id, i) => { if (id.startsWith('room:')) answerNote(id.slice(5), i === 0); });
 
 chrome.alarms.onAlarm.addListener(a => { if (a.name === 'rooms') pollInvites(); });

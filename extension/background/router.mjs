@@ -109,6 +109,7 @@ export async function handle(msg, sender) {
         };
       }
       next.seasonIcon = next.seasonIcon !== false;
+      next.notifyRooms = next.notifyRooms !== false;
       if (!/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(next.birthday || '')) next.birthday = '';
       await chrome.storage.local.set({ settings: next });
       refreshIcon();
@@ -135,6 +136,7 @@ export async function handle(msg, sender) {
       }
       if (msg.action === 'room') {
         const n = await Notes.updateNote(msg.id, { dismissed: true, handled: true });
+        if (n?.roomId) chrome.notifications?.clear('room:' + n.roomId);
         if (n?.roomId) chrome.tabs.create({ url: chrome.runtime.getURL(`watch/watch.html?room=${encodeURIComponent(n.roomId)}`) });
       }
       if (msg.action === 'dismiss') {

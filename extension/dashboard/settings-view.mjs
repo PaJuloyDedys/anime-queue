@@ -56,6 +56,8 @@ export async function renderSettings(box) {
         <label class="num"><input id="staleDays" type="number" min="1" max="365" value="${s.staleDays}"> ${t('дн')}</label></div>
       <div class="row"><div><b>${t('Сповіщення про додані тайтли')}</b><p>${t('Коли тайтл додається після закриття вкладки, Windows коротко показує сповіщення. Клік відкриває картку тайтлу.')}</p></div>
         <label class="switch"><input type="checkbox" id="notifyAdds" ${s.notifyAdds !== false ? 'checked' : ''}><span></span></label></div>
+      <div class="row"><div><b>${t('Сповіщення про запрошення')}</b><p>${t('Коли друг кличе дивитися разом, Windows показує сповіщення з кнопкою «Приєднатися». Запрошення також лишається в дзвіночку.')}</p></div>
+        <label class="switch"><input type="checkbox" id="notifyRooms" ${s.notifyRooms !== false ? 'checked' : ''}><span></span></label></div>
       <div class="row"><div><b>${t('Контент 18+')}</b><p>${t('Окрема вкладка «18+» для тайтлів з 18+ сайтів (HentaiHub, HentaiLib і твої сайти з позначкою 18+). Поки вимкнено, такі тайтли лежать у звичайних списках. Друзі їх не бачать у будь-якому разі.')}</p></div>
         <label class="switch"><input type="checkbox" id="adultOn" ${s.adult ? 'checked' : ''}><span></span></label></div>
     </section>
@@ -446,6 +448,7 @@ $('content').addEventListener('change', async e => {
   }
   if (el.id === 'shareStats') await send({ type: 'settings', settings: { shareStats: el.checked } });
   if (el.id === 'notifyAdds') await send({ type: 'settings', settings: { notifyAdds: el.checked } });
+  if (el.id === 'notifyRooms') await send({ type: 'settings', settings: { notifyRooms: el.checked } });
   if (el.id === 'adultOn') {
     await send({ type: 'settings', settings: { adult: el.checked } });
     D.toast(el.checked ? t('Вкладка «18+» увімкнена') : t('Вкладка «18+» вимкнена, тайтли повернулись у звичайні списки'));

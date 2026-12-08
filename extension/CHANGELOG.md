@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.1.1 - 2026-12-09
+- An invite to watch together also shows a system notification (it stays until answered) with Join and Not now; Join opens the room, the bell note is cleared. Settings → Lists → "Invite notifications" turns it off (`settings.notifyRooms`, on by default). This is the second system notification besides "added to Watching" (owner's decision).
+
 ## 3.1.0 - 2026-12-09
 - **Watch together.** "👥 Together" on the watch page creates a room (a 6-character code) or joins one by code. Everyone in the room controls play, pause and seeking; switching the episode or dub moves everyone. Members, who is still loading the player and who left are shown in a "Watching together" card in the side panel; short notes over the player say who paused, skipped or joined.
 - Invites: pick a friend in the room card and the invite arrives in their bell within a minute (new `rooms` alarm, `my_room_invites()`), with a Join button; or copy the invite text (code + link) for a messenger. The Friends page has a "Join by code" field.

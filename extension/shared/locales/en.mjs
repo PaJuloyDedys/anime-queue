@@ -822,5 +822,7 @@ export default {
  "У кімнаті вже 8 людей": "The room already has 8 people",
  "У цій озвучці немає серії {n}": "This dub has no episode {n}",
  "Чекаємо, поки завантажиться: {names}": "Waiting for the player to load: {names}",
- "👥 Разом": "👥 Together"
+ "👥 Разом": "👥 Together",
+ "Сповіщення про запрошення": "Invite notifications",
+ "Коли друг кличе дивитися разом, Windows показує сповіщення з кнопкою «Приєднатися». Запрошення також лишається в дзвіночку.": "When a friend invites you to watch together, Windows shows a notification with a Join button. The invite also stays in the bell."
 };

@@ -12,6 +12,7 @@ export const DEFAULT_SETTINGS = {
   seasonIcon: true, // seasonal / holiday mark on the toolbar ticket
   shareStats: true, // daily performance report to the admin (numbers only)
   notifyAdds: true, // system notification when a closed tab's title is added
+  notifyRooms: true, // system notification for an invite to watch together (3.1.1)
   adult: false,    // 18+ section: adult titles leave the normal lists and get their own tab
   theme: 'auto',    // auto | classic | yummy | violet
   mode: 'system',   // system | light | dark
