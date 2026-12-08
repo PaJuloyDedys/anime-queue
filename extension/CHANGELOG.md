@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.11.1 - 2026-12-08
+- Updater: when Chrome refuses to write a file into the extension folder, the error names the file; documentation files (`*.md`, `*.txt`) that can't be written are skipped instead of stopping the update. (A friend's install stopped on "getFileHandle: Name is not allowed" without saying which file.)
+
 ## 2.11.0 - 2026-12-08
 - Own theme ("Custom" in Settings → Appearance → Theme): pick the accent (8 presets or any colour), a neutral or accent-tinted background, a light or dark side bar. Neutral grey base for light and dark modes; text on the accent switches to dark for light colours. Seasonal and holiday tints leave a custom accent alone.
 - The same theme on YummyAnime (switch "Theme on YummyAnime", on by default): `content.js` overrides the site's CSS variables (`--main-red`, and the backgrounds and borders when tinted) with an `!important` rule; the site's own light/dark mode stays.

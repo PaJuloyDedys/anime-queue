@@ -731,5 +731,6 @@ export default {
  "Світла": "Light",
  "Темна": "Dark",
  "Тема на YummyAnime": "Theme on YummyAnime",
- "Перефарбувати сам сайт у твій колір (і фон, якщо вибрано відтінок). Світлий чи темний режим лишається, як на сайті.": "Recolour the site itself in your colour (and its background if tinted). Light or dark mode stays as set on the site."
+ "Перефарбувати сам сайт у твій колір (і фон, якщо вибрано відтінок). Світлий чи темний режим лишається, як на сайті.": "Recolour the site itself in your colour (and its background if tinted). Light or dark mode stays as set on the site.",
+ "Не вдалося записати файл {f}: {m}": "Couldn't write the file {f}: {m}"
 };

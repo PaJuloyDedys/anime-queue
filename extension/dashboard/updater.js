@@ -111,7 +111,16 @@ export async function updateNow(url, version, onStep = () => {}) {
   onStep(t('Записую файли…'));
   await send({ type: 'backup-now', reason: 'before-update' }).catch(() => {});
   // manifest last: if something fails midway, Chrome still loads a consistent old version
-  for (const e of entries.filter(e => e.name !== 'manifest.json')) await writeFile(dir, e.name, e.data);
+  const skipped = [];
+  for (const e of entries.filter(e => e.name !== 'manifest.json')) {
+    try { await writeFile(dir, e.name, e.data); }
+    catch (err) {
+      // Docs (CHANGELOG.md, OFL.txt) aren't needed to run: skip one Chrome refuses to write.
+      if (/\.(md|txt)$/i.test(e.name)) { skipped.push(e.name); continue; }
+      throw new Error(t('Не вдалося записати файл {f}: {m}', { f: e.name, m: err.message }));
+    }
+  }
+  if (skipped.length) console.warn('update: skipped', skipped);
   const keep = new Set(entries.map(e => e.name));
   for (const f of oldFiles) if (!keep.has(f) && f !== 'manifest.json') await removeFile(dir, f);
   await writeFile(dir, 'manifest.json', manifest.data);
