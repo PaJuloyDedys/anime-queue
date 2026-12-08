@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.1.2 - 2026-12-09
+- Watch page: previous/next episode are centred SVG chevrons (the ‹ › glyphs sat off-centre), and the controls row under the player is a frosted bar that stays readable on any ambient colour (dark in theater mode).
+- The season's falling particles (as on the dashboard) now fall behind the watch page too; theater mode stops them, and they follow the Animations setting.
+
 ## 3.1.1 - 2026-12-09
 - An invite to watch together also shows a system notification (it stays until answered) with Join and Not now; Join opens the room, the bell note is cleared. Settings → Lists → "Invite notifications" turns it off (`settings.notifyRooms`, on by default). This is the second system notification besides "added to Watching" (owner's decision).
 

@@ -9,7 +9,7 @@
 // Kodik and Aksor post their state and accept commands (WATCH-3.0.md); CVH and Alloha only play,
 // so with them episodes are marked by hand.
 import { getState, send, normUrl, esc, STATUSES } from '../shared/store.mjs';
-import { applyTheme } from '../shared/theme.mjs';
+import { applyTheme, startSeason, stopSeason, resolveSeason } from '../shared/theme.mjs';
 import { t, setLang, getLang, translateDom, locale, plural } from '../shared/i18n.mjs';
 import { YUMMY_HOST } from '../shared/sites.mjs';
 import * as T from './together.mjs';
@@ -32,7 +32,7 @@ const playerOf = v => PLAYERS.find(p => p.test.test(v.data.player) || p.test.tes
 let item = null;            // hello snapshot: { id, tracked, watched, dub, total }
 let videos = [], list = [], dubKey = '', current = null, frame = null, anime = null, titleName = '';
 let time = 0, duration = 0, markedEp = null, nextTimer = 0, endingFired = false;
-let shownSeen = null, shownEp = null;
+let shownSeen = null, shownEp = null, season = null;   // season: falling particles, paused in theater mode
 let playing = false, started = false, tick = null;   // local player state for watching together   // what renderEps drew last: newly seen/current buttons animate
 
 // Restart a one-shot CSS animation class on an element.
@@ -294,6 +294,7 @@ $('dubs').onclick = e => {
 
 function setTheater(on) {
   document.body.classList.toggle('theater', on);
+  if (on) stopSeason(); else if (season) startSeason(season);
   $('theater').setAttribute('aria-pressed', String(on));
   try { localStorage.setItem('aq-theater', on ? '1' : ''); } catch {}
 }
@@ -383,6 +384,8 @@ async function main() {
   translateDom();
   $('markText').textContent = t('✓ Переглянуто').replace(/^✓\s*/, '');
   applyTheme(settings);
+  season = resolveSeason(settings);
+  if (season && !document.body.classList.contains('theater')) startSeason(season);
   let joined = null;
   if (roomParam) {
     stage(t('Заходжу в кімнату {code}…', { code: esc(roomParam) }));

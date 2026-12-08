@@ -24,8 +24,16 @@ body { margin: 0; background: var(--paper); color: var(--ink); }
 .nextcard button:not(.primary) { background: rgba(255,255,255,.14); color: #fff; border: 0; }
 .nextcard[hidden], .skip[hidden] { display: none; }
 
-.wctl { display: flex; gap: 8px; align-items: center; margin: 12px 0 6px; }
-.wctl #prevEp, .wctl #nextEp { width: 36px; padding: 0; font-size: 20px; }
+/* the controls row sits on its own frosted bar, so it reads on any ambient colour */
+.wctl { display: flex; gap: 6px; align-items: center; margin: 12px 0 6px; padding: 6px; border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 80%, transparent); border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); }
+.wctl .chev { width: 36px; height: 36px; padding: 0; display: grid; place-items: center; border-radius: 10px; flex: none; }
+.wctl .chev svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.wctl .chev:not(:disabled):hover { background: var(--accent-soft); }
+.wctl .chev:disabled { opacity: .3; }
+.wctl .eplab { padding: 0 4px; }
+.wctl #markEp { height: 36px; }
 .eplab { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .eplab b { font-size: 16px; font-variant-numeric: tabular-nums; }
 .eplab span { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -140,7 +148,10 @@ body.theater .glow { display: none; }
 }
 
 /* ---------- 3.1: watching together ---------- */
-.wtop { position: relative; }
+.wtop { position: relative; z-index: 2; }
+/* seasonal particles (same as the dashboard) fall behind the page; theater mode stops them */
+.season-layer { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.wgrid { position: relative; z-index: 1; }
 #together[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); }
 .roompop { position: absolute; top: 52px; right: 22px; z-index: 20; width: 300px; padding: 14px; border-radius: 14px;
   background: var(--surface); border: 1px solid var(--line); box-shadow: 0 18px 40px -12px rgba(0, 0, 0, .35);
@@ -181,3 +192,4 @@ body.theater .glow { display: none; }
 body.theater .card.room { border-color: #3a2a33; }
 @media (prefers-reduced-motion: reduce) { .roompop, .rtoast, .members .m-wait i { animation: none !important; } }
 .joinrow input:placeholder-shown { letter-spacing: normal; font-size: 14px; }
+body.theater .wctl { padding: 6px; width: calc(100% - 44px); max-width: 1236px; margin-top: 12px; background: #121216; border-color: #24242b; }
