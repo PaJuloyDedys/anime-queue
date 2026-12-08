@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.9.0 - 2026-12-08
+- Remembered accounts: "Remember this account" on sign-in/sign-up keeps its refresh token in `savedAccounts` (max 6; `background/account.js`). Settings → Account and the popup list the other accounts with one-click Switch (syncs and wipes the current local copy, resumes the other session, pulls its list) and Forget. "Sign in to another account" parks the current one without forgetting it. Sign-out forgets the account.
+- Admin panel → Test events: "Switch to QA account" / "Back to admin account" when both are remembered (the saved role follows `admin-set-role`).
+- Seasons now change the UI, not only the background: the theme accent is blended with the season's colour (`data-season` on `<html>`, `--accent-base` + `color-mix`), poster placeholders and soft fills follow; the Yummy sidebar highlight too.
+- Seasonal ticket: a snow cap, sakura petal, sun or maple leaf on the toolbar icon and the sidebar/popup logo (`drawIcon({deco})`; `settings.seasonIcon`).
+- Holidays (`settings.holidays`, on by default): New Year (Dec 20 – Jan 7: blinking garland, snow, cranberry accent), Valentine's Day (Feb 12–15: hearts), Halloween (Oct 25 – Nov 1: orange/purple confetti, pumpkin icon), and the user's birthday (`settings.birthday`, day + month in Settings → Appearance: confetti). Each has its own accent, icon mark and greeting on the Overview.
+
 ## 2.8.0 - 2026-12-08
 - Performance metrics (`background/perf.js`): rolling samples of `mutate`, sync, metadata refresh, every message type, dashboard open/redraw and popup open, plus list/storage size and dashboard heap. Shown in a new *Performance* card in the admin panel (admin + QA).
 - Daily report per signed-in user to `perf_reports` (numbers only; `settings.shareStats`, Settings → Data). The admin sees everyone's latest numbers via `perf_overview()`. Run `supabase/upgrade-2.8-perf.sql`.

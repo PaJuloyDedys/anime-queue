@@ -412,3 +412,13 @@ table.perf td { padding: 6px 8px; border-bottom: 1px solid var(--line); white-sp
 table.perf td:first-child { white-space: normal; }
 #perfCard .users { overflow-x: auto; }
 table.perf td.slow { color: var(--danger, #d33); font-weight: 600; }
+
+/* accounts */
+.auth .remember { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.auth .remember input { width: auto; flex: none; }
+#savedAccts h3 { margin-top: 14px; }
+.qa-switch { margin: 0 0 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.qa-switch .lead { margin: 0; }
+
+.bday { display: flex; gap: 6px; flex: none; }
+.bday select { padding: 5px 8px; font: inherit; font-size: 13px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }

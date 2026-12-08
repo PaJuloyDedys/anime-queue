@@ -149,17 +149,28 @@ function renderAcct() {
       <form id="authForm" style="display:grid;gap:8px">
         <input type="email" id="email" placeholder="${t('Пошта')}" autocomplete="email" required>
         <input type="password" id="pass" placeholder="${t('Пароль, від 6 символів')}" autocomplete="current-password" minlength="6" required>
+        <label class="remember"><input type="checkbox" id="remember" checked> ${t('Запам’ятати на цьому пристрої')}</label>
         <div class="err" id="authErr" role="alert"></div>
         <div class="row"><button class="primary" type="submit" data-k="sign-in">${t('Увійти')}</button><button type="submit" data-k="sign-up">${t('Створити акаунт')}</button></div>
-      </form>`;
+      </form>
+      <div id="otherAccts"></div>`;
     $('authForm').addEventListener('submit', onAuth);
+    paintOtherAccounts();
     $('email').focus();
   } else {
     box.innerHTML = `
-      <div class="who"><b>${esc(acct.email)}</b><span class="tag ${acct.role === 'admin' ? 'soft' : 'plain'}">${acct.role === 'admin' ? t('Адмін') : t('Користувач')}</span></div>
+      <div class="who"><b>${esc(acct.email)}</b><span class="tag ${acct.role === 'user' ? 'plain' : 'soft'}">${acct.role === 'admin' ? t('Адмін') : acct.role === 'qa' ? 'QA' : t('Користувач')}</span></div>
       <p>${acct.lastSyncAt ? t('Остання синхронізація ') + esc(ago(acct.lastSyncAt)) + '.' : t('Ще не синхронізовано.')} ${t('Після виходу список у цьому браузері очиститься, а тайтли залишаться в акаунті.')}</p>
       <div class="err" id="outErr" role="alert">${forceOut ? t('Не вдалося синхронізувати. Якщо вийти зараз, останні зміни залишаться лише в резервній копії цього браузера.') : ''}</div>
-      <div class="row"><button id="syncBtn">${acct.busy ? t('Синхронізую…') : t('Синхронізувати')}</button><button id="outBtn" class="${forceOut ? 'danger-text' : ''}">${forceOut ? t('Вийти все одно') : t('Вийти')}</button></div>`;
+      <div class="row"><button id="syncBtn">${acct.busy ? t('Синхронізую…') : t('Синхронізувати')}</button><button id="outBtn" class="${forceOut ? 'danger-text' : ''}">${forceOut ? t('Вийти все одно') : t('Вийти')}</button></div>
+      <button class="link" id="addAcct">${t('Увійти в інший акаунт')}</button>
+      <div id="otherAccts"></div>`;
+    $('addAcct').onclick = async () => {
+      const r = await send({ type: 'park-account' }).catch(e => ({ error: e.message }));
+      if (r.needsForce || r.error) return toast(t('Не вдалося синхронізувати:') + ' ' + (r.syncError || r.error));
+      refreshAcct();
+    };
+    paintOtherAccounts();
     $('syncBtn').onclick = async () => {
       $('syncBtn').textContent = t('Синхронізую…');
       try { const r = await send({ type: 'sync-now' }); toast(`${t('Синхронізовано: відправлено')} ${r.pushed ?? 0}${t(', отримано')} ${r.pulled ?? 0}`); }
@@ -180,6 +191,29 @@ function renderAcct() {
   }
 }
 
+// Remembered accounts: switch in one click.
+async function paintOtherAccounts() {
+  const box = $('otherAccts');
+  if (!box) return;
+  const { accounts = [] } = await send({ type: 'accounts' }).catch(() => ({}));
+  const others = accounts.filter(a => !a.current);
+  if (!others.length) return;
+  const roleName = r => r === 'admin' ? t('Адмін') : r === 'qa' ? 'QA' : t('Користувач');
+  box.innerHTML = `<h4>${t('Перемкнутися на')}</h4>${others.map(a => `<button class="acct-switch" data-id="${esc(a.id)}"><b>${esc(a.email)}</b><span class="tag plain">${roleName(a.role)}</span></button>`).join('')}`;
+  box.onclick = async e => {
+    const b = e.target.closest('[data-id]');
+    if (!b) return;
+    b.disabled = true;
+    b.querySelector('b').textContent = t('Перемикаю…');
+    try {
+      const r = await send({ type: 'switch-account', id: b.dataset.id, force: b.dataset.force === '1' });
+      if (r.needsForce) { b.dataset.force = '1'; b.disabled = false; b.querySelector('b').textContent = t('Не синхронізувалось. Все одно перемкнути?'); return; }
+      toast(t('Тепер ти в {email}', { email: r.email }));
+    } catch (x) { toast(t('Не вдалося:') + ' ' + x.message); }
+    refreshAcct();
+  };
+}
+
 async function onAuth(e) {
   e.preventDefault();
   const btn = e.submitter;
@@ -189,7 +223,7 @@ async function onAuth(e) {
   const label = btn.textContent;
   btn.textContent = kind === 'sign-up' ? t('Створюю…') : t('Входжу…');
   try {
-    const r = await send({ type: kind, email: $('email').value.trim(), password: $('pass').value });
+    const r = await send({ type: kind, email: $('email').value.trim(), password: $('pass').value, remember: $('remember')?.checked !== false });
     if (r.needsConfirm) { $('authErr').textContent = t('Акаунт створено, але потрібно підтвердити пошту: перевір лист.'); return; }
     acctOpen = false;
     toast(kind === 'sign-up' ? t('Акаунт створено') : `${t('Ти увійшов: отримано')} ${r.pulled ?? 0} ${t('записів')}`);

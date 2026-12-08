@@ -75,6 +75,19 @@ export async function signIn(email, password) {
   return { ok: true };
 }
 
+// Continue a remembered account from its refresh token (account switching, no password).
+export async function resumeSession(refresh_token) {
+  await saveSession(await authCall('token?grant_type=refresh_token', { refresh_token }));
+  await loadRole();
+  return getSession();
+}
+
+// Drop the session on this device without revoking it on the server (the account stays
+// remembered for switching back).
+export async function detachSession() {
+  await chrome.storage.local.remove([SES_KEY, META_KEY]);
+}
+
 export async function signOut() {
   const s = await getSession();
   if (s) fetch(`${SUPABASE.url}/auth/v1/logout`, { method: 'POST', headers: headers(s.access_token) }).catch(() => {});

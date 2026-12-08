@@ -41,8 +41,53 @@ function drawPill(ctx, s, label, color) {
   ctx.fillText(label, x + w / 2, y + h / 2 + font * 0.06);
 }
 
+// Seasonal / holiday mark in the free top-left corner (outlined in white so it reads on coral).
+function drawDeco(ctx, s, deco) {
+  const lw = Math.max(1, s * 0.05), c = s * 0.2;
+  ctx.save(); ctx.lineWidth = lw; ctx.strokeStyle = '#ffffff';
+  if (deco === 'winter') {                       // snow cap along the top edge
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.moveTo(s * 0.12, 0); ctx.lineTo(s * 0.88, 0);
+    for (let k = 4; k >= 0; k--) ctx.arc(s * (0.16 + k * 0.17), s * 0.06, s * 0.09, 0, Math.PI);
+    ctx.closePath(); ctx.fill();
+  } else if (deco === 'newyear') {               // a garland of bulbs across the top
+    ctx.strokeStyle = '#2f6b3a'; ctx.lineWidth = Math.max(1, s * 0.04);
+    ctx.beginPath(); ctx.moveTo(0, s * 0.06); ctx.quadraticCurveTo(s / 2, s * 0.26, s, s * 0.06); ctx.stroke();
+    ['#ffd23f', '#3fa7ff', '#7ee06b', '#ffffff'].forEach((col, k) => {
+      const x = s * (0.18 + k * 0.215), y = s * 0.06 + Math.sin(Math.PI * (0.18 + k * 0.215)) * s * 0.1;
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y + s * 0.04, s * 0.075, 0, Math.PI * 2); ctx.fill();
+    });
+  } else if (deco === 'spring') {                // sakura petal
+    ctx.fillStyle = '#ffb3d1';
+    ctx.beginPath(); ctx.ellipse(c, c, s * 0.15, s * 0.1, -0.7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  } else if (deco === 'summer') {                // sun
+    ctx.fillStyle = '#ffd23f';
+    ctx.beginPath(); ctx.arc(c, c, s * 0.13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  } else if (deco === 'autumn') {                // leaf
+    ctx.fillStyle = '#ff9a2e';
+    ctx.beginPath(); ctx.moveTo(c - s * 0.13, c + s * 0.13);
+    ctx.quadraticCurveTo(c - s * 0.15, c - s * 0.15, c + s * 0.15, c - s * 0.15);
+    ctx.quadraticCurveTo(c + s * 0.13, c + s * 0.13, c - s * 0.13, c + s * 0.13); ctx.fill(); ctx.stroke();
+  } else if (deco === 'valentine') {             // heart
+    const r = s * 0.13;
+    ctx.fillStyle = '#ff7eb0';
+    ctx.beginPath(); ctx.moveTo(c, c + r);
+    ctx.bezierCurveTo(c - r * 1.7, c - r * 0.1, c - r * 0.6, c - r * 1.4, c, c - r * 0.4);
+    ctx.bezierCurveTo(c + r * 0.6, c - r * 1.4, c + r * 1.7, c - r * 0.1, c, c + r); ctx.fill(); ctx.stroke();
+  } else if (deco === 'halloween') {             // pumpkin
+    ctx.fillStyle = '#ff8a1f';
+    ctx.beginPath(); ctx.ellipse(c, c + s * 0.02, s * 0.15, s * 0.12, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#2f6b3a'; ctx.fillRect(c - s * 0.02, c - s * 0.16, s * 0.04, s * 0.07);
+  } else if (deco === 'birthday') {              // confetti
+    [['#ffd23f', .12, .1], ['#3fa7ff', .28, .06], ['#7ee06b', .2, .24], ['#ffffff', .06, .26]].forEach(([col, x, y]) => {
+      ctx.fillStyle = col; ctx.fillRect(s * x, s * y, Math.max(1.5, s * 0.08), Math.max(1.5, s * 0.08));
+    });
+  }
+  ctx.restore();
+}
+
 // label: null -> no pill; '9' / '12' / '+1' -> pill in the bottom-right corner
-export function drawIcon(ctx, s, { label = null, labelColor = CORAL, bell = false, dot = false, angle = 0 } = {}) {
+export function drawIcon(ctx, s, { label = null, labelColor = CORAL, bell = false, dot = false, angle = 0, deco = null } = {}) {
   ctx.clearRect(0, 0, s, s);
   ctx.fillStyle = CORAL;
   rr(ctx, 0, 0, s, s, s * 0.24); ctx.fill();
@@ -61,6 +106,7 @@ export function drawIcon(ctx, s, { label = null, labelColor = CORAL, bell = fals
   const cx = s * 0.58, cy = s / 2, r = s * 0.13;
   ctx.fillStyle = CORAL;
   ctx.beginPath(); ctx.moveTo(cx - r * 0.55, cy - r); ctx.lineTo(cx - r * 0.55, cy + r); ctx.lineTo(cx + r, cy); ctx.closePath(); ctx.fill();
+  if (deco) drawDeco(ctx, s, deco);
   if (label) drawPill(ctx, s, label, labelColor);
   if (bell || dot) drawDot(ctx, s, angle);
 }

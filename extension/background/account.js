@@ -128,3 +128,77 @@ export async function updateStatus() {
     localNotes: notes[Release.version()] || null
   };
 }
+
+// --- Remembered accounts: switch without typing the password ---
+// savedAccounts: [{ id, email, role, refresh_token, savedAt }]. A refresh token rotates every time
+// the session refreshes, so the active account's entry is refreshed from the live session right
+// before switching away. Tokens live in chrome.storage.local, like the active session.
+
+const ACC_KEY = 'savedAccounts';
+export async function savedAccounts() { return (await chrome.storage.local.get(ACC_KEY))[ACC_KEY] || []; }
+async function putAccounts(list) { await chrome.storage.local.set({ [ACC_KEY]: list }); }
+
+export async function rememberCurrent() {
+  const s = await Sync.getSession();
+  if (!s?.refresh_token) return;
+  const list = (await savedAccounts()).filter(a => a.id !== s.user.id);
+  list.unshift({ id: s.user.id, email: s.user.email, role: s.role || 'user', refresh_token: s.refresh_token, savedAt: Date.now() });
+  await putAccounts(list.slice(0, 6));
+}
+
+export async function forgetAccount(id) {
+  await putAccounts((await savedAccounts()).filter(a => a.id !== id));
+}
+
+export async function listAccounts() {
+  const s = await Sync.getSession();
+  return (await savedAccounts()).map(({ refresh_token, ...a }) => ({ ...a, current: a.id === s?.user?.id }));
+}
+
+export async function switchAccount(id, { force = false } = {}) {
+  const target = (await savedAccounts()).find(a => a.id === id);
+  if (!target) throw new Error(t('Цей акаунт не збережено на пристрої'));
+  const cur = await Sync.getSession();
+  if (cur?.user?.id === id) return accountStatus();
+  if (cur) {
+    let synced = true, error = '';
+    try { await syncNow('switch'); } catch (e) { synced = false; error = String(e.message || e); }
+    if (!synced && !force) return { needsForce: true, syncError: error };
+    await makeBackup('before-switch');
+    await rememberCurrent();               // keep the newest refresh token to come back later
+    await wipeLocal();
+    await Sync.detachSession();
+  }
+  try {
+    await Sync.resumeSession(target.refresh_token);
+  } catch (e) {
+    if (!e.network) await forgetAccount(id);
+    throw new Error(e.network ? e.message : t('Не вдалося перемкнутися: увійди в {email} ще раз із паролем.', { email: target.email }));
+  }
+  await rememberCurrent();
+  await Sync.setSyncMeta({ lastPushAt: 0, lastPullAt: '1970-01-01T00:00:00Z' });
+  chrome.alarms.create('sync', { periodInMinutes: 30 });
+  const r = await syncNow('switch');
+  return { ...r, ...(await accountStatus()) };
+}
+
+// "Sign in to another account": park the current one (synced + remembered), show the sign-in form.
+export async function parkAccount({ force = false } = {}) {
+  const cur = await Sync.getSession();
+  if (!cur) return accountStatus();
+  let synced = true, error = '';
+  try { await syncNow('park'); } catch (e) { synced = false; error = String(e.message || e); }
+  if (!synced && !force) return { needsForce: true, syncError: error };
+  await makeBackup('before-switch');
+  await rememberCurrent();
+  await wipeLocal();
+  await Sync.detachSession();
+  return accountStatus();
+}
+
+// Keep a remembered account's role label current after the admin changes it.
+export async function setSavedRole(id, role) {
+  const list = await savedAccounts();
+  const x = list.find(a => a.id === id);
+  if (x) { x.role = role; await putAccounts(list); }
+}

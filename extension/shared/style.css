@@ -27,7 +27,7 @@
 /* Classic (indigo), light */
 :root {
   --paper: #eef0f6; --surface: #ffffff; --ink: #1e2140; --muted: #6b6f8c; --line: #dcdfeb;
-  --accent: #3442c4; --accent-ink: #ffffff; --accent-soft: #e4e7fc; --pip: #d6d9e7;
+  --accent-base: #3442c4; --accent-ink: #ffffff; --accent-soft-base: #e4e7fc; --pip: #d6d9e7;
   --warn: #9a5d0c; --warn-soft: #fbefd9; --danger: #c23b33; --live: #1b8f5a; --new: #d6453d;
   --shadow: 0 1px 2px rgba(30, 33, 64, .06), 0 4px 14px rgba(30, 33, 64, .06);
   --side-bg: transparent; --side-ink: var(--ink); --side-muted: var(--muted); --side-line: var(--line);
@@ -40,7 +40,7 @@
 /* Classic, dark */
 :root[data-mode="dark"] {
   --paper: #14162a; --surface: #1d2038; --ink: #e8e9f5; --muted: #9a9dbb; --line: #2e3252;
-  --accent: #8d98ff; --accent-ink: #101231; --accent-soft: #2a2f5c; --pip: #353a5e;
+  --accent-base: #8d98ff; --accent-ink: #101231; --accent-soft-base: #2a2f5c; --pip: #353a5e;
   --warn: #e9b35d; --warn-soft: #3a2f1c; --danger: #ff8a80; --live: #4fd69a; --new: #ff6b5e;
   --shadow: none; --particle: 225, 230, 255;
   color-scheme: dark;
@@ -48,7 +48,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-mode="light"]):not([data-mode="dark"]) {
     --paper: #14162a; --surface: #1d2038; --ink: #e8e9f5; --muted: #9a9dbb; --line: #2e3252;
-    --accent: #8d98ff; --accent-ink: #101231; --accent-soft: #2a2f5c; --pip: #353a5e;
+    --accent-base: #8d98ff; --accent-ink: #101231; --accent-soft-base: #2a2f5c; --pip: #353a5e;
     --warn: #e9b35d; --warn-soft: #3a2f1c; --danger: #ff8a80; --live: #4fd69a; --new: #ff6b5e;
     --shadow: none; --particle: 225, 230, 255;
     color-scheme: dark;
@@ -58,7 +58,7 @@
 /* YummyAnime: coral red, dark grey side bar (colours taken from the site's own CSS) */
 :root[data-theme="yummy"] {
   --paper: #e9e9e9; --surface: #ffffff; --ink: #2e2e2e; --muted: #6f6f6f; --line: #d8d8d8;
-  --accent: #d9363e; --accent-ink: #ffffff; --accent-soft: #fde4e4; --pip: #dcdcdc;
+  --accent-base: #d9363e; --accent-ink: #ffffff; --accent-soft-base: #fde4e4; --pip: #dcdcdc;
   --live: #1f9d55; --new: #d9363e;
   --shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 4px 14px rgba(0, 0, 0, .07);
   --side-bg: #303030; --side-ink: #f1f1f1; --side-muted: #a9a9a9; --side-line: #444;
@@ -68,7 +68,7 @@
 }
 :root[data-theme="yummy"][data-mode="dark"] {
   --paper: #1e1e1e; --surface: #2a2a2a; --ink: #eeeeee; --muted: #a3a3a3; --line: #3d3d3d;
-  --accent: #ff6b6b; --accent-ink: #1e1e1e; --accent-soft: #4a2a2a; --pip: #464646;
+  --accent-base: #ff6b6b; --accent-ink: #1e1e1e; --accent-soft-base: #4a2a2a; --pip: #464646;
   --live: #3cce7b; --new: #ff6b6b; --shadow: none;
   --side-bg: #161616; --side-surface: #262626; --side-line: #333; --side-active-bg: #ff6666; --side-active-ink: #1e1e1e;
   --particle: 235, 235, 240;
@@ -77,7 +77,7 @@
 @media (prefers-color-scheme: dark) {
   :root[data-theme="yummy"]:not([data-mode="light"]):not([data-mode="dark"]) {
     --paper: #1e1e1e; --surface: #2a2a2a; --ink: #eeeeee; --muted: #a3a3a3; --line: #3d3d3d;
-    --accent: #ff6b6b; --accent-ink: #1e1e1e; --accent-soft: #4a2a2a; --pip: #464646;
+    --accent-base: #ff6b6b; --accent-ink: #1e1e1e; --accent-soft-base: #4a2a2a; --pip: #464646;
     --live: #3cce7b; --new: #ff6b6b; --shadow: none;
     --side-bg: #161616; --side-surface: #262626; --side-line: #333; --side-active-bg: #ff6666; --side-active-ink: #1e1e1e;
     --particle: 235, 235, 240;
@@ -88,7 +88,7 @@
 /* Violet */
 :root[data-theme="violet"] {
   --paper: #f1eef8; --surface: #ffffff; --ink: #251a3d; --muted: #6e6585; --line: #e0daee;
-  --accent: #7c3aed; --accent-ink: #ffffff; --accent-soft: #ede5fd; --pip: #dcd4ee;
+  --accent-base: #7c3aed; --accent-ink: #ffffff; --accent-soft-base: #ede5fd; --pip: #dcd4ee;
   --side-bg: transparent; --side-ink: var(--ink); --side-muted: var(--muted); --side-line: var(--line);
   --side-surface: var(--surface); --side-active-bg: var(--surface); --side-active-ink: var(--ink); --side-count: var(--accent);
   --particle: 170, 150, 215;
@@ -96,14 +96,14 @@
 }
 :root[data-theme="violet"][data-mode="dark"] {
   --paper: #17121f; --surface: #211a2e; --ink: #ece8f5; --muted: #a79fba; --line: #342a47;
-  --accent: #b794ff; --accent-ink: #1b1328; --accent-soft: #33264f; --pip: #3d3254; --shadow: none;
+  --accent-base: #b794ff; --accent-ink: #1b1328; --accent-soft-base: #33264f; --pip: #3d3254; --shadow: none;
   --particle: 230, 220, 255;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="violet"]:not([data-mode="light"]):not([data-mode="dark"]) {
     --paper: #17121f; --surface: #211a2e; --ink: #ece8f5; --muted: #a79fba; --line: #342a47;
-    --accent: #b794ff; --accent-ink: #1b1328; --accent-soft: #33264f; --pip: #3d3254; --shadow: none;
+    --accent-base: #b794ff; --accent-ink: #1b1328; --accent-soft-base: #33264f; --pip: #3d3254; --shadow: none;
     --particle: 230, 220, 255;
     color-scheme: dark;
   }
@@ -228,3 +228,36 @@ button.pip.on:hover { filter: brightness(1.15); }
 .upd .upd-step.err { color: var(--danger, #d33); }
 .upd .upd-hint { margin: 8px 0 0; color: var(--muted); font-size: 12.5px; }
 .upd a.quiet { color: var(--muted); font-size: 12.5px; text-decoration: underline; }
+
+/* ---------- seasons & holidays (2.9) ----------
+   data-season on <html> = winter|spring|summer|autumn|newyear|valentine|halloween|birthday.
+   The theme's accent is blended with the season's colour so buttons, chips and links shift too. */
+:root { --accent: var(--accent-base); --accent-soft: var(--accent-soft-base); }
+:root[data-season="winter"]    { --season: #4f9be0; }
+:root[data-season="spring"]    { --season: #ee7fb0; }
+:root[data-season="summer"]    { --season: #2fa868; }
+:root[data-season="autumn"]    { --season: #e07b1f; }
+:root[data-season="newyear"]   { --season: #c8102e; }
+:root[data-season="valentine"] { --season: #e8457a; }
+:root[data-season="halloween"] { --season: #f07a12; }
+:root[data-season="birthday"]  { --season: #8b5cf6; }
+:root[data-season]:not([data-season=""]) {
+  /* oklch keeps the colour vivid while the hue moves toward the season (oklab would grey it out) */
+  --accent: color-mix(in oklch, var(--accent-base) 78%, var(--season));
+  --accent-soft: color-mix(in oklab, var(--accent-soft-base) 70%, var(--season) 30%);
+}
+:root[data-holiday]:not([data-holiday=""]) { --accent: color-mix(in oklch, var(--accent-base) 55%, var(--season)); }
+:root[data-theme="yummy"][data-season]:not([data-season=""]) { --side-active-bg: color-mix(in oklch, #ff6666 78%, var(--season)); }
+:root[data-mode="dark"][data-season]:not([data-season=""]) {
+  --accent-soft: color-mix(in oklab, var(--accent-soft-base) 78%, var(--season) 22%);
+}
+
+/* New Year garland across the top of the page. */
+.garland { position: fixed; left: 0; right: 0; top: 0; height: 22px; z-index: 30; pointer-events: none; overflow: hidden; }
+.garland svg { height: 22px; display: block; }
+.garland .bulb { animation: bulb 2.4s ease-in-out infinite; }
+.garland .bulb:nth-child(3n)   { animation-delay: .8s; }
+.garland .bulb:nth-child(3n+1) { animation-delay: 1.6s; }
+@keyframes bulb { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+:root[data-motion="off"] .garland .bulb { animation: none; }
+@media (prefers-reduced-motion: reduce) { .garland .bulb { animation: none; } }

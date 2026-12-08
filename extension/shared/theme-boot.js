@@ -7,4 +7,6 @@
   r.dataset.theme = t?.theme || 'yummy';
   r.dataset.mode = t?.mode || 'system';
   r.dataset.motion = t?.motion || 'on';
+  r.dataset.season = t?.season || '';
+  r.dataset.holiday = t?.holiday || '';
 })();

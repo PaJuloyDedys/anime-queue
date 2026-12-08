@@ -8,7 +8,7 @@ import { setToolbarIcon } from './icon.js';
 import * as Release from './release.js';
 import * as Friends from './friends.js';
 import * as Perf from './perf.js';
-import { accountStatus, makeBackup, pollFriends, syncNow, updateStatus, wipeLocal } from './account.js';
+import { accountStatus, forgetAccount, listAccounts, makeBackup, parkAccount, setSavedRole, pollFriends, rememberCurrent, switchAccount, syncNow, updateStatus, wipeLocal } from './account.js';
 import { NO_TIMING, canAdmin, diagnostics, perfSnapshot, qaAction, reportPerf, role } from './admin.js';
 import { newItem, titleFromUrl } from './items.js';
 import { refreshMeta, searchYummy } from './meta.js';
@@ -97,7 +97,11 @@ export async function handle(msg, sender) {
       if (!['system', 'light', 'dark'].includes(next.mode)) next.mode = 'system';
       if (!['auto', 'winter', 'spring', 'summer', 'autumn', 'off'].includes(next.season)) next.season = 'auto';
       next.motion = next.motion !== false;
+      next.holidays = next.holidays !== false;
+      next.seasonIcon = next.seasonIcon !== false;
+      if (!/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(next.birthday || '')) next.birthday = '';
       await chrome.storage.local.set({ settings: next });
+      refreshIcon();
       if (String(next.adultSites) !== String(settings.adultSites || []) || String(next.customSites) !== String(settings.customSites || [])) {
         await mutate(() => {});   // re-mark 18+ titles after the site lists changed
       }
@@ -178,6 +182,7 @@ export async function handle(msg, sender) {
       await Sync.setSyncMeta({ lastPushAt: 0, lastPullAt: '1970-01-01T00:00:00Z' }); // first sync uploads/downloads everything
       chrome.alarms.create('sync', { periodInMinutes: 30 });
       const s = await syncNow('sign-in');
+      if (msg.remember !== false) await rememberCurrent();
       return { ...r, ...s, ...(await accountStatus()) };
     }
     // Signing out pushes pending changes, then clears this browser: the titles live in the account.
@@ -187,12 +192,18 @@ export async function handle(msg, sender) {
       if (!synced && !msg.force) return { needsForce: true, syncError: error };
       if (!synced) await makeBackup('before-sign-out');   // keep unsynced changes recoverable
       await wipeLocal({ keepBackups: !synced });
+      const me = (await Sync.getSession())?.user?.id;
+      if (me) await forgetAccount(me);     // "Sign out" also forgets the account on this device
       await Sync.signOut();
       return accountStatus();
     }
+    case 'accounts': return { accounts: await listAccounts() };
+    case 'switch-account': return switchAccount(msg.id, { force: !!msg.force });
+    case 'park-account': return parkAccount({ force: !!msg.force });
+    case 'forget-account': await forgetAccount(msg.id); return { accounts: await listAccounts() };
     case 'sync-now': { const r = await syncNow('manual'); return { ...r, ...(await accountStatus()) }; }
     case 'admin-users': if ((await role()) !== 'admin') throw new Error(t('Лише для адміна')); return { users: await Sync.listUsers() };
-    case 'admin-set-role': if ((await role()) !== 'admin') throw new Error(t('Лише для адміна')); await Sync.setRole(msg.id, msg.role); return { ok: true };
+    case 'admin-set-role': if ((await role()) !== 'admin') throw new Error(t('Лише для адміна')); await Sync.setRole(msg.id, msg.role); await setSavedRole(msg.id, msg.role); return { ok: true };
     case 'backup-now': return makeBackup(msg.reason === 'before-update' ? 'before-update' : 'manual');
     case 'backups-list': {
       const { backups = [] } = await chrome.storage.local.get('backups');

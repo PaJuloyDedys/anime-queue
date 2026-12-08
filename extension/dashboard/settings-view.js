@@ -9,7 +9,7 @@ import {
   newEpisodes, untilText, hoursText, ICONS,
   loaderHtml
 } from '../shared/store.js';
-import { THEMES, MODES, SEASONS, SEASON_NAMES, applyTheme, resolveTheme, resolveSeason, seasonOf, startSeason, recolorSeason } from '../shared/theme.js';
+import { THEMES, MODES, SEASONS, SEASON_NAMES, HOLIDAY_NAMES, holidayOf, applyTheme, resolveTheme, resolveSeason, seasonOf, startSeason, recolorSeason } from '../shared/theme.js';
 import { t, plural, setLang, getLang, translateDom, locale, LANGS } from '../shared/i18n.js';
 import { D } from './ctx.js';
 import { loadPerf, qaClick } from './admin-view.js';
@@ -70,12 +70,26 @@ export async function renderSettings(box) {
           `<button class="swatch sw-${k}" data-v="${k}" aria-pressed="${k === (s.theme || 'auto')}"><i></i>${v}</button>`).join('')}</div></div>
       <div class="row"><div><b>${t('Режим')}</b><p>${t('Світлий, темний або як у системі.')}</p></div>${seg('mode', MODES, s.mode || 'system')}</div>
       <div class="row"><div><b>${t('Сезонне оформлення')}</b><p>${t('Сніг, сакура, світлячки чи листя на фоні. «Авто» змінює сезон за датою, зараз')} ${SEASON_NAMES[seasonOf()]}.</p></div>${seg('season', SEASONS, s.season || 'auto')}</div>
+      <div class="row"><div><b>${t('Сезонна іконка')}</b><p>${t('Сніжна шапка, пелюстка, сонце чи листок на квитку в панелі браузера.')}</p></div>
+        <label class="switch"><input type="checkbox" id="seasonIcon" ${s.seasonIcon !== false ? 'checked' : ''}><span></span></label></div>
+      <div class="row"><div><b>${t('Свята')}</b><p>${t('Новий рік, День закоханих, Гелловін і твій день народження: свої кольори, гірлянда й частинки.')}${holidayOf(s) ? ' ' + t('Зараз: {h}.', { h: HOLIDAY_NAMES[holidayOf(s)] }) : ''}</p></div>
+        <label class="switch"><input type="checkbox" id="holidays" ${s.holidays !== false ? 'checked' : ''}><span></span></label></div>
+      <div class="row"><div><b>${t('День народження')}</b><p>${t('Того дня дашборд привітає тебе конфеті.')}</p></div>${birthdayPicker(s.birthday)}</div>
       <div class="row"><div><b>${t('Анімації')}</b><p>${t('Вимикає рух в інтерфейсі й сезонні частинки.')}</p></div>
         <label class="switch"><input type="checkbox" id="motion" ${s.motion !== false ? 'checked' : ''}><span></span></label></div>
     </section>
 
     </div>
   </div>`;
+}
+
+function birthdayPicker(v = '') {
+  const [m, d] = (v || '-').split('-');
+  const months = Array.from({ length: 12 }, (_, k) => new Date(2000, k, 1).toLocaleDateString(locale(), { month: 'long' }));
+  return `<div class="bday"><select id="bdayDay" aria-label="${t('День')}"><option value="">—</option>${Array.from({ length: 31 }, (_, k) => {
+    const x = String(k + 1).padStart(2, '0'); return `<option value="${x}" ${x === d ? 'selected' : ''}>${k + 1}</option>`; }).join('')}</select>
+    <select id="bdayMonth" aria-label="${t('Місяць')}"><option value="">—</option>${months.map((n, k) => {
+    const x = String(k + 1).padStart(2, '0'); return `<option value="${x}" ${x === m ? 'selected' : ''}>${esc(n)}</option>`; }).join('')}</select></div>`;
 }
 
 // ---------- one-click update folder ----------
@@ -148,20 +162,51 @@ export function accountHtml(a, count, eps) {
     <form class="auth" id="authForm" autocomplete="on">
       <label class="field">${t('Пошта')} <input type="email" id="authEmail" autocomplete="email" required></label>
       <label class="field">${t('Пароль')} <input type="password" id="authPass" autocomplete="current-password" minlength="6" required></label>
+      <label class="check remember"><input type="checkbox" id="authRemember" checked> ${t('Запам’ятати на цьому пристрої, щоб перемикатися без пароля')}</label>
       <p class="auth-error" id="authError" role="alert"></p>
       <div class="btns">
         <button class="primary" type="submit" data-auth="sign-in">${t('Увійти')}</button>
         <button type="submit" data-auth="sign-up">${t('Створити акаунт')}</button>
       </div>
-    </form>`;
+    </form>
+    <div id="savedAccts"></div>`;
   const when = a.lastSyncAt ? new Date(a.lastSyncAt).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : t('ще не було');
   return `
     <h2>${t('Акаунт і синхронізація')}</h2>
     <div class="row"><div><b>${esc(a.email)}</b> <span class="tag ${a.role === 'user' ? 'plain' : 'soft'}">${ROLE[a.role] || a.role}</span>
       <p>${t('Остання синхронізація:')} ${esc(when)}${t('. Далі сама кожні 30 хвилин і після змін. Після виходу список у цьому браузері очиститься, а тайтли залишаться в акаунті.')}</p>
       ${a.lastError ? `<p class="auth-error">${t('Остання помилка:')} ${esc(a.lastError)}</p>` : ''}</div>
-      <div class="btns"><button class="primary" id="syncNow">${a.busy ? t('Синхронізую…') : t('Синхронізувати')}</button><button id="signOut">${t('Вийти')}</button></div></div>
+      <div class="btns"><button class="primary" id="syncNow">${a.busy ? t('Синхронізую…') : t('Синхронізувати')}</button><button id="signOut" title="${t('Вийти й забути акаунт на цьому пристрої')}">${t('Вийти')}</button></div></div>
+    <p class="lead"><button class="link" id="addAccount">${t('Увійти в інший акаунт')}</button></p>
+    <div id="savedAccts"></div>
     ${D.isStaff() ? `<p class="lead"><button class="link" id="toAdmin">${t('Відкрити адмін-панель')}</button></p>` : ''}`;
+}
+
+// Remembered accounts: one click switches (syncs, swaps the list, pulls the other account).
+export async function paintAccounts() {
+  const box = $('savedAccts');
+  if (!box) return;
+  const { accounts = [] } = await send({ type: 'accounts' }).catch(() => ({}));
+  const others = accounts.filter(a => !a.current);
+  if (!others.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<h3>${t('Інші акаунти на цьому пристрої')}</h3><ul class="frows accts">${others.map(a => `
+    <li><div><b>${esc(a.email)}</b> <span class="tag ${a.role === 'user' ? 'plain' : 'soft'}">${ROLE[a.role] || a.role}</span></div>
+      <span class="acts"><button class="primary" data-switch="${esc(a.id)}">${t('Перемкнутися')}</button><button class="quiet" data-forget="${esc(a.id)}">${t('Забути')}</button></span></li>`).join('')}</ul>`;
+}
+
+export async function switchTo(id, b) {
+  const force = b?.dataset.force === '1';
+  if (b) { b.disabled = true; b.textContent = t('Перемикаю…'); }
+  try {
+    const r = await send({ type: 'switch-account', id, force });
+    if (r.needsForce) {
+      if (b) { b.disabled = false; b.dataset.force = '1'; b.classList.add('danger-text'); b.textContent = t('Не синхронізувалось. Все одно перемкнути?'); }
+      D.toast(t('Не вдалося синхронізувати:') + ' ' + r.syncError);
+      return;
+    }
+    D.toast(t('Тепер ти в {email}', { email: r.email }));
+  } catch (x) { D.toast(t('Не вдалося:') + ' ' + x.message); if (b) { b.disabled = false; b.textContent = t('Перемкнутися'); } }
+  D.render(true);
 }
 
 export async function loadUsers() {
@@ -186,7 +231,7 @@ export async function onAuthSubmit(e) {
   const label = e.submitter.textContent;
   e.submitter.textContent = kind === 'sign-up' ? t('Створюю…') : t('Входжу…');
   try {
-    const r = await send({ type: kind, email: $('authEmail').value.trim(), password: $('authPass').value });
+    const r = await send({ type: kind, email: $('authEmail').value.trim(), password: $('authPass').value, remember: $('authRemember')?.checked !== false });
     if (r.needsConfirm) err.textContent = t('Акаунт створено, але Supabase чекає підтвердження пошти. Вимкни «Confirm email» у налаштуваннях проєкту або підтверди лист.');
     else { D.toast(`${t('Готово: відправлено')} ${r.pushed ?? 0}${t(', отримано')} ${r.pulled ?? 0}`); D.render(true); }
   } catch (x) { err.textContent = x.message; }
@@ -201,6 +246,14 @@ export async function onSettingsClick(e) {
     await send({ type: 'settings', settings: { [set]: b.dataset.v } });
     return;
   }
+  if (b.dataset.switch) return switchTo(b.dataset.switch, b);
+  if (b.id === 'addAccount') {
+    const r = await send({ type: 'park-account', force: b.dataset.force === '1' });
+    if (r.needsForce) { b.dataset.force = '1'; b.textContent = t('Не синхронізувалось. Все одно?'); return; }
+    D.toast(t('Акаунт збережено. Увійди в інший — повернутися можна кнопкою «Перемкнутися».'));
+    return D.render(true);
+  }
+  if (b.dataset.forget) { await send({ type: 'forget-account', id: b.dataset.forget }); D.toast(t('Акаунт забуто на цьому пристрої')); return paintAccounts(); }
   if (b.id === 'syncNow') {
     b.textContent = t('Синхронізую…');
     try { const r = await send({ type: 'sync-now' }); D.toast(`${t('Синхронізовано: відправлено')} ${r.pushed ?? 0}${t(', отримано')} ${r.pulled ?? 0}`); }
@@ -332,6 +385,14 @@ $('content').addEventListener('change', async e => {
     return;
   }
   if (el.id === 'motion') await send({ type: 'settings', settings: { motion: el.checked } });
+  if (el.id === 'holidays') await send({ type: 'settings', settings: { holidays: el.checked } });
+  if (el.id === 'seasonIcon') await send({ type: 'settings', settings: { seasonIcon: el.checked } });
+  if (el.id === 'bdayDay' || el.id === 'bdayMonth') {
+    const d = $('bdayDay').value, m = $('bdayMonth').value;
+    if (!d !== !m) return;                       // wait until both are picked (or both cleared)
+    await send({ type: 'settings', settings: { birthday: d ? `${m}-${d}` : '' } });
+    D.toast(d ? t('День народження збережено') : t('День народження прибрано'));
+  }
   if (el.id === 'shareStats') await send({ type: 'settings', settings: { shareStats: el.checked } });
   if (el.id === 'notifyAdds') await send({ type: 'settings', settings: { notifyAdds: el.checked } });
   if (el.id === 'adultOn') {

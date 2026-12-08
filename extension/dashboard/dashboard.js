@@ -8,12 +8,12 @@ import {
   newEpisodes, untilText, hoursText, ICONS,
   loaderHtml
 } from '../shared/store.js';
-import { THEMES, MODES, SEASONS, SEASON_NAMES, applyTheme, resolveTheme, resolveSeason, seasonOf, startSeason, recolorSeason } from '../shared/theme.js';
+import { THEMES, MODES, SEASONS, SEASON_NAMES, holidayOf, applyTheme, resolveTheme, resolveSeason, seasonOf, startSeason, recolorSeason } from '../shared/theme.js';
 import { t, plural, setLang, getLang, translateDom, locale, LANGS } from '../shared/i18n.js';
 
 import { D } from './ctx.js';
-import { loadPerf, ms, renderAdmin } from './admin-view.js';
-import { loadUsers, onAuthSubmit, paintUpdFolder, renderSettings } from './settings-view.js';
+import { loadPerf, paintQaSwitch, renderAdmin } from './admin-view.js';
+import { loadUsers, onAuthSubmit, paintAccounts, paintUpdFolder, renderSettings } from './settings-view.js';
 translateDom();
 
 const $ = id => document.getElementById(id);
@@ -564,6 +564,32 @@ async function render(force) {
 }
 const heapMB = () => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576 * 10) / 10 : 0;
 
+const GREETINGS = {
+  newyear: () => t('З Новим роком! 🎄'),
+  valentine: () => t('З Днем закоханих! ♥'),
+  halloween: () => t('Щасливого Гелловіну! 🎃'),
+  birthday: () => t('З днем народження! 🎉'),
+};
+const greeting = h => GREETINGS[h]?.() || '';
+
+// New Year: a string of blinking bulbs across the top of the page (drawn 1:1 in px, clipped).
+function garland(on) {
+  let g = document.querySelector('.garland');
+  if (!on) { g?.remove(); return; }
+  if (g) return;
+  const cols = ['#ffd23f', '#e8484d', '#3fa7ff', '#7ee06b', '#ff8ad8'];
+  const swags = Math.ceil(Math.max(screen.width, innerWidth) / 200), W = swags * 200;
+  const wire = Array.from({ length: swags }, (_, k) => `Q${(k + .5) * 200} 20 ${(k + 1) * 200} 2`).join(' ');
+  const bulbs = Array.from({ length: swags * 8 }, (_, k) => {
+    const u = ((k % 8) + .5) / 8, x = (k + .5) * 25, y = 2 + 36 * u * (1 - u);   // follows the wire's swag
+    return `<ellipse class="bulb" cx="${x}" cy="${y + 4}" rx="3.5" ry="5" fill="${cols[k % cols.length]}"/>`;
+  }).join('');
+  g = document.createElement('div');
+  g.className = 'garland'; g.setAttribute('aria-hidden', 'true');
+  g.innerHTML = `<svg width="${W}" height="22" viewBox="0 0 ${W} 22"><path d="M0 2 ${wire}" fill="none" stroke="#2f6b3a" stroke-width="1.5"/>${bulbs}</svg>`;
+  document.body.append(g);
+}
+
 async function renderInner(force) {
   state = await getState();
   splitAdult();
@@ -572,6 +598,7 @@ async function renderInner(force) {
   applyTheme(state.settings, state.items);
   startSeason(resolveSeason(state.settings));
   recolorSeason();
+  garland(holidayOf(state.settings) === 'newyear');
   if (openId) renderDrawer();
   if (editing && !force) return;
   if (view === 'friends' && !force) return;   // network-backed page: refresh only on demand
@@ -586,7 +613,7 @@ async function renderInner(force) {
   const label = Object.fromEntries(VIEWS)[view] || '';
   $('h1').textContent = label;
   $('sub').textContent = view === 'home'
-    ? `${t('Зараз')} ${SEASON_NAMES[seasonOf()]}.${live().filter(i => i.status === 'watching').length ? ` ${t('У «Дивлюсь»')} ${live().filter(i => i.status === 'watching').length} ${t('тайтл(ів).')}` : ''}`
+    ? `${greeting(holidayOf(state.settings)) || `${t('Зараз')} ${SEASON_NAMES[seasonOf()]}.`}${live().filter(i => i.status === 'watching').length ? ` ${t('У «Дивлюсь»')} ${live().filter(i => i.status === 'watching').length} ${t('тайтл(ів).')}` : ''}`
     : SUBS[view] || '';
   $('ctrl').hidden = ['home', 'settings', 'admin', 'friends'].includes(view);
   const box = $('content');
@@ -597,9 +624,10 @@ async function renderInner(force) {
   else if (view === 'settings') {
     await renderSettings(box);
     $('authForm')?.addEventListener('submit', onAuthSubmit);
+    paintAccounts();
     paintUpdFolder();
   }
-  else if (view === 'admin') { await renderAdmin(box); loadUsers(); loadPerf(); }
+  else if (view === 'admin') { await renderAdmin(box); loadUsers(); loadPerf(); paintQaSwitch(); }
   else if (view === 'friends') {
     if (!acct.signedIn) { box.innerHTML = `<div class="empty">${t('Друзі доступні після входу в акаунт.')}</div>`; return; }
     await renderFriends(box, (h, sub) => { $('h1').textContent = h; $('sub').textContent = sub; });

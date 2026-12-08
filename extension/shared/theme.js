@@ -1,6 +1,7 @@
 // Theme, colour mode, seasonal decoration and motion preferences.
 import { hostOf } from './store.js';
 import { t } from './i18n.js';
+import { drawIcon } from '../background/icon.js';
 
 export const THEMES = {
   auto: t('Авто'),      // YummyAnime unless most titles come from other sites
@@ -31,8 +32,46 @@ export function seasonOf(date = new Date()) {
   return 'autumn';
 }
 
+// Holidays (on by default, settings.holidays): New Year, Valentine's, Halloween, the user's birthday.
+export function holidayOf(settings = {}, date = new Date()) {
+  if (settings.holidays === false) return null;
+  const mm = String(date.getMonth() + 1).padStart(2, '0'), dd = String(date.getDate()).padStart(2, '0');
+  if (settings.birthday && settings.birthday === `${mm}-${dd}`) return 'birthday';
+  const md = (date.getMonth() + 1) * 100 + date.getDate();
+  if (md >= 1220 || md <= 107) return 'newyear';
+  if (md >= 212 && md <= 215) return 'valentine';
+  if (md >= 1025 && md <= 1101) return 'halloween';
+  return null;
+}
+export const HOLIDAY_NAMES = { newyear: t('Новий рік'), valentine: t('День закоханих'), halloween: t('Гелловін'), birthday: t('День народження') };
+
+// The season (or holiday) that tints accents and decorates the icon. Independent of motion.
+export function tintOf(settings = {}) {
+  const h = holidayOf(settings);
+  if (h) return h;
+  if (settings.season === 'off') return null;
+  return !settings.season || settings.season === 'auto' ? seasonOf() : settings.season;
+}
+
+// The brand ticket in the sidebar / popup header: same drawing (and seasonal mark) as the toolbar icon.
+let brandDeco;
+export function paintBrand(deco) {
+  if (deco === brandDeco || typeof document === 'undefined') return;
+  const imgs = document.querySelectorAll('.wordmark img');
+  if (!imgs.length) return;
+  brandDeco = deco;
+  const c = document.createElement('canvas'); c.width = c.height = 48;
+  drawIcon(c.getContext('2d'), 48, { deco });
+  const url = c.toDataURL();
+  imgs.forEach(i => { i.src = url; });
+}
+
+// Falling particles: the season's, or a holiday's own (snow for New Year).
 export function resolveSeason(settings) {
-  if (settings.season === 'off' || settings.motion === false || reducedMotion()) return null;
+  if (settings.motion === false || reducedMotion()) return null;
+  const h = holidayOf(settings);
+  if (h) return { newyear: 'winter', valentine: 'hearts', halloween: 'spooky', birthday: 'confetti' }[h];
+  if (settings.season === 'off') return null;
   return !settings.season || settings.season === 'auto' ? seasonOf() : settings.season;
 }
 
@@ -41,7 +80,10 @@ export function applyTheme(settings, items) {
   r.dataset.theme = resolveTheme(settings, items);
   r.dataset.mode = settings.mode || 'system';
   r.dataset.motion = settings.motion === false ? 'off' : 'on';
-  try { localStorage.setItem('aq-theme', JSON.stringify({ theme: r.dataset.theme, mode: r.dataset.mode, motion: r.dataset.motion })); } catch {}
+  r.dataset.season = tintOf(settings) || '';
+  r.dataset.holiday = holidayOf(settings) || '';
+  paintBrand(settings.seasonIcon === false ? null : r.dataset.season);
+  try { localStorage.setItem('aq-theme', JSON.stringify({ theme: r.dataset.theme, mode: r.dataset.mode, motion: r.dataset.motion, season: r.dataset.season, holiday: r.dataset.holiday })); } catch {}
 }
 
 // ---------- seasonal particles (drawn behind the content) ----------
@@ -52,6 +94,9 @@ const SHAPES = {
   winter: () => ({ r: 1.2 + Math.random() * 2.4, vy: .25 + Math.random() * .55, vx: 0, sway: Math.random() * 6.28, alpha: .35 + Math.random() * .45 }),
   spring: () => ({ r: 3 + Math.random() * 3, vy: .35 + Math.random() * .5, vx: .25 + Math.random() * .35, sway: Math.random() * 6.28, rot: Math.random() * 6.28, spin: (Math.random() - .5) * .03, alpha: .55 + Math.random() * .35 }),
   summer: () => ({ r: 1.4 + Math.random() * 1.8, vy: (Math.random() - .5) * .25, vx: (Math.random() - .5) * .25, sway: Math.random() * 6.28, pulse: Math.random() * 6.28, alpha: 0 }),
+  hearts: () => ({ r: 4 + Math.random() * 4, vy: .3 + Math.random() * .45, vx: (Math.random() - .5) * .3, sway: Math.random() * 6.28, rot: (Math.random() - .5) * .6, spin: 0, alpha: .5 + Math.random() * .4 }),
+  confetti: () => ({ r: 2.5 + Math.random() * 2.5, vy: .6 + Math.random() * .8, vx: (Math.random() - .5) * .6, sway: Math.random() * 6.28, rot: Math.random() * 6.28, spin: (Math.random() - .5) * .12, alpha: .85, hue: Math.floor(Math.random() * 360) }),
+  spooky: () => ({ r: 2.5 + Math.random() * 2.5, vy: .35 + Math.random() * .5, vx: (Math.random() - .5) * .4, sway: Math.random() * 6.28, rot: Math.random() * 6.28, spin: (Math.random() - .5) * .08, alpha: .75, hue: Math.random() < .6 ? 28 : 275 }),
   autumn: () => ({ r: 4 + Math.random() * 3.5, vy: .4 + Math.random() * .6, vx: (Math.random() - .3) * .5, sway: Math.random() * 6.28, rot: Math.random() * 6.28, spin: (Math.random() - .5) * .04, alpha: .6 + Math.random() * .3, hue: [22, 32, 8, 42][Math.floor(Math.random() * 4)] })
 };
 
@@ -71,6 +116,17 @@ function draw(ctx, season, p, rgb) {
     ctx.translate(p.x, p.y); ctx.rotate(p.rot);
     ctx.fillStyle = `rgba(244, 163, 192, ${p.alpha})`;
     ctx.beginPath(); ctx.ellipse(0, 0, p.r, p.r * .58, 0, 0, 6.283); ctx.fill();
+  } else if (season === 'hearts') {
+    ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+    const r = p.r;
+    ctx.fillStyle = `rgba(232, 69, 122, ${p.alpha})`;
+    ctx.beginPath(); ctx.moveTo(0, r * .9);
+    ctx.bezierCurveTo(-r * 1.6, -r * .2, -r * .6, -r * 1.3, 0, -r * .45);
+    ctx.bezierCurveTo(r * .6, -r * 1.3, r * 1.6, -r * .2, 0, r * .9); ctx.fill();
+  } else if (season === 'confetti' || season === 'spooky') {
+    ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+    ctx.fillStyle = `hsla(${p.hue}, 85%, 58%, ${p.alpha})`;
+    ctx.fillRect(-p.r, -p.r * .45, p.r * 2, p.r * .9);
   } else if (season === 'summer') {
     const a = Math.max(0, Math.sin(p.pulse)) * .8;
     const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 5);

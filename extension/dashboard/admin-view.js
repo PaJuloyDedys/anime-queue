@@ -12,7 +12,7 @@ import {
 import { THEMES, MODES, SEASONS, SEASON_NAMES, applyTheme, resolveTheme, resolveSeason, seasonOf, startSeason, recolorSeason } from '../shared/theme.js';
 import { t, plural, setLang, getLang, translateDom, locale, LANGS } from '../shared/i18n.js';
 import { D } from './ctx.js';
-import { REASONS, ROLE } from './settings-view.js';
+import { REASONS, ROLE, switchTo } from './settings-view.js';
 
 const $ = id => document.getElementById(id);
 
@@ -91,6 +91,7 @@ export async function renderAdmin(box) {
       <h2>${t('Тестові події')}</h2>
       ${qa ? `<p class="lead">${t('Це QA-акаунт: події створюються в його власному списку й синхронізуються лише в нього.')}</p>`
         : `<p class="lead">${t('Події з даними доступні лише в QA-акаунті.')}</p>`}
+      <div id="qaSwitch" class="qa-switch"></div>
       <div class="tools">
         <button data-qa="flash"><b>${t('«+1» на іконці')}</b><span>${t('Зелений спалах, як після автододавання.')}</span></button>
         <button data-qa="bell"><b>${t('Сповіщення на іконці')}</b><span>${t('Помаранчева крапка в правому верхньому куті.')}</span></button>
@@ -199,4 +200,19 @@ export async function qaClick(b) {
   } catch (x) { D.toast(t('Не вдалося:') + ' ' + x.message); }
   b.disabled = false;
   if (!['flash', 'bell'].includes(kind)) D.render(true);
+}
+
+// "Switch to QA" / "Back to admin": one click via remembered accounts.
+export async function paintQaSwitch() {
+  const box = $('qaSwitch');
+  if (!box) return;
+  const { accounts = [] } = await send({ type: 'accounts' }).catch(() => ({}));
+  const want = D.acct.role === 'qa' ? 'admin' : 'qa';
+  const target = accounts.find(x => !x.current && x.role === want);
+  box.innerHTML = target
+    ? `<button class="primary" data-switch-to="${esc(target.id)}">${want === 'qa' ? t('Перейти в QA-акаунт') : t('Повернутися в адмін-акаунт')}</button> <span class="muted">${esc(target.email)}</span>`
+    : `<p class="lead muted">${want === 'qa' ? t('Увійди в QA-акаунт один раз із позначкою «Запам’ятати», і тут з’явиться кнопка швидкого перемикання.')
+        : t('Увійди в адмін-акаунт один раз із позначкою «Запам’ятати», і тут з’явиться кнопка повернення.')}</p>`;
+  const b = box.querySelector('[data-switch-to]');
+  if (b) b.onclick = () => switchTo(b.dataset.switchTo, b);
 }

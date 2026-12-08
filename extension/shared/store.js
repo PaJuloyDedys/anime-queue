@@ -5,6 +5,9 @@ export const DEFAULT_SETTINGS = {
   staleDays: 14,   // days without activity before a "watching" title counts as stale
   customSites: [], // extra anime site domains on top of the built-in pool
   adultSites: [],  // custom domains marked 18+
+  holidays: true,  // holiday looks (New Year, Valentine's, Halloween, birthday)
+  birthday: '',    // 'MM-DD'
+  seasonIcon: true, // seasonal / holiday mark on the toolbar ticket
   shareStats: true, // daily performance report to the admin (numbers only)
   notifyAdds: true, // system notification when a closed tab's title is added
   adult: false,    // 18+ section: adult titles leave the normal lists and get their own tab

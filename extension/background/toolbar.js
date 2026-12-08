@@ -5,6 +5,7 @@ import * as Sync from './sync.js';
 import * as Notes from './notes.js';
 import { t, setLang } from '../shared/i18n.js';
 import { setToolbarIcon } from './icon.js';
+import { tintOf } from '../shared/theme.js';
 import * as Release from './release.js';
 import * as Friends from './friends.js';
 import * as Perf from './perf.js';
@@ -18,7 +19,9 @@ export async function refreshIcon({ animate = false } = {}) {
   try {
     Object.assign(icon, await Notes.bellState());
     const label = icon.flash ? '+1' : icon.count ? String(icon.count) : null;
-    const opts = { label, labelColor: icon.flash ? '#1f9d55' : '#e8484d', bell: icon.bell, dot: icon.dot };
+    const { settings } = await getState();
+    const deco = settings.seasonIcon === false ? null : tintOf(settings);
+    const opts = { label, labelColor: icon.flash ? '#1f9d55' : '#e8484d', bell: icon.bell, dot: icon.dot, deco };
     const key = JSON.stringify(opts);
     if (animate && icon.bell) {
       for (const a of [0.45, -0.45, 0.32, -0.32, 0.18, -0.18]) {
@@ -26,7 +29,7 @@ export async function refreshIcon({ animate = false } = {}) {
         await new Promise(r => setTimeout(r, 110));
       }
     } else if (key === iconKey) return;
-    iconKey = key;
+    iconKey = key; icon.deco = deco;
     await setToolbarIcon(opts);
     chrome.action.setBadgeText({ text: '' });
   } catch (e) { console.warn('icon', e); }
@@ -53,7 +56,7 @@ export function updateBadge(items) {
 export async function previewBell() {
   const label = icon.count ? String(icon.count) : null;
   for (const a of [0.45, -0.45, 0.32, -0.32, 0.18, -0.18, 0]) {
-    await setToolbarIcon({ label, bell: true, dot: true, angle: a });
+    await setToolbarIcon({ label, bell: true, dot: true, angle: a, deco: icon.deco });
     await new Promise(r => setTimeout(r, 110));
   }
   await new Promise(r => setTimeout(r, 1200));
