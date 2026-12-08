@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.5.0 - 2026-12-08
+- 18+ content: `settings.adult` switch (Settings → Lists). Titles from adult sites carry `adult: true` (recomputed in `mutate()` from the site, so marking a site re-marks its titles). When on, they leave every regular list, counters and stats and live in a separate "18+" nav section with a status filter; the popup gets an "18+" tab. When off, they stay in the regular lists.
+- Built-in sites HentaiHub (`*.hentai-hub.*`, title pages `/hentai/<id>-slug`; `normUrl` drops the `vN.` mirror prefix) and HentaiLib (`hentailib.me|org|net`, `/ru/manga|anime/<id>--slug` and old `/<slug>`).
+- Custom sites can be marked 18+ (`settings.adultSites`): checkbox when adding, "18+" toggle on each chip; the site checker shows the 18+ mark.
+- Friends never see 18+ titles: `friend_items()` and `list_friends()` skip `data.adult`. Run `supabase/upgrade-2.5-adult.sql` once.
+
 ## 2.4.0 - 2026-12-08
 - Auto-add rule B (owner's choice, with Watching for both paths): a title that isn't known yet is added to Watching as soon as its first episode counts as watched (85 % played, the player's "ended" event, or the chip's manual mark), while the tab is still open. The page shows a small green "Added to Watching" toast in the top-right corner and the toolbar icon flashes +1. Closing a title tab still adds it to Watching as before.
 - Tabs open when the browser quits are no longer lost: the open-tab cache is mirrored to `storage.local`, and on the next start (or extension reload) titles whose tabs are gone are added. A closed tab is forgotten only after the list is saved.

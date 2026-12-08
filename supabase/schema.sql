@@ -290,9 +290,9 @@ language sql stable security definer set search_path = public as $$
   select p.id, p.display_name,
     case when f.status = 'accepted' then 'friend' when f.requested_by = auth.uid() then 'outgoing' else 'incoming' end,
     f.created_at,
-    case when f.status = 'accepted' then (select count(*)::int from public.anime_items i where i.user_id = p.id and not i.deleted and i.data->>'status' = 'watching') end,
-    case when f.status = 'accepted' then (select count(*)::int from public.anime_items i where i.user_id = p.id and not i.deleted and i.data->>'status' = 'done') end,
-    case when f.status = 'accepted' then (select count(*)::int from public.anime_items i where i.user_id = p.id and not i.deleted and i.data->>'status' <> 'deleted') end
+    case when f.status = 'accepted' then (select count(*)::int from public.anime_items i where i.user_id = p.id and not i.deleted and i.data->>'status' = 'watching' and coalesce((i.data->>'adult')::boolean, false) = false) end,
+    case when f.status = 'accepted' then (select count(*)::int from public.anime_items i where i.user_id = p.id and not i.deleted and i.data->>'status' = 'done' and coalesce((i.data->>'adult')::boolean, false) = false) end,
+    case when f.status = 'accepted' then (select count(*)::int from public.anime_items i where i.user_id = p.id and not i.deleted and i.data->>'status' <> 'deleted' and coalesce((i.data->>'adult')::boolean, false) = false) end
   from public.friendships f
   join public.profiles p on p.id = case when f.user_a = auth.uid() then f.user_b else f.user_a end
   where auth.uid() in (f.user_a, f.user_b)
@@ -310,7 +310,7 @@ language sql stable security definer set search_path = public as $$
     coalesce((i.data->>'fav')::boolean, false), coalesce((i.data->>'myRating')::int, 0), i.updated_at
   from public.anime_items i
   where i.user_id = friend and not i.deleted and i.data->>'status' <> 'deleted'
-    and (friend = auth.uid() or public.are_friends(auth.uid(), friend));
+    and (friend = auth.uid() or (public.are_friends(auth.uid(), friend) and coalesce((i.data->>'adult')::boolean, false) = false));
 $$;
 
 -- ---------- shared lists ----------

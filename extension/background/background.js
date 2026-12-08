@@ -1,5 +1,5 @@
 import { getState, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate, newEpisodes, cleanTitle } from '../shared/store.js';
-import { isAnimeUrl, isTitleUrl, ANIME_MATCHES, YUMMY_HOST } from '../shared/sites.js';
+import { isAnimeUrl, isTitleUrl, isAdultUrl, ANIME_MATCHES, YUMMY_HOST } from '../shared/sites.js';
 import * as Sync from './sync.js';
 import * as Notes from './notes.js';
 import { t, setLang } from '../shared/i18n.js';
@@ -22,6 +22,12 @@ function mutate(fn, opts = {}) {
     const s = await getState();
     const before = new Map(s.items.map(i => [i.id, fingerprint(i)]));
     const out = await fn(s.items, s.settings, s.progress);
+    // 18+ flag follows the title's site (built-in adult sites, custom domains marked 18+);
+    // stored so the server can hide these titles from friends.
+    for (const it of s.items) {
+      if (isAdultUrl(it.url, s.settings)) it.adult = true;
+      else delete it.adult;
+    }
     // updatedAt = last local change time; sync uses it to decide which version wins.
     const now = Date.now();
     const alive = new Set();
@@ -1085,11 +1091,17 @@ async function handle(msg, sender) {
       const next = { ...settings, ...msg.settings };
       next.staleDays = Math.max(1, Math.min(365, Number(next.staleDays) || 14));
       if (!Array.isArray(next.customSites)) next.customSites = [];
+      if (!Array.isArray(next.adultSites)) next.adultSites = [];
+      next.adultSites = next.adultSites.filter(h => next.customSites.includes(h));
+      next.adult = !!next.adult;
       if (!['auto', 'classic', 'yummy', 'violet'].includes(next.theme)) next.theme = 'auto';
       if (!['system', 'light', 'dark'].includes(next.mode)) next.mode = 'system';
       if (!['auto', 'winter', 'spring', 'summer', 'autumn', 'off'].includes(next.season)) next.season = 'auto';
       next.motion = next.motion !== false;
       await chrome.storage.local.set({ settings: next });
+      if (String(next.adultSites) !== String(settings.adultSites || []) || String(next.customSites) !== String(settings.customSites || [])) {
+        await mutate(() => {});   // re-mark 18+ titles after the site lists changed
+      }
       return { settings: next };
     }
     case 'search': return { results: await searchYummy(msg.q) };

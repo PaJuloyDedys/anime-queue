@@ -547,5 +547,15 @@ export default {
  "★ YummyAnime підтримується повністю, інші сайти: черга без відстеження серій.": "★ YummyAnime is fully supported; other sites work as a queue without episode tracking.",
  "Сайт прибрано: {h}": "Site removed: {h}",
  "Сайт додано: {h}": "Site added: {h}",
- "Імпорт JSON і резервні копії — в адмін-панелі": "JSON import and backups are in the admin panel"
+ "Імпорт JSON і резервні копії — в адмін-панелі": "JSON import and backups are in the admin panel",
+ "Тайтли з 18+ сайтів. Їх немає в інших списках, і друзі їх не бачать.": "Titles from 18+ sites. They're not in the other lists, and friends never see them.",
+ "Контент 18+": "18+ content",
+ "Окрема вкладка «18+» для тайтлів з 18+ сайтів (HentaiHub, HentaiLib і твої сайти з позначкою 18+). Поки вимкнено, такі тайтли лежать у звичайних списках. Друзі їх не бачать у будь-якому разі.": "A separate 18+ tab for titles from 18+ sites (HentaiHub, HentaiLib and your sites marked 18+). While it's off, these titles stay in the regular lists. Friends never see them either way.",
+ "Вкладка «18+» увімкнена": "18+ tab is on",
+ "Вкладка «18+» вимкнена, тайтли повернулись у звичайні списки": "18+ tab is off; the titles are back in the regular lists",
+ "Зняти позначку 18+": "Remove the 18+ mark",
+ "Позначити як 18+ сайт": "Mark as an 18+ site",
+ "Тайтли з цього сайту позначаються як 18+.": "Titles from this site are marked 18+.",
+ "Позначку 18+ знято: {h}": "18+ mark removed: {h}",
+ "Позначено як 18+: {h}": "Marked as 18+: {h}"
 };

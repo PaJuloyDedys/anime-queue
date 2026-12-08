@@ -4,6 +4,8 @@ import { t, plural } from './i18n.js';
 export const DEFAULT_SETTINGS = {
   staleDays: 14,   // days without activity before a "watching" title counts as stale
   customSites: [], // extra anime site domains on top of the built-in pool
+  adultSites: [],  // custom domains marked 18+
+  adult: false,    // 18+ section: adult titles leave the normal lists and get their own tab
   theme: 'auto',    // auto | classic | yummy | violet
   mode: 'system',   // system | light | dark
   season: 'auto',   // auto | winter | spring | summer | autumn | off
@@ -67,6 +69,7 @@ export function normUrl(u) {
     const x = new URL(u);
     let host = x.hostname.replace(/^(www|old|m)\./, '');
     if (/^yummy-?ani(-?me)?\.[a-z]{2,}$/i.test(host)) host = 'yummyanime'; // same title on any YummyAnime domain
+    host = host.replace(/^v\d+\.(hentai-hub\.)/i, '$1');                    // v2./v4. mirrors of HentaiHub
     return host + x.pathname.replace(/\/+$/, '');
   } catch {
     return u;

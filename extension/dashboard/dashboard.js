@@ -1,5 +1,5 @@
 import { renderUpdate } from '../shared/update-ui.js';
-import { ANIME_SITES, checkSite, customHosts } from '../shared/sites.js';
+import { ANIME_SITES, checkSite, customHosts, adultHosts } from '../shared/sites.js';
 import { parseExport, openImport } from './import-yummy.js';
 import { initFriends, renderFriends, onFriendsClick, onFriendsSubmit, recommendDialog, shareDialog } from './friends-view.js';
 import {
@@ -25,6 +25,7 @@ const VIEWS = [
   ...Object.entries(STATUSES),
   ['stale', t('Застигло')],
   ['all', t('Усі тайтли')],
+  ['adult', '18+'],
   ['deleted', t('Видалені')],
   ['friends', t('Друзі')],
   ['settings', t('Налаштування')],
@@ -38,6 +39,7 @@ const SUBS = {
   done: t('Досмотрене до кінця.'),
   dropped: t('Кинуте.'),
   stale: t('Тайтли в «Дивлюсь», які давно не відкривав.'),
+  adult: t('Тайтли з 18+ сайтів. Їх немає в інших списках, і друзі їх не бачать.'),
   all: t('Усе, крім видаленого.'),
   deleted: t('Усе, що ти видаляв. Звідси можна повернути будь-який тайтл.'),
   settings: t('Акаунт, вигляд і списки.'),
@@ -70,7 +72,16 @@ const poster = (it, cls = 'poster') => it.poster
   : `<div class="${cls}">${esc((it.title || '?')[0].toUpperCase())}</div>`;
 
 const live = () => state.items.filter(i => i.status !== 'deleted');
-const byId = id => state.items.find(i => i.id === id);
+const byId = id => (state.all || state.items).find(i => i.id === id);
+let adultStatus = '';   // status filter inside the 18+ section ('' = all)
+
+// With "18+ content" on, adult titles leave every normal list (state.items) and live in
+// state.adult; with it off they stay in the normal lists. state.all always has everything.
+function splitAdult() {
+  state.all = state.items;
+  state.adult = state.settings.adult ? state.all.filter(i => i.adult && i.status !== 'deleted') : [];
+  if (state.settings.adult) state.items = state.all.filter(i => !i.adult);
+}
 const upd = (id, patch) => send({ type: 'update', id, patch });
 
 function chipsHtml(it, { full = false } = {}) {
@@ -231,7 +242,9 @@ function sorter(kind) {
 function renderList(box) {
   const items = state.items;
   const stale = items.filter(i => isStale(i, state.settings));
-  let list = view === 'all' ? live() : view === 'stale' ? stale : items.filter(i => i.status === view);
+  let list = view === 'all' ? live() : view === 'stale' ? stale
+    : view === 'adult' ? state.adult.filter(i => !adultStatus || i.status === adultStatus)
+    : items.filter(i => i.status === view);
   const q = $('q').value.trim().toLowerCase();
   const genre = $('genre').value;
   if (q) list = list.filter(i => i.title.toLowerCase().includes(q) || (i.note || '').toLowerCase().includes(q));
@@ -240,11 +253,22 @@ function renderList(box) {
   if (favOnly) list = list.filter(i => i.fav);
   list = [...list].sort(view === 'deleted' ? (a, b) => (b.deletedAt || 0) - (a.deletedAt || 0) : sorter($('sort').value));
 
+  let bar = null;
+  if (view === 'adult') {
+    const n = k => state.adult.filter(i => !k || i.status === k).length;
+    bar = document.createElement('div');
+    bar.className = 'segset adult-tabs';
+    bar.innerHTML = [['', t('Усі')], ...Object.entries(STATUSES).filter(([k]) => k !== 'deleted')]
+      .map(([k, v]) => `<button data-as="${k}" aria-checked="${k === adultStatus}">${esc(v)} <b>${n(k)}</b></button>`).join('');
+    bar.onclick = e => { const b = e.target.closest('[data-as]'); if (b) { adultStatus = b.dataset.as; render(true); } };
+  }
   if (!list.length) {
     box.innerHTML = `<div class="empty">${q || genre || favOnly ? t('Нічого не знайдено.') : view === 'deleted' ? t('Видалених немає.') : t('Тут поки порожньо.')}</div>`;
+    if (bar) box.prepend(bar);
     return;
   }
   tilesHtmlInto(box, list);
+  if (bar) box.prepend(bar);
 
   if (view === 'deleted' && !q && !genre) {
     const d = document.createElement('div');
@@ -431,12 +455,14 @@ document.addEventListener('keydown', e => {
 function renderNav() {
   const items = state.items;
   const stale = items.filter(i => isStale(i, state.settings));
-  const count = k => ['home', 'settings', 'admin', 'friends'].includes(k) ? '' : k === 'all' ? live().length : k === 'stale' ? stale.length : items.filter(i => i.status === k).length;
+  const count = k => ['home', 'settings', 'admin', 'friends'].includes(k) ? '' : k === 'all' ? live().length : k === 'stale' ? stale.length
+    : k === 'adult' ? state.adult.length : items.filter(i => i.status === k).length;
   const fresh = items.filter(i => i.status === 'watching' && newEpisodes(i) > 0).length;
   $('nav').innerHTML = VIEWS.map(([k, v]) => {
     if (k === 'stale' && !stale.length && view !== 'stale') return '';
     if (k === 'admin' && !isStaff()) return '';
     if (k === 'friends' && !acct.signedIn) return '';
+    if (k === 'adult' && !state.settings.adult) return '';
     const sep = ['watching', 'stale', 'deleted'].includes(k) ? '<div class="sep"></div>' : '';
     const extra = k === 'watching' && fresh ? `<span class="new" title="${t('Нові серії')}">+${fresh}</span>`
       : k === 'settings' ? `<span class="gear" aria-hidden="true">${GEAR}</span>`
@@ -499,6 +525,8 @@ async function renderSettings(box) {
       <h2>${t('Списки')}</h2>
       <div class="row"><div><b>${t('«Давно не відкривав»')}</b><p>${t('Через скільки днів тайтл у «Дивлюсь» вважається застиглим.')}</p></div>
         <label class="num"><input id="staleDays" type="number" min="1" max="365" value="${s.staleDays}"> ${t('дн')}</label></div>
+      <div class="row"><div><b>${t('Контент 18+')}</b><p>${t('Окрема вкладка «18+» для тайтлів з 18+ сайтів (HentaiHub, HentaiLib і твої сайти з позначкою 18+). Поки вимкнено, такі тайтли лежать у звичайних списках. Друзі їх не бачать у будь-якому разі.')}</p></div>
+        <label class="switch"><input type="checkbox" id="adultOn" ${s.adult ? 'checked' : ''}><span></span></label></div>
     </section>
 
     <section class="card" id="sitesCard">${sitesHtml(s)}</section>
@@ -633,14 +661,15 @@ function sitesHtml(s) {
       <p class="lead">${t('Розширення реагує лише на аніме-сайти зі списку. Встав посилання чи домен, щоб перевірити, чи сайт підтримується, і за потреби додай його.')}</p>
       <form class="inline" id="siteForm" autocomplete="off">
         <input id="siteInput" placeholder="${t('Посилання або домен, наприклад anitube.in.ua')}">
+        <label class="check a18check"><input type="checkbox" id="siteAdult"> 18+</label>
         <button class="primary" id="siteAdd" disabled>${t('Додати')}</button>
       </form>
       <p class="site-check" id="siteCheck" hidden></p>
       <h3>${t('Твої сайти')}</h3>
-      ${mine.length ? `<div class="chips">${mine.map(h => `<span class="tag plain site-chip">${esc(h)}<button type="button" class="x" data-rmsite="${esc(h)}" title="${t('Прибрати')}" aria-label="${t('Прибрати')} ${esc(h)}">×</button></span>`).join('')}</div>`
+      ${mine.length ? `<div class="chips">${mine.map(h => { const a = adultHosts(s).includes(h); return `<span class="tag plain site-chip">${esc(h)}<button type="button" class="adult-toggle" data-adultsite="${esc(h)}" aria-pressed="${a}" title="${a ? t('Зняти позначку 18+') : t('Позначити як 18+ сайт')}">18+</button><button type="button" class="x" data-rmsite="${esc(h)}" title="${t('Прибрати')}" aria-label="${t('Прибрати')} ${esc(h)}">×</button></span>`; }).join('')}</div>`
         : `<p class="muted small">${t('Поки немає. Додані сайти працюють у режимі черги: без відстеження серій.')}</p>`}
       <details class="builtin"><summary>${t('Вбудовані сайти')} (${ANIME_SITES.length})</summary>
-        <div class="chips">${ANIME_SITES.map(x => `<span class="tag ${x.name === 'YummyAnime' ? 'soft' : 'plain'}" title="${x.name === 'YummyAnime' ? t('повна підтримка') : t('черга без відстеження серій')}">${esc(x.name)}${x.name === 'YummyAnime' ? ' ★' : ''}</span>`).join('')}</div>
+        <div class="chips">${ANIME_SITES.map(x => `<span class="tag ${x.name === 'YummyAnime' ? 'soft' : 'plain'}" title="${x.name === 'YummyAnime' ? t('повна підтримка') : t('черга без відстеження серій')}">${esc(x.name)}${x.name === 'YummyAnime' ? ' ★' : ''}${x.adult ? ' <i class="a18">18+</i>' : ''}</span>`).join('')}</div>
         <p class="muted small">${t('★ YummyAnime підтримується повністю, інші сайти: черга без відстеження серій.')}</p>
       </details>`;
 }
@@ -652,12 +681,12 @@ function onSiteInput() {
   const r = checkSite(v, state.settings);
   box.hidden = false;
   box.className = 'site-check ' + r.status;
-  box.innerHTML = `${r.host ? `<b>${esc(r.host)}</b>${r.name && r.name !== r.host ? ` (${esc(r.name)})` : ''} <span class="tag ${r.status === 'unknown' ? 'plain' : 'soft'}">${SUPPORT_TAG[r.status]()}</span><br>` : ''}${SUPPORT[r.status]()}`;
+  box.innerHTML = `${r.host ? `<b>${esc(r.host)}</b>${r.name && r.name !== r.host ? ` (${esc(r.name)})` : ''} <span class="tag ${r.status === 'unknown' ? 'plain' : 'soft'}">${SUPPORT_TAG[r.status]()}</span>${r.adult ? ' <span class="tag a18">18+</span>' : ''}<br>` : ''}${SUPPORT[r.status]()}${r.adult ? ' ' + t('Тайтли з цього сайту позначаються як 18+.') : ''}`;
   $('siteAdd').disabled = r.status !== 'unknown';
 }
 
-async function saveSites(list) {
-  await send({ type: 'settings', settings: { customSites: [...new Set(list)] } });
+async function saveSites(list, adult = adultHosts(state.settings)) {
+  await send({ type: 'settings', settings: { customSites: [...new Set(list)], adultSites: [...new Set(adult)] } });
 }
 
 // ---------- account ----------
@@ -743,6 +772,11 @@ async function onSettingsClick(e) {
     return render(true);
   }
   if (b.id === 'toAdmin') return go('admin');
+  if (b.dataset.adultsite) {
+    const h = b.dataset.adultsite, cur = adultHosts(state.settings);
+    await saveSites(customHosts(state.settings), cur.includes(h) ? cur.filter(x => x !== h) : [...cur, h]);
+    return toast(cur.includes(h) ? t('Позначку 18+ знято: {h}', { h }) : t('Позначено як 18+: {h}', { h }));
+  }
   if (b.dataset.rmsite) {
     await saveSites(customHosts(state.settings).filter(h => h !== b.dataset.rmsite));
     return toast(t('Сайт прибрано: {h}', { h: b.dataset.rmsite }));
@@ -844,12 +878,13 @@ $('content').addEventListener('submit', async e => {
     e.preventDefault();
     const r = checkSite($('siteInput').value, state.settings);
     if (r.status !== 'unknown') return onSiteInput();
-    await saveSites([...customHosts(state.settings), r.host]);
+    const adult = $('siteAdult').checked ? [...adultHosts(state.settings), r.host] : adultHosts(state.settings);
+    await saveSites([...customHosts(state.settings), r.host], adult);
     toast(t('Сайт додано: {h}', { h: r.host }));
   }
 });
 $('content').addEventListener('input', e => { if (e.target.id === 'siteInput') onSiteInput(); });
-initFriends({ toast, render, items: () => state.items });
+initFriends({ toast, render, items: () => state.all || state.items });
 $('content').addEventListener('change', async e => {
   if (view !== 'settings' && view !== 'admin') return;
   const el = e.target;
@@ -859,6 +894,10 @@ $('content').addEventListener('change', async e => {
     return;
   }
   if (el.id === 'motion') await send({ type: 'settings', settings: { motion: el.checked } });
+  if (el.id === 'adultOn') {
+    await send({ type: 'settings', settings: { adult: el.checked } });
+    toast(el.checked ? t('Вкладка «18+» увімкнена') : t('Вкладка «18+» вимкнена, тайтли повернулись у звичайні списки'));
+  }
   if (el.id === 'staleDays') await send({ type: 'settings', settings: { staleDays: el.value } });
 
   if (el.id === 'ymFile') {
@@ -887,6 +926,8 @@ let firstPaint = true;
 
 async function render(force) {
   state = await getState();
+  splitAdult();
+  if (view === 'adult' && !state.settings.adult) view = 'all';
   if ((state.settings.lang || 'en') !== getLang()) { setLang(state.settings.lang || 'en'); return location.reload(); }
   applyTheme(state.settings, state.items);
   startSeason(resolveSeason(state.settings));

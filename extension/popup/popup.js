@@ -400,15 +400,21 @@ async function render() {
   renderRate(items);
   applyTheme(settings, items);
   renderSummary(items);
-  const counts = Object.fromEntries(LISTS.map(([k]) => [k, items.filter(i => i.status === k).length]));
+  // "18+ content" on: adult titles get their own tab and leave the others.
+  const adultOn = !!settings.adult;
+  const tabs = adultOn ? [...LISTS.slice(0, -1), ['adult', '18+'], LISTS[LISTS.length - 1]] : LISTS;
+  if (!adultOn && list === 'adult') list = 'watching';
+  const inTab = (i, k) => k === 'adult' ? i.adult && !['deleted', 'done', 'dropped'].includes(i.status)
+    : i.status === k && !(adultOn && i.adult && k !== 'deleted');
+  const counts = Object.fromEntries(tabs.map(([k]) => [k, items.filter(i => inTab(i, k)).length]));
 
-  $('seg').innerHTML = LISTS.map(([k, v]) => k === 'deleted'
+  $('seg').innerHTML = tabs.map(([k, v]) => k === 'deleted'
     ? `<button role="tab" class="trash" data-k="${k}" aria-selected="${k === list}" title="${t('Видалені')}" aria-label="${t('Видалені')}">${ICONS.trash}<b>${counts[k]}</b></button>`
     : `<button role="tab" data-k="${k}" aria-selected="${k === list}">${v}<b>${counts[k]}</b></button>`).join('');
 
   const q = $('q').value.trim().toLowerCase();
   const shown = items
-    .filter(i => i.status === list)
+    .filter(i => inTab(i, list))
     .filter(i => !q || i.title.toLowerCase().includes(q) || (i.note || '').toLowerCase().includes(q))
     .sort((a, b) => list === 'deleted' ? (b.deletedAt || 0) - (a.deletedAt || 0)
       : (!!b.openTabId - !!a.openTabId) || (!!newEpisodes(b) - !!newEpisodes(a)) || (touched(b) - touched(a)));
