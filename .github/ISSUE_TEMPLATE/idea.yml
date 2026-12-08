@@ -1,0 +1,11 @@
+name: Idea
+description: Suggest a feature or a change
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like
+      description: What it should do and when it would save you time or clicks.
+    validations:
+      required: true

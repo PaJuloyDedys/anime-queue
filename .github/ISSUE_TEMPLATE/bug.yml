@@ -1,0 +1,29 @@
+name: Bug
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you saw instead. Screenshots help.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Tsuzuki version
+      description: Shown at the bottom of the popup and the dashboard sidebar.
+      placeholder: "2.9.0"
+    validations:
+      required: true
+  - type: input
+    id: site
+    attributes:
+      label: Site and page
+      description: For tracking problems, the site (e.g. yummyani.me) and a title link.
+  - type: dropdown
+    id: browser
+    attributes:
+      label: Browser
+      options: [Chrome, Edge, Brave, Opera, Vivaldi, Other]
