@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.8.0 - 2026-12-08
+- Performance metrics (`background/perf.js`): rolling samples of `mutate`, sync, metadata refresh, every message type, dashboard open/redraw and popup open, plus list/storage size and dashboard heap. Shown in a new *Performance* card in the admin panel (admin + QA).
+- Daily report per signed-in user to `perf_reports` (numbers only; `settings.shareStats`, Settings → Data). The admin sees everyone's latest numbers via `perf_overview()`. Run `supabase/upgrade-2.8-perf.sql`.
+- QA tools: "Stress test: 1000 titles" (times adding, saving one change, reading and drawing) and "Remove stress titles".
+- Speed: `items` stored as a JSON string (5× faster writes); the list is cached in the service worker between saves with reused fingerprints; no rewrite when nothing changed; memoized 18+ check. Dashboard tiles render in chunks of 120 on scroll; popup shows 40 rows + "Show more". At 3000 titles: save p95 611 → 119 ms, dashboard open 760 → 208 ms, popup 4.5 s → 0.3 s. Details in `docs/PERFORMANCE.md`.
+
 ## 2.7.1 - 2026-12-08
 - Update checks every 30 minutes instead of 6 hours, plus on every popup/dashboard open when the last check is older than 5 minutes (in the background: the banner renders from the cached answer and repaints if a new version appears).
 

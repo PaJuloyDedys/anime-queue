@@ -394,7 +394,14 @@ async function renderNow(items, settings) {
 }
 
 let lastItems = [];
+let popupTimed = false;
+let popupLimit = 40;
 async function render() {
+  await renderInner();
+  if (!popupTimed) { popupTimed = true; send({ type: 'perf-page', name: 'popup', ms: performance.now() }).catch(() => {}); }
+}
+
+async function renderInner() {
   const { items, settings } = await getState();
   if ((settings.lang || 'en') !== getLang()) { setLang(settings.lang || 'en'); return location.reload(); }
   lastItems = items;
@@ -432,7 +439,16 @@ async function render() {
     const hint = !q && !acct.signedIn && !items.length ? `<br><br>${t('Вже маєш акаунт? Натисни')} <b>${t('Увійти')}</b> ${t('вгорі, і тайтли підтягнуться.')}` : '';
     ul.innerHTML = `<div class="empty">${q ? t('Нічого не знайдено.') : empty + hint}</div>`;
   }
-  for (const it of shown) ul.append(row(it, settings));
+  // Long lists: draw the first rows, the rest on demand (thousands of rows made the popup slow).
+  const limit = q ? 60 : popupLimit;
+  for (const it of shown.slice(0, limit)) ul.append(row(it, settings));
+  if (shown.length > limit) {
+    const more = document.createElement('li');
+    more.className = 'more';
+    more.innerHTML = `<button class="quiet">${t('Показати ще ({n})', { n: shown.length - limit })}</button>`;
+    more.querySelector('button').onclick = () => { popupLimit += 100; render(); };
+    ul.append(more);
+  }
 
   $('total').textContent = `v${chrome.runtime.getManifest().version}`;
   await renderNow(items, settings);

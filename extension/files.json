@@ -15,6 +15,7 @@
  "background/friends.js",
  "background/icon.js",
  "background/notes.js",
+ "background/perf.js",
  "background/release.js",
  "background/sync.js",
  "content/content.js",

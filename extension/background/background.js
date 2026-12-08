@@ -1,4 +1,4 @@
-import { getState, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate, newEpisodes, cleanTitle } from '../shared/store.js';
+import { getState, decodeItems, DEFAULT_SETTINGS, normUrl, hostOf, STATUSES, setWatched, resumeEpisode, migrate, newEpisodes, cleanTitle } from '../shared/store.js';
 import { isAnimeUrl, isTitleUrl, isAdultUrl, ANIME_MATCHES, YUMMY_HOST } from '../shared/sites.js';
 import * as Sync from './sync.js';
 import * as Notes from './notes.js';
@@ -6,6 +6,7 @@ import { t, setLang } from '../shared/i18n.js';
 import { setToolbarIcon } from './icon.js';
 import * as Release from './release.js';
 import * as Friends from './friends.js';
+import * as Perf from './perf.js';
 
 // Minimum time a title page must stay open to be auto-added when its tab is closed.
 // Only guards against accidental clicks.
@@ -17,33 +18,72 @@ let queue = Promise.resolve();
 const fingerprint = it => { const { openTabId, updatedAt, ...rest } = it; return JSON.stringify(rest); };
 
 // opts.remote = true: changes came from sync, so don't bump updatedAt or write tombstones.
+//
+// Speed (2.8): the service worker is the only writer of items/progress, so they stay cached in
+// memory between mutations (no 1 MB read per change on big lists), and the fingerprints from the
+// previous save are reused. Any error drops the cache, so the next call reloads from storage.
+let memo = null;            // { items, progress, fps: Map<id, fingerprint> }
+const adultMemo = { key: '', map: new Map() };
+
+async function memoState() {
+  const { settings = {} } = await chrome.storage.local.get('settings');
+  if (!memo) {
+    const s = await getState();
+    memo = { items: s.items, progress: s.progress, fps: null };
+  }
+  return { items: memo.items, progress: memo.progress, settings: { ...DEFAULT_SETTINGS, ...settings } };
+}
+
+function adultFor(url, settings) {
+  const key = String(settings.customSites || []) + '|' + String(settings.adultSites || []);
+  if (adultMemo.key !== key) { adultMemo.key = key; adultMemo.map.clear(); }
+  let v = adultMemo.map.get(url);
+  if (v === undefined) { v = isAdultUrl(url, settings); adultMemo.map.set(url, v); }
+  return v;
+}
+
 function mutate(fn, opts = {}) {
   const p = queue.then(async () => {
-    const s = await getState();
-    const before = new Map(s.items.map(i => [i.id, fingerprint(i)]));
-    const out = await fn(s.items, s.settings, s.progress);
-    // 18+ flag follows the title's site (built-in adult sites, custom domains marked 18+);
-    // stored so the server can hide these titles from friends.
-    for (const it of s.items) {
-      if (isAdultUrl(it.url, s.settings)) it.adult = true;
-      else delete it.adult;
+    const t0 = performance.now();
+    try {
+      const s = await memoState();
+      const before = memo.fps || new Map(s.items.map(i => [i.id, fingerprint(i)]));
+      const out = await fn(s.items, s.settings, s.progress);
+      // 18+ flag follows the title's site (built-in adult sites, custom domains marked 18+);
+      // stored so the server can hide these titles from friends.
+      for (const it of s.items) {
+        if (adultFor(it.url, s.settings)) it.adult = true;
+        else delete it.adult;
+      }
+      // updatedAt = last local change time; sync uses it to decide which version wins.
+      const now = Date.now();
+      const alive = new Set();
+      const fps = new Map();
+      let changed = false;
+      for (const it of s.items) {
+        alive.add(it.id);
+        const fp = fingerprint(it);
+        if (before.get(it.id) !== fp) { changed = true; if (!opts.remote) it.updatedAt = now; }
+        if (!it.updatedAt) it.updatedAt = it.addedAt || now;
+        fps.set(it.id, fp);
+      }
+      // Purged items leave a tombstone so other devices delete them too.
+      const gone = [...before.keys()].filter(id => !alive.has(id));
+      const { tombstones = {} } = await chrome.storage.local.get('tombstones');
+      if (!opts.remote) for (const id of gone) tombstones[id] = now;
+      // nothing changed (e.g. a progress-only ping): skip rewriting the whole list
+      if (changed || gone.length || opts.remote) await chrome.storage.local.set({ items: JSON.stringify(s.items), progress: s.progress, tombstones });
+      else await chrome.storage.local.set({ progress: s.progress });
+      memo.fps = fps;
+      updateBadge(s.items);
+      Notes.resolveNotes(s.items).then(() => refreshIcon());
+      if (!opts.remote && changed) scheduleSync();
+      Perf.record('mutate', performance.now() - t0);
+      return out;
+    } catch (e) {
+      memo = null;           // cache may be half-modified: reload from storage next time
+      throw e;
     }
-    // updatedAt = last local change time; sync uses it to decide which version wins.
-    const now = Date.now();
-    const alive = new Set();
-    for (const it of s.items) {
-      alive.add(it.id);
-      if (!opts.remote && before.get(it.id) !== fingerprint(it)) it.updatedAt = now;
-      if (!it.updatedAt) it.updatedAt = it.addedAt || now;
-    }
-    // Purged items leave a tombstone so other devices delete them too.
-    const { tombstones = {} } = await chrome.storage.local.get('tombstones');
-    if (!opts.remote) for (const id of before.keys()) if (!alive.has(id)) tombstones[id] = now;
-    await chrome.storage.local.set({ items: s.items, progress: s.progress, tombstones });
-    updateBadge(s.items);
-    Notes.resolveNotes(s.items).then(() => refreshIcon());
-    if (!opts.remote && s.items.some(i => i.updatedAt === now)) scheduleSync();
-    return out;
   });
   queue = p.catch(e => console.error(e));
   return p;
@@ -211,7 +251,8 @@ function applyMeta(it, meta) {
 }
 
 let metaRunning = false, metaPending = null;
-async function refreshMeta({ force = false, ids = null } = {}) {
+async function refreshMeta(opts = {}) { return Perf.timed('meta', refreshMetaInner(opts)); }
+async function refreshMetaInner({ force = false, ids = null } = {}) {
   if (metaRunning) {
     // queue the request and run it after the current refresh
     metaPending = metaPending
@@ -325,7 +366,7 @@ async function previewBell() {
   iconKey = ''; refreshIcon();
 }
 
-async function qaAction(kind) {
+async function qaAction(kind, msg = {}) {
   const r = await role();
   const visualOnly = kind === 'flash' || kind === 'bell';
   if (visualOnly ? !canAdmin(r) : r !== 'qa') throw new Error(t('Лише для QA-акаунта'));
@@ -351,6 +392,8 @@ async function qaAction(kind) {
     refreshIcon();
     return {};
   }
+  if (kind === 'stress') return stressTest(Math.max(10, Math.min(5000, Number(msg.n) || 1000)));
+  if (kind === 'stress-clear') { await mutate(items => { for (let k = items.length - 1; k >= 0; k--) if (items[k].qaStress) items.splice(k, 1); }); return {}; }
   if (kind === 'clear-notes') { await chrome.storage.local.set({ notes: [] }); refreshIcon(); return {}; }
 
   const { items } = await getState();
@@ -393,6 +436,7 @@ let syncing = null, syncTimer = 0;
 async function syncNow(reason = 'manual') {
   if (!(await Sync.getSession())) return { signedOut: true };
   if (syncing) return syncing;
+  const t0 = performance.now();
   syncing = (async () => {
     try {
       return await Sync.syncOnce({
@@ -416,7 +460,7 @@ async function syncNow(reason = 'manual') {
     } catch (e) {
       await Sync.setSyncMeta({ lastError: String(e.message || e), lastErrorAt: Date.now() });
       throw e;
-    } finally { syncing = null; }
+    } finally { syncing = null; Perf.record('sync', performance.now() - t0); }
   })();
   return syncing;
 }
@@ -427,7 +471,7 @@ function scheduleSync() {
   syncTimer = setTimeout(() => syncNow('change').catch(() => {}), 15000);
 }
 
-chrome.alarms.onAlarm.addListener(a => { if (a.name === 'sync') { syncNow('alarm').catch(() => {}); pollFriends(); } });
+chrome.alarms.onAlarm.addListener(a => { if (a.name === 'sync') { syncNow('alarm').catch(() => {}); pollFriends(); reportPerf().catch(() => {}); } });
 
 async function pollFriends() {
   try {
@@ -750,6 +794,80 @@ async function onProgress(msg, tab) {
   return r;
 }
 
+// --- Performance (admin panel "Performance" card; daily report per user) ---
+
+const NO_TIMING = new Set(['perf', 'perf-page', 'perf-users', 'update-status', 'progress', 'hello']);
+
+async function perfEnv() {
+  const { items, settings } = await getState();
+  const { backups = [] } = await chrome.storage.local.get('backups');
+  const { perfPages = {} } = await chrome.storage.local.get('perfPages');
+  const ua = navigator.userAgentData;
+  return {
+    version: chrome.runtime.getManifest().version,
+    chrome: (ua?.brands || []).find(b => /Chrome|Chromium/.test(b.brand))?.version || (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '',
+    platform: ua?.platform || navigator.platform || '',
+    items: items.length,
+    live: items.filter(i => i.status !== 'deleted').length,
+    openTabs: Object.keys(await getTabCache()).length,
+    storageKB: Math.round((await chrome.storage.local.getBytesInUse(null)) / 1024),
+    itemsKB: Math.round((await chrome.storage.local.getBytesInUse('items')) / 1024),
+    backupsKB: Math.round((await chrome.storage.local.getBytesInUse('backups')) / 1024),
+    backups: backups.length,
+    adult: !!settings.adult,
+    heapMB: perfPages.heapMB || 0
+  };
+}
+
+async function perfSnapshot() { return Perf.snapshot({ env: await perfEnv() }); }
+
+// Once a day, signed in and allowed: upsert this install's numbers (no titles, no URLs).
+async function reportPerf(force = false) {
+  const { settings } = await getState();
+  const session = await Sync.getSession();
+  if (!session || settings.shareStats === false) return;
+  const { perfReportedAt = 0 } = await chrome.storage.local.get('perfReportedAt');
+  if (!force && Date.now() - perfReportedAt < 20 * 3600e3) return;
+  const snap = await perfSnapshot();
+  await Sync.rest('perf_reports?on_conflict=user_id', {
+    method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal',
+    body: { user_id: session.user.id, version: snap.env.version, data: snap, reported_at: new Date().toISOString() }
+  });
+  await chrome.storage.local.set({ perfReportedAt: Date.now() });
+}
+
+// QA stress test: add N fake titles in one go, then time typical operations on the bigger list.
+async function stressTest(n) {
+  const origin = await yummyOrigin();
+  const timings = {};
+  let t0 = performance.now();
+  await mutate(items => {
+    for (let k = 0; k < n; k++) {
+      const it = newItem({ title: `Stress ${k + 1}`, url: `${origin}/catalog/item/qa-stress-${k + 1}`, status: ['watching', 'planned', 'done', 'paused'][k % 4], qaStress: true });
+      it.watched = Array.from({ length: k % 24 }, (_, j) => j + 1);
+      it.total = 24;
+      items.push(it);
+    }
+  });
+  timings.add = Math.round(performance.now() - t0);
+  const { items } = await getState();
+  const one = items.find(i => i.qaStress);
+  const singles = [];
+  for (let k = 0; k < 10; k++) {
+    t0 = performance.now();
+    await mutate(list => { const x = list.find(i => i.id === one.id); x.note = 'stress ' + k; });
+    singles.push(performance.now() - t0);
+  }
+  timings.updateAvg = Math.round(singles.reduce((a, b) => a + b, 0) / singles.length);
+  t0 = performance.now();
+  await getState();
+  timings.read = Math.round(performance.now() - t0);
+  timings.items = items.length;
+  timings.itemsKB = Math.round((await chrome.storage.local.getBytesInUse('items')) / 1024);
+  await Perf.record('stress:add' + n, timings.add);
+  return timings;
+}
+
 // Finished a title: suggest the next unwatched entry of its franchise watch order (bell note
 // with "Add to plans"). Entries already in any list are skipped.
 async function offerNext(id) {
@@ -977,7 +1095,7 @@ chrome.runtime.onStartup.addListener(async () => {
 // New titles fetch API metadata right away.
 chrome.storage.onChanged.addListener((ch, area) => {
   if (area !== 'local' || !ch.items) return;
-  const fresh = (ch.items.newValue || []).filter(i => !i.meta && !i.metaTried && yummySlug(i.url)).map(i => i.id);
+  const fresh = decodeItems(ch.items.newValue).filter(i => !i.meta && !i.metaTried && yummySlug(i.url)).map(i => i.id);
   if (fresh.length) {
     mutate(list => { for (const i of list) if (fresh.includes(i.id)) i.metaTried = Date.now(); })
       .then(() => refreshMeta({ ids: fresh, force: true }));
@@ -1183,7 +1301,16 @@ async function handle(msg, sender) {
       return accountStatus();
     }
     case 'diag': if (!canAdmin(await role())) throw new Error(t('Лише для адміна')); return diagnostics();
-    case 'qa': return qaAction(msg.kind);
+    case 'qa': return qaAction(msg.kind, msg);
+    case 'perf': if (!canAdmin(await role())) throw new Error(t('Лише для адміна')); return perfSnapshot();
+    case 'perf-page': {
+      await Perf.record('page:' + msg.name, msg.ms);
+      if (msg.heapMB) await chrome.storage.local.set({ perfPages: { heapMB: msg.heapMB, at: Date.now() } });
+      return {};
+    }
+    case 'perf-users': if ((await role()) !== 'admin') throw new Error(t('Лише для адміна')); return { users: await Sync.rpc('perf_overview') };
+    case 'perf-report': if (!canAdmin(await role())) throw new Error(t('Лише для адміна')); await reportPerf(true); return {};
+    case 'perf-reset': if (!canAdmin(await role())) throw new Error(t('Лише для адміна')); await Perf.reset(); return {};
     // friends
     case 'friends': return Friends.overview();
     case 'friend-add': return Friends.addFriend(msg.code);
@@ -1270,7 +1397,9 @@ async function handle(msg, sender) {
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  handle(msg, sender).then(r => sendResponse(r || {}), e => sendResponse({ error: String(e.message || e) }));
+  const t0 = performance.now();
+  handle(msg, sender).then(r => sendResponse(r || {}), e => sendResponse({ error: String(e.message || e) }))
+    .finally(() => { if (msg?.type && !NO_TIMING.has(msg.type)) Perf.record('msg:' + msg.type, performance.now() - t0); });
   return true;
 });
 

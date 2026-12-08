@@ -137,11 +137,30 @@ function tile(it) {
   return el;
 }
 
+// Tiles are drawn in chunks: the first ones at once, the rest as you scroll near the end
+// (a few thousand tiles in one go made every redraw slow).
+const TILE_CHUNK = 120;
 function tilesHtmlInto(container, list, big = false) {
   const g = document.createElement('div');
   g.className = 'tiles' + (big ? ' big' : '');
-  list.forEach((it, i) => { const el = tile(it); el.style.setProperty('--i', Math.min(i, 24)); g.append(el); });
+  let at = 0;
+  const more = () => {
+    const end = Math.min(list.length, at + TILE_CHUNK);
+    for (; at < end; at++) { const el = tile(list[at]); el.style.setProperty('--i', Math.min(at, 24)); g.append(el); }
+    return at < list.length;
+  };
+  more();
   container.append(g);
+  if (at < list.length) {
+    const s = document.createElement('div');
+    s.className = 'tiles-sentinel';
+    container.append(s);
+    const io = new IntersectionObserver(es => {
+      if (!es.some(e => e.isIntersecting)) return;
+      if (!more()) { io.disconnect(); s.remove(); }
+    }, { rootMargin: '800px' });
+    io.observe(s);
+  }
 }
 
 // ---------- overview ----------
@@ -532,6 +551,8 @@ async function renderSettings(box) {
         <div class="btns"><button class="primary" id="export">${t('Експортувати')}</button></div></div>
       <div class="row"><div><b>${t('Оновлення в один клік')}</b><p id="updFolderText">${t('Підключи папку, у якій лежить розширення, і нові версії встановлюватимуться кнопкою «Оновити».')}</p></div>
         <div class="btns"><button id="updFolder">${t('Підключити папку')}</button></div></div>
+      <div class="row"><div><b>${t('Статистика продуктивності')}</b><p>${t('Раз на добу надсилати адміну цифри про швидкість розширення: час відкриття сторінок, збереження, розмір списку. Без назв тайтлів і посилань.')}</p></div>
+        <label class="switch"><input type="checkbox" id="shareStats" ${state.settings.shareStats !== false ? 'checked' : ''}><span></span></label></div>
       <div class="row"><div><b>${t('Імпорт з YummyAnime')}</b><p>${t('Перенеси свої списки з профілю YummyAnime: файл JSON з експорту списку. Перед імпортом обереш, що дивишся зараз.')}</p></div>
         <div class="btns"><button id="ymImport">${t('Обрати файл')}</button></div></div>
       <input type="file" id="ymFile" accept="application/json,.json" hidden>
@@ -579,6 +600,8 @@ const QA_TOOLS = [
   ['finished', t('Серіал завершено'), t('Сповіщення, що тайтл вийшов повністю.')],
   ['rate', t('Запит оцінки'), t('Переводить тайтл у «Досмотрено», щоб з’явилась картка оцінки.')],
   ['seed', t('Тестовий набір'), t('Додає 7 справжніх тайтлів з YummyAnime у різні списки.')],
+  ['stress', t('Стрес-тест: 1000 тайтлів'), t('Додає 1000 тестових тайтлів і заміряє, скільки триває збереження й читання списку.')],
+  ['stress-clear', t('Прибрати стрес-тайтли'), t('Видаляє лише тайтли, додані стрес-тестом.')],
   ['clear-notes', t('Очистити сповіщення'), t('Прибирає всі сповіщення з дзвіночка.')],
   ['wipe', t('Очистити список QA'), t('Видаляє всі тайтли цього акаунта.')]
 ];
@@ -628,6 +651,8 @@ async function renderAdmin(box) {
       <div class="btns"><button id="syncNow">${t('Синхронізувати')}</button><button id="refresh">${t('Оновити дані з YummyAnime')}</button></div>
     </section>
 
+    <section class="card" id="perfCard">${loaderHtml(t('Завантажую…'))}</section>
+
     ${acct.role === 'admin' ? `<section class="card"><h2>${t('Користувачі')}</h2><p class="lead">${t('Адмін керує всім, QA тестує на власному списку, користувач бачить лише базові налаштування. Свою роль змінити не можна.')}</p><div id="users" class="users muted">${loaderHtml(t('Завантажую…'))}</div></section>` : ''}
 
 
@@ -661,6 +686,56 @@ async function renderAdmin(box) {
 
     </div>
   </div>`;
+}
+
+// ---------- performance (admin panel) ----------
+
+const PERF_ROWS = [
+  ['page:dashboard', () => t('Відкриття дашборду')], ['page:dashboard-render', () => t('Перемальовка дашборду')],
+  ['page:popup', () => t('Відкриття попапа')], ['mutate', () => t('Збереження списку')],
+  ['sync', () => t('Синхронізація')], ['meta', () => t('Оновлення даних з YummyAnime')]
+];
+// p95 above these (ms) is highlighted
+const SLOW = { 'page:dashboard': 1500, 'page:dashboard-render': 800, 'page:popup': 800, mutate: 300 };
+const ms = v => v == null ? '—' : v >= 1000 ? `${(v / 1000).toFixed(1)} s` : `${Math.round(v)} ms`;
+
+function perfTable(metrics) {
+  // network or bulk actions are slow by nature: leave them out of "slowest actions"
+  const LONG = /^msg:(sync-now|qa|publish|import|import-yummy|sign-|perf-|refresh-meta|friend|list-|recommend|rec-|admin-|update-check|search|backup-)/;
+  const msgs = Object.entries(metrics).filter(([k]) => k.startsWith('msg:') && !LONG.test(k)).sort((a, b) => b[1].p95 - a[1].p95).slice(0, 5)
+    .map(([k]) => [k, () => t('Дія «{a}»', { a: k.slice(4) })]);
+  const rows = [...PERF_ROWS, ...msgs].filter(([k]) => metrics[k]);
+  if (!rows.length) return `<p class="lead">${t('Ще немає замірів. Попрацюй з розширенням кілька хвилин.')}</p>`;
+  return `<table class="perf"><thead><tr><th>${t('Що')}</th><th>${t('разів')}</th><th>${t('типово')}</th><th>95%</th><th>${t('макс.')}</th></tr></thead><tbody>
+    ${rows.map(([k, label]) => { const m = metrics[k]; return `<tr><td>${esc(label())}</td><td>${m.n}</td><td>${ms(m.p50)}</td><td class="${SLOW[k] && m.p95 > SLOW[k] ? 'slow' : ''}">${ms(m.p95)}</td><td>${ms(m.max)}</td></tr>`; }).join('')}
+  </tbody></table>`;
+}
+
+async function loadPerf() {
+  const card = $('perfCard');
+  if (!card) return;
+  let snap, users = null;
+  try {
+    snap = await send({ type: 'perf' });
+    if (acct.role === 'admin') users = (await send({ type: 'perf-users' }).catch(() => null))?.users || null;
+  } catch (x) { card.innerHTML = `<h2>${t('Продуктивність')}</h2><p class="auth-error">${esc(x.message)}</p>`; return; }
+  const e = snap.env || {};
+  const when = ts => ts ? ago(new Date(ts).getTime()) : '—';
+  card.innerHTML = `
+      <h2>${t('Продуктивність')}</h2>
+      <p class="lead">${t('Заміри цього браузера. Розширення не тримає вкладки відкритими: тайтл у списку — це кілька кілобайт, а одна відкрита вкладка YummyAnime з плеєром займає десятки–сотні мегабайт (точно видно в диспетчері завдань Chrome, Shift+Esc).')}</p>
+      <div class="diag">
+        ${kv(t('Тайтлів'), e.items ?? '—')}${kv(t('Список у пам’яті'), `${e.itemsKB ?? '—'} KB`)}${kv(t('Усе сховище'), `${e.storageKB ?? '—'} KB`)}
+        ${kv(t('Резервні копії'), `${e.backups ?? 0} / ${e.backupsKB ?? 0} KB`)}${kv(t('Пам’ять дашборду'), e.heapMB ? `${e.heapMB} MB` : '—')}${kv('Chrome', esc(e.chrome || '—'))}
+      </div>
+      ${perfTable(snap.metrics || {})}
+      <div class="btns"><button id="perfReport">${t('Надіслати звіт зараз')}</button><button class="quiet" id="perfReset">${t('Скинути заміри')}</button></div>
+      ${users ? `<h3>${t('У користувачів')}</h3>${users.length ? `<div class="users"><table class="perf"><thead><tr>
+          <th>${t('Хто')}</th><th>${t('Версія')}</th><th>${t('Тайтлів')}</th><th>${t('Сховище')}</th><th>${t('Дашборд')}</th><th>${t('Попап')}</th><th>${t('Збереження 95%')}</th><th>${t('Звіт')}</th></tr></thead><tbody>
+          ${users.map(u => { const m = u.data?.metrics || {}, v = u.data?.env || {}; return `<tr><td>${esc(u.name || u.email || '')}</td><td>${esc(u.version || '')}</td><td>${v.items ?? '—'}</td><td>${v.storageKB ?? '—'} KB</td>
+            <td class="${m['page:dashboard']?.p50 > 1500 ? 'slow' : ''}">${ms(m['page:dashboard']?.p50)}</td><td class="${m['page:popup']?.p50 > 800 ? 'slow' : ''}">${ms(m['page:popup']?.p50)}</td>
+            <td class="${m.mutate?.p95 > 300 ? 'slow' : ''}">${ms(m.mutate?.p95)}</td><td>${esc(when(u.reported_at))}</td></tr>`; }).join('')}
+        </tbody></table></div>` : `<p class="lead">${t('Ще ніхто не надіслав звіт. Звіти приходять раз на добу від тих, хто ввійшов в акаунт.')}</p>`}` : ''}`;
 }
 
 // ---------- one-click update folder ----------
@@ -835,6 +910,11 @@ async function onSettingsClick(e) {
     return render(true);
   }
   if (b.dataset.qa) return qaClick(b);
+  if (b.id === 'perfReport') {
+    try { await send({ type: 'perf-report' }); toast(t('Звіт надіслано')); } catch (x) { toast(t('Не вдалося:') + ' ' + x.message); }
+    return loadPerf();
+  }
+  if (b.id === 'perfReset') { await send({ type: 'perf-reset' }); toast(t('Заміри скинуто')); return loadPerf(); }
   if (b.id === 'updFolder') {
     try { await Updater.connectFolder(); toast(t('Папку підключено. Тепер оновлення ставляться кнопкою «Оновити».')); }
     catch (x) { if (x.name !== 'AbortError') toast(t('Не вдалося:') + ' ' + x.message); }
@@ -894,11 +974,25 @@ async function qaClick(b) {
   }
   b.disabled = true;
   try {
-    const r = await send({ type: 'qa', kind });
+    if (kind === 'stress') b.querySelector('b').textContent = t('Заміряю…');
+    const r = await send({ type: 'qa', kind, n: 1000 });
+    if (kind === 'stress') {
+      // also time a full dashboard render with the bigger list
+      const t0 = performance.now();
+      state = await getState(); splitAdult();
+      const tmp = document.createElement('div');
+      tilesHtmlInto(tmp, live().slice(0, 2000));
+      const renderMs = Math.round(performance.now() - t0);
+      toast(t('Стрес-тест: {n} тайтлів, {kb} KB. Додати 1000: {add} ms, зберегти одну зміну: {upd} ms, прочитати: {read} ms, намалювати плитки: {render} ms',
+        { n: r.items, kb: r.itemsKB, add: r.add, upd: r.updateAvg, read: r.read, render: renderMs }));
+      send({ type: 'perf-page', name: 'stress-render', ms: renderMs }).catch(() => {});
+      b.disabled = false;
+      return render(true);
+    }
     const done = {
       flash: t('Дивись на іконку розширення'), bell: t('Дивись на іконку розширення'), add: t('Додано:'),
       seed: t('Додано тестовий набір'), wipe: t('Список QA очищено'), 'clear-notes': t('Сповіщення очищено'),
-      rate: t('Картка оцінки чекає в попапі:')
+      rate: t('Картка оцінки чекає в попапі:'), 'stress-clear': t('Стрес-тайтли прибрано')
     };
     toast(`${done[kind] || t('Сповіщення створено:')}${r.title ? ' ' + r.title : ''}`);
   } catch (x) { toast(t('Не вдалося:') + ' ' + x.message); }
@@ -932,6 +1026,7 @@ $('content').addEventListener('change', async e => {
     return;
   }
   if (el.id === 'motion') await send({ type: 'settings', settings: { motion: el.checked } });
+  if (el.id === 'shareStats') await send({ type: 'settings', settings: { shareStats: el.checked } });
   if (el.id === 'notifyAdds') await send({ type: 'settings', settings: { notifyAdds: el.checked } });
   if (el.id === 'adultOn') {
     await send({ type: 'settings', settings: { adult: el.checked } });
@@ -964,6 +1059,17 @@ $('content').addEventListener('change', async e => {
 let firstPaint = true;
 
 async function render(force) {
+  const t0 = performance.now(), first = firstPaint;
+  try { await renderInner(force); }
+  finally {
+    // timings for the admin panel's Performance card (numbers only)
+    if (first) send({ type: 'perf-page', name: 'dashboard', ms: performance.now(), heapMB: heapMB() }).catch(() => {});
+    else send({ type: 'perf-page', name: 'dashboard-render', ms: performance.now() - t0 }).catch(() => {});
+  }
+}
+const heapMB = () => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576 * 10) / 10 : 0;
+
+async function renderInner(force) {
   state = await getState();
   splitAdult();
   if (view === 'adult' && !state.settings.adult) view = 'all';
@@ -998,7 +1104,7 @@ async function render(force) {
     $('authForm')?.addEventListener('submit', onAuthSubmit);
     paintUpdFolder();
   }
-  else if (view === 'admin') { await renderAdmin(box); loadUsers(); }
+  else if (view === 'admin') { await renderAdmin(box); loadUsers(); loadPerf(); }
   else if (view === 'friends') {
     if (!acct.signedIn) { box.innerHTML = `<div class="empty">${t('Друзі доступні після входу в акаунт.')}</div>`; return; }
     await renderFriends(box, (h, sub) => { $('h1').textContent = h; $('sub').textContent = sub; });

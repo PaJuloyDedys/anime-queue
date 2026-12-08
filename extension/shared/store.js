@@ -5,6 +5,7 @@ export const DEFAULT_SETTINGS = {
   staleDays: 14,   // days without activity before a "watching" title counts as stale
   customSites: [], // extra anime site domains on top of the built-in pool
   adultSites: [],  // custom domains marked 18+
+  shareStats: true, // daily performance report to the admin (numbers only)
   notifyAdds: true, // system notification when a closed tab's title is added
   adult: false,    // 18+ section: adult titles leave the normal lists and get their own tab
   theme: 'auto',    // auto | classic | yummy | violet
@@ -25,8 +26,13 @@ export const STATUSES = {
 
 export const DELETED = t('Видалені');
 
+// `items` is stored as one JSON string (2.8): chrome.storage writes a string several times faster
+// than the same data as an object array. Older installs still have an array; both are read.
+export const decodeItems = v => typeof v === 'string' ? JSON.parse(v) : (Array.isArray(v) ? v : []);
+
 export async function getState() {
-  const { items = [], settings = {}, progress = {} } = await chrome.storage.local.get(['items', 'settings', 'progress']);
+  const { items: raw, settings = {}, progress = {} } = await chrome.storage.local.get(['items', 'settings', 'progress']);
+  const items = decodeItems(raw);
   for (const it of items) migrate(it);
   return { items, progress, settings: { ...DEFAULT_SETTINGS, ...settings } };
 }

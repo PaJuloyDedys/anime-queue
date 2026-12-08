@@ -404,3 +404,11 @@ button.link:hover { text-decoration: underline; }
 @media (hover: none) { .tile .qmove { display: none; } }
 @media (prefers-reduced-motion: no-preference) { .tile .qmove { transition: opacity .15s, transform .15s; } }
 :root[data-motion="off"] .tile .qmove { transition: none; }
+
+/* performance */
+table.perf { width: 100%; border-collapse: collapse; font-size: 13px; margin: 4px 0 12px; font-variant-numeric: tabular-nums; }
+table.perf th { text-align: left; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+table.perf td { padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.perf td:first-child { white-space: normal; }
+#perfCard .users { overflow-x: auto; }
+table.perf td.slow { color: var(--danger, #d33); font-weight: 600; }
