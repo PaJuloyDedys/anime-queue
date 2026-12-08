@@ -54,6 +54,7 @@ function play(v) {
 addEventListener('message', e => {
   if (!frame || e.source !== frame.contentWindow) return;
   const d = e.data, s = typeof d === 'string' ? d : JSON.stringify(d);
+  if (/"title":"(mousemove|click|progress)"|^flow_/.test(s)) return;           // UI noise from the player
   if (/time_update/.test(s) && Date.now() - (log.lastTime || 0) < 5000) return;   // keep the log readable
   if (/time_update/.test(s)) log.lastTime = Date.now();
   $('pEvents').textContent = 'є ✓'; $('pEvents').className = 'ok';
