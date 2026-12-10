@@ -27,6 +27,7 @@
 <div class="wgrid">
   <section class="wplayer">
     <div class="glow" id="glow" aria-hidden="true"></div>
+    <div class="screen" id="screen">
     <div class="rtoasts" id="rtoasts" aria-live="polite"></div>
     <div class="roomwait" id="roomWait" hidden><span id="roomWaitText"></span><button id="roomStart" class="primary" hidden>Почати без них</button></div>
     <div class="stage" id="stage"><div class="msg">…</div></div>
@@ -37,11 +38,13 @@
         <button id="nextNow" class="primary">Зараз</button><button id="nextCancel">Скасувати</button>
       </div>
     </div>
+    </div>
     <div class="wctl">
       <button id="prevEp" class="quiet chev" aria-label="Попередня серія"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg></button>
       <div class="eplab"><b id="epLabel"></b><span id="epDub" class="muted"></span></div>
       <button id="nextEp" class="quiet chev" aria-label="Наступна серія"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button>
       <span class="grow"></span>
+      <button id="fullBtn" class="quiet chev" aria-label="На весь екран" title="На весь екран (F)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg></button>
       <button id="markEp" aria-pressed="false"><svg class="chk" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.6l3.2 3.1L13 4.6"/></svg><span id="markText"></span></button>
     </div>
     <p id="hint" class="hint" hidden></p>

@@ -11,7 +11,7 @@ export default {
  "Повернути в «В планах»": "Back to “Planned”",
  "Повернуто в «Дивлюсь»": "Moved back to “Watching”",
  "Перенесено в «В планах»": "Moved to “Planned”",
- "Скасувати": "Undo",
+ "Скасувати": "Cancel",
  "відкрито": "open",
  "усе переглянуто": "all caught up",
  ", нова": ", next",
@@ -266,7 +266,7 @@ export default {
  "Список сайтів збережено": "Site list saved",
  "Імпортовано:": "Imported:",
  "Не вдалося прочитати файл:": "Couldn’t read the file:",
- "Зараз": "Season:",
+ "Зараз": "Now",
  "У «Дивлюсь»": "In “Watching”:",
  "тайтл(ів).": "title(s).",
  "Не бачу жодного посилання, що починається з http": "No links starting with http found",
@@ -825,5 +825,9 @@ export default {
  "👥 Разом": "👥 Together",
  "Сповіщення про запрошення": "Invite notifications",
  "Коли друг кличе дивитися разом, Windows показує сповіщення з кнопкою «Приєднатися». Запрошення також лишається в дзвіночку.": "When a friend invites you to watch together, Windows shows a notification with a Join button. The invite also stays in the bell.",
- "Відкрити картку": "Open the card"
+ "Відкрити картку": "Open the card",
+ "Скасувати дію": "Undo",
+ "Зараз пора року:": "Season:",
+ "На весь екран": "Full screen",
+ "На весь екран (F)": "Full screen (F)"
 };

@@ -32,8 +32,9 @@ const playerOf = v => PLAYERS.find(p => p.test.test(v.data.player) || p.test.tes
 let item = null;            // hello snapshot: { id, tracked, watched, dub, total }
 let videos = [], list = [], dubKey = '', current = null, frame = null, anime = null, titleName = '';
 let time = 0, duration = 0, markedEp = null, nextTimer = 0, endingFired = false;
-let shownSeen = null, shownEp = null, season = null;   // season: falling particles, paused in theater mode
-let playing = false, started = false, tick = null;   // local player state for watching together   // what renderEps drew last: newly seen/current buttons animate
+let shownSeen = null, shownEp = null;   // what renderEps drew last: newly seen/current buttons animate
+let season = null;                      // falling particles, paused in theater mode
+let playing = false, started = false, tick = null;   // local player state (watching together, keys)
 
 // Restart a one-shot CSS animation class on an element.
 function flash(el, cls) { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
@@ -174,9 +175,12 @@ function play(v, fromRoom = false) {
   current = v; time = 0; duration = 0; markedEp = null; endingFired = false;
   playing = false; started = false; tick = null;
   cancelNext(); $('skipOp').hidden = true;
+  // If the viewer was in the player (clicked it, used its keys), give the new player the focus back:
+  // otherwise F/space land on this page and seem to do nothing.
+  const hadFocus = !!frame && document.activeElement === frame;
   $('stage').innerHTML = `<iframe src="${abs(v.iframe_url)}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin"></iframe>`;
   frame = $('stage').querySelector('iframe');
-  frame.addEventListener('load', () => frame?.classList.add('ready'), { once: true });
+  frame.addEventListener('load', () => { frame?.classList.add('ready'); if (hadFocus) frame?.focus(); }, { once: true });
   history.replaceState(null, '', pageUrl(T.code()));
   renderEps();
   call({ type: 'progress', episode: epNum(v), total: totalEpisodes() });
@@ -299,9 +303,27 @@ function setTheater(on) {
   try { localStorage.setItem('aq-theater', on ? '1' : ''); } catch {}
 }
 $('theater').onclick = () => setTheater(!document.body.classList.contains('theater'));
+// Our own fullscreen wraps the player AND our overlays (skip opening, next episode, room notes),
+// so it survives switching to the next episode; the player's own fullscreen ends when its frame is replaced.
+function toggleFull() {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else $('screen').requestFullscreen().catch(() => {});
+}
+$('fullBtn').onclick = toggleFull;
+document.addEventListener('fullscreenchange', () => {
+  $('fullBtn').setAttribute('aria-pressed', String(document.fullscreenElement === $('screen')));
+});
+$('screen').addEventListener('dblclick', e => { if (!e.target.closest('button')) toggleFull(); });
+
+// Keys while the focus is on this page (inside the player its own keys work).
 addEventListener('keydown', e => {
-  if (e.target.closest('input, select, textarea')) return;
-  if (/^[tTеЕ]$/.test(e.key)) setTheater(!document.body.classList.contains('theater'));
+  if (e.target.closest('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 't' || k === 'е') setTheater(!document.body.classList.contains('theater'));
+  else if (k === 'f' || k === 'а') { e.preventDefault(); toggleFull(); }
+  else if (!current || !playerOf(current)) return;
+  else if ((k === ' ' && !e.target.closest('button')) || k === 'k' || k === 'л') { e.preventDefault(); command(playing ? 'pause' : 'play'); }
+  else if (k === 'arrowleft' || k === 'arrowright') { e.preventDefault(); command('seek', Math.max(0, time + (k === 'arrowleft' ? -10 : 10))); }
 });
 try { if (localStorage.getItem('aq-theater')) setTheater(true); } catch {}
 

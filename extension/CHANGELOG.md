@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.1.4 - 2026-12-11
+- Fix: after the next episode started by itself, full screen seemed broken. The new player is a new frame, so the focus stayed on the page and F/space reached nothing, and the player's own full screen always ended with the old frame. Now the new player gets the focus back if the viewer was in the old one.
+- Tsuzuki's own full screen (button under the player, F, or double-click around the player): it wraps the player together with Skip opening, the next-episode card and room notes, so it stays on through auto-next.
+- Keys on the watch page when the focus isn't in the player (Kodik/Aksor): space or K play/pause, ←/→ seek 10 s.
+- Fix (English): the next-episode card said "Season:" and "Undo" instead of "Now" and "Cancel", and dialogs' Cancel read "Undo".
+
 ## 3.1.3 - 2026-12-09
 - Find cards: the actions always stack the same way (▶ Watch, then the list slot) at a fixed size; a title in the lists shows "✓ <list>" as a button that opens its card in the drawer (it was a small tag that sometimes sat beside Watch, sometimes below); deleted titles count as not in the lists ("+ Plans" brings them back) instead of showing the raw status "deleted".
 - Release notes for 3.1.3 sum up everything since 3.0.0 (the first big update for most installs).

@@ -39,7 +39,7 @@ function toast(text, undo) {
   el.innerHTML = `<span>${esc(text)}</span>`;
   if (undo) {
     const b = document.createElement('button');
-    b.textContent = t('Скасувати');
+    b.textContent = t('Скасувати дію');
     b.onclick = async () => { await undo(); el.remove(); };
     el.append(b);
   }

@@ -16,8 +16,13 @@ body { margin: 0; background: var(--paper); color: var(--ink); }
 .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .stage .msg { position: absolute; inset: 0; display: grid; place-items: center; color: #ddd; text-align: center; padding: 24px; line-height: 1.5; }
 .stage .msg a { color: #fff; }
-.overlays { position: relative; height: 0; }
+.screen { position: relative; }
+.overlays { position: absolute; left: 0; right: 0; bottom: 0; height: 0; }
 .skip, .nextcard { position: absolute; right: 18px; bottom: 74px; z-index: 5; }
+/* our fullscreen: the player fills the screen, our overlays stay on top */
+.screen:fullscreen { background: #000; display: flex; flex-direction: column; }
+.screen:fullscreen .stage { flex: 1; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; animation: none; }
+#fullBtn[aria-pressed="true"] { color: var(--accent); }
 .skip { height: 40px; padding: 0 16px; border-radius: 10px; border: 0; background: rgba(20, 20, 24, .86); color: #fff; font-weight: 650; box-shadow: 0 6px 20px rgba(0,0,0,.35); cursor: pointer; }
 .skip:hover { background: var(--accent); color: var(--accent-ink); }
 .nextcard { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; border-radius: 12px; background: rgba(20, 20, 24, .9); color: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.35); }

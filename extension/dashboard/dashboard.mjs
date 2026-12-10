@@ -92,7 +92,7 @@ function toast(text, undo) {
   el.innerHTML = `<span>${esc(text)}</span>`;
   if (undo) {
     const b = document.createElement('button');
-    b.textContent = t('Скасувати');
+    b.textContent = t('Скасувати дію');
     b.onclick = async () => { await undo(); el.remove(); };
     el.append(b);
   }
@@ -659,7 +659,7 @@ async function renderInner(force) {
   const label = Object.fromEntries(VIEWS)[view] || '';
   $('h1').textContent = label;
   $('sub').textContent = view === 'home'
-    ? `${greeting(holidayOf(state.settings)) || `${t('Зараз')} ${SEASON_NAMES[seasonOf()]}.`}${live().filter(i => i.status === 'watching').length ? ` ${t('У «Дивлюсь»')} ${live().filter(i => i.status === 'watching').length} ${t('тайтл(ів).')}` : ''}`
+    ? `${greeting(holidayOf(state.settings)) || `${t('Зараз пора року:')} ${SEASON_NAMES[seasonOf()]}.`}${live().filter(i => i.status === 'watching').length ? ` ${t('У «Дивлюсь»')} ${live().filter(i => i.status === 'watching').length} ${t('тайтл(ів).')}` : ''}`
     : SUBS[view] || '';
   $('ctrl').hidden = ['home', 'find', 'schedule', 'settings', 'admin', 'friends'].includes(view);
   const box = $('content');
