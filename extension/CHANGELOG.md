@@ -2,7 +2,7 @@
 
 ## 3.1.4 - 2026-12-11
 - Fix: after the next episode started by itself, full screen seemed broken. The new player is a new frame, so the focus stayed on the page and F/space reached nothing, and the player's own full screen always ended with the old frame. Now the new player gets the focus back if the viewer was in the old one.
-- Tsuzuki's own full screen (button under the player, F, or double-click around the player): it wraps the player together with Skip opening, the next-episode card and room notes, so it stays on through auto-next.
+- Tsuzuki's own full screen (button under the player or F): it wraps the player together with Skip opening, the next-episode card and room notes, so it stays on through auto-next.
 - Keys on the watch page when the focus isn't in the player (Kodik/Aksor): space or K play/pause, ←/→ seek 10 s.
 - Fix (English): the next-episode card said "Season:" and "Undo" instead of "Now" and "Cancel", and dialogs' Cancel read "Undo".
 
