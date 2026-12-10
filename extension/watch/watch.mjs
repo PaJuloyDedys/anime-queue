@@ -165,8 +165,18 @@ $('status').onchange = async () => {
 
 const totalEpisodes = () => item?.total || (list.length ? epNum(list.at(-1)) : 0);
 
+// The player's own full screen must end before its frame is removed: Chrome can leave the next
+// player's full-screen request hanging forever (its button toggles, nothing happens).
 function play(v, fromRoom = false) {
   if (!v) return;
+  if (frame && document.fullscreenElement === frame) {
+    let done = false;
+    const go = () => { if (done) return; done = true; clearTimeout(t0); document.removeEventListener('fullscreenchange', go); play(v, fromRoom); };
+    const t0 = setTimeout(go, 600);
+    document.addEventListener('fullscreenchange', go);
+    document.exitFullscreen().catch(go);
+    return;
+  }
   if (!fromRoom && T.inRoom() && current && (v.number !== current.number || keyOf(v) !== keyOf(current))) {
     if (!playerOf(v)) return toast(t('Спільний перегляд працює з озвучками Kodik і Aksor: обери одну з них.'));
     const [player, dubbing] = keyOf(v).split('|');
@@ -303,24 +313,11 @@ function setTheater(on) {
   try { localStorage.setItem('aq-theater', on ? '1' : ''); } catch {}
 }
 $('theater').onclick = () => setTheater(!document.body.classList.contains('theater'));
-// Our own fullscreen wraps the player AND our overlays (skip opening, next episode, room notes),
-// so it survives switching to the next episode; the player's own fullscreen ends when its frame is replaced.
-function toggleFull() {
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  else $('screen').requestFullscreen().catch(() => {});
-}
-$('fullBtn').onclick = toggleFull;
-document.addEventListener('fullscreenchange', () => {
-  $('fullBtn').setAttribute('aria-pressed', String(document.fullscreenElement === $('screen')));
-});
-$('screen').addEventListener('dblclick', e => { if (!e.target.closest('button')) toggleFull(); });
-
 // Keys while the focus is on this page (inside the player its own keys work).
 addEventListener('keydown', e => {
   if (e.target.closest('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === 't' || k === 'е') setTheater(!document.body.classList.contains('theater'));
-  else if (k === 'f' || k === 'а') { e.preventDefault(); toggleFull(); }
   else if (!current || !playerOf(current)) return;
   else if ((k === ' ' && !e.target.closest('button')) || k === 'k' || k === 'л') { e.preventDefault(); command(playing ? 'pause' : 'play'); }
   else if (k === 'arrowleft' || k === 'arrowright') { e.preventDefault(); command('seek', Math.max(0, time + (k === 'arrowleft' ? -10 : 10))); }

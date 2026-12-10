@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.1.5 - 2026-12-11
+- Fix: watching in the player's full screen, the switch to the next episode threw you out of full screen and the new player's full-screen button then only toggled its icon. The player's frame was removed while it was in full screen; now the page leaves full screen first and replaces the frame after that.
+- Removed Tsuzuki's own full screen from 3.1.4 (button under the player, F): in Chrome a full screen started by the page leaves the player's own full-screen button hanging (its request never completes until the next episode). Full screen is the player's own again; the focus handoff and the space/arrow keys stay.
+
 ## 3.1.4 - 2026-12-11
 - Fix: after the next episode started by itself, full screen seemed broken. The new player is a new frame, so the focus stayed on the page and F/space reached nothing, and the player's own full screen always ended with the old frame. Now the new player gets the focus back if the viewer was in the old one.
 - Tsuzuki's own full screen (button under the player or F): it wraps the player together with Skip opening, the next-episode card and room notes, so it stays on through auto-next.
