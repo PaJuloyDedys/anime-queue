@@ -453,7 +453,7 @@ grant execute on function public.set_my_name(text), public.my_friend_code(), pub
 revoke execute on function public.set_my_name(text), public.my_friend_code(), public.send_friend_request(text),
   public.respond_friend_request(uuid, boolean), public.remove_friend(uuid), public.list_friends(),
   public.friend_items(uuid), public.create_shared_list(text, uuid[]), public.add_list_member(uuid, uuid),
-  public.my_shared_lists(), public.friend_names() from anon, public;
+  public.my_shared_lists(), public.friend_names(), public.are_friends(uuid, uuid) from anon, public;
 
 -- ======================================================================
 -- Performance reports (2.8)
