@@ -1,5 +1,5 @@
 import { renderUpdate } from '../shared/update-ui.mjs';
-import { getState, normUrl, cleanTitle, touched, isStale, ago, esc, send, stripHtml, progressText, resumeEpisode, newEpisodes, untilText, ICONS } from '../shared/store.mjs';
+import { getState, normUrl, cleanTitle, touched, isStale, ago, esc, send, progressText, resumeEpisode, newEpisodes, untilText, ICONS } from '../shared/store.mjs';
 import { isAnimeUrl, isTitleUrl } from '../shared/sites.mjs';
 import { applyTheme } from '../shared/theme.mjs';
 import { t, plural, setLang, getLang, translateDom } from '../shared/i18n.mjs';
@@ -29,6 +29,9 @@ const asTitleTab = tab => {
 let toastTimer = null;
 
 $('dash').innerHTML = ICONS.grid;
+const line = d => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const BACK = line('M12 4.5L6.5 10l5.5 5.5'), PLUS = line('M10 4.5v11M4.5 10h11'), CLOCK = line('M10 3.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM10 6.5V10l2.5 1.5');
+const SLIDERS = line('M3 6h7M14 6h3M3 14h3M10 14h7M12 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM8 12a2 2 0 1 1 0 4 2 2 0 0 1 0-4z'), EXIT = line('M8 3.5H4.5v13H8M12.5 6.5L16 10l-3.5 3.5M16 10H8');
 
 function toast(text, undo) {
   document.querySelector('.toast')?.remove();
@@ -53,45 +56,51 @@ function posterHtml(it) {
     : `<div class="poster">${esc((it.title || '?')[0].toUpperCase())}</div>`;
 }
 
+// Under the title: what's next on the left, progress on the right.
 function metaHtml(it, settings) {
-  const parts = [];
-  const fresh = it.status !== 'deleted' ? newEpisodes(it) : 0;
-  if (fresh) parts.push(`<span class="tag new">+${fresh} ${plural(fresh, 'newEps')}</span>`);
-  if (it.openTabId) parts.push(`<span class="live">${t('відкрито')}</span>`);
+  const left = [];
   const seen = (it.watched || []).length;
   const caughtUp = it.meta?.status === 'ongoing' && it.meta.aired && seen >= it.meta.aired;
-  if (caughtUp) parts.push(`<span>${t('усе переглянуто')}${it.meta.nextDate ? `${t(', нова')} ${esc(untilText(it.meta.nextDate))}` : ''}</span>`);
-  else if (it.status === 'watching' || seen) parts.push(`<span>${t('далі серія')} ${resumeEpisode(it)}</span>`);
-  if (!caughtUp) parts.push(`<span>${esc(progressText(it))}</span>`);
-  if (it.status === 'deleted') {
-    parts.push(`<span>${t('видалено')} ${esc(ago(it.deletedAt))}</span>`);
-  } else if (!it.openTabId) {
-    if (isStale(it, settings)) parts.push(`<span class="stale">${t('не чіпав')} ${esc(ago(touched(it)).replace(t(' тому'), ''))}</span>`);
-    else parts.push(`<span>${esc(ago(touched(it)))}</span>`);
+  if (it.status === 'deleted') left.push(`<span>${t('видалено')} ${esc(ago(it.deletedAt))}</span>`);
+  else {
+    if (it.openTabId) left.push(`<span class="live">${t('відкрито')}</span>`);
+    if (caughtUp) left.push(`<span>${t('усе переглянуто')}${it.meta.nextDate ? `${t(', нова')} ${esc(untilText(it.meta.nextDate))}` : ''}</span>`);
+    else if (it.status === 'watching' || seen) left.push(`<span>${t('далі серія')} ${resumeEpisode(it)}</span>`);
+    else left.push(`<span>${t('ще не почато')}</span>`);
+    if (isStale(it, settings)) left.push(`<span class="stale">${t('не чіпав')} ${esc(ago(touched(it)).replace(t(' тому'), ''))}</span>`);
   }
-  return parts.join('');
+  return `<span class="l">${left.join('')}</span><span class="r">${it.total || seen ? esc(progressText(it)) : ''}</span>`;
+}
+
+// One bar for any length; without a known total it fades out instead of looking finished.
+function barHtml(it) {
+  const seen = (it.watched || []).length;
+  const pct = it.total ? Math.min(100, seen / it.total * 100) : seen ? 100 : 0;
+  return `<div class="bar${it.total ? '' : ' open-ended'}"><i style="width:${pct.toFixed(1)}%"></i></div>`;
 }
 
 function row(it, settings) {
   const li = document.createElement('li');
   li.tabIndex = 0;
-  li.title = `${t('Відкрити:')} ${it.lastUrl || it.url}`;
+  const when = it.status === 'deleted' ? '' : ago(touched(it));
+  li.title = `${it.title}${when ? ` (${when})` : ''}\n${t('Відкрити:')} ${it.lastUrl || it.url}`;
+  const fresh = it.status !== 'deleted' ? newEpisodes(it) : 0;
   const moves = (MOVES[it.status] || MOVES.watching)
     .map(([to, icon, label]) => `<button class="icon-btn" data-move="${to}" title="${label}" aria-label="${label}">${ICONS[icon]}</button>`).join('');
   li.innerHTML = `
     ${posterHtml(it)}
     <div class="info">
-      <div class="title">${it.fav ? `<span class="fav" title="${t('Улюблене')}">♥</span> ` : ''}${esc(it.title)}</div>
-      ${stripHtml(it)}
+      <div class="top"><div class="title">${it.fav ? `<span class="fav" title="${t('Улюблене')}">♥</span> ` : ''}${esc(it.title)}</div>${fresh ? `<span class="tag new">+${fresh} ${plural(fresh, 'newEps')}</span>` : ''}</div>
+      ${barHtml(it)}
       <div class="meta">${metaHtml(it, settings)}</div>
     </div>
-    <div class="acts">${moves}${it.status === 'deleted' ? '' : `<button class="icon-btn danger" data-del title="${t('Видалити (піде у «Видалені»)')}" aria-label="${t('Видалити')}">${ICONS.x}</button>`}</div>`;
+    <div class="acts">${it.status === 'watching' ? `<button class="icon-btn" data-open title="${t('Продовжити перегляд')}" aria-label="${t('Продовжити перегляд')}">${ICONS.play}</button>` : ''}${moves}${it.status === 'deleted' ? '' : `<button class="icon-btn danger" data-del title="${t('Видалити (піде у «Видалені»)')}" aria-label="${t('Видалити')}">${ICONS.x}</button>`}</div>`;
 
   const open = async () => { await send({ type: 'open', id: it.id }); window.close(); };
   li.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === li) open(); });
   li.addEventListener('click', async e => {
     const btn = e.target.closest('button');
-    if (!btn) return open();
+    if (!btn || 'open' in btn.dataset) return open();
     e.stopPropagation();
     if (btn.dataset.move) {
       const from = it.status;
@@ -117,84 +126,93 @@ let acctOpen = false;
 let acct = { signedIn: false };
 let forceOut = false;
 
-const titlesWord = n => plural(n, 'titles');
-
-function renderSummary(items) {
-  const live = items.filter(i => i.status !== 'deleted');
-  const watching = live.filter(i => i.status === 'watching').length;
-  let sync;
-  if (!acct.signedIn) sync = `<span class="sync" title="${t('Список зберігається лише в цьому браузері. Увійди, щоб він синхронізувався.')}">${t('без акаунта')}</span>`;
-  else if (acct.lastError) sync = `<span class="sync err" title="${esc(acct.lastError)}">${t('помилка синхронізації')}</span>`;
-  else sync = `<span class="sync ok">${acct.busy ? t('синхронізую…') : acct.lastSyncAt ? t('синхронізовано ') + esc(ago(acct.lastSyncAt)) : t('ще не синхронізовано')}</span>`;
-  $('summary').innerHTML = `<span>${t('Дивлюсь')} <b>${watching}</b> ${titlesWord(watching)}${t(', усього')} <b>${live.length}</b></span>${sync}`;
-}
+const roleName = r => r === 'admin' ? t('Адмін') : r === 'qa' ? 'QA' : t('Користувач');
+const syncState = () => acct.lastError ? 'err' : acct.busy || !acct.lastSyncAt ? 'busy' : '';
+const syncText = () => acct.lastError ? t('помилка синхронізації') : acct.busy ? t('синхронізую…') : acct.lastSyncAt ? t('синхронізовано ') + ago(acct.lastSyncAt) : t('ще не синхронізовано');
 
 function renderMe() {
   const me = $('me');
   if (acct.signedIn) {
-    me.className = 'me';
-    me.innerHTML = `<span class="av">${esc((acct.email || '?')[0])}</span><span>${esc(acct.email)}</span>`;
-    me.title = t('Акаунт');
+    me.className = 'icon-btn me';
+    me.innerHTML = `<span class="av">${esc((acct.email || '?')[0])}</span><span class="dot ${syncState()}"></span>`;
+    me.title = `${acct.email}, ${syncText()}`;
+    me.setAttribute('aria-label', `${t('Акаунт')}: ${me.title}`);
   } else {
-    me.className = 'me out';
+    me.className = 'icon-btn me out';
     me.textContent = t('Увійти');
     me.title = t('Увійти або створити акаунт');
+    me.removeAttribute('aria-label');
   }
   me.setAttribute('aria-expanded', String(acctOpen));
 }
 
+function closeAcct() {
+  acctOpen = false; forceOut = false;
+  renderMe(); renderAcct();
+}
+
 function renderAcct() {
   const box = $('acct');
-  box.hidden = !acctOpen;
-  if (!acctOpen) return;
+  box.hidden = $('veil').hidden = !acctOpen;
+  if (!acctOpen) { box.innerHTML = ''; delete box.dataset.mode; return; }
   if (!acct.signedIn) {
-    const n = acct.localCount || 0;
+    if (box.dataset.mode === 'form') return;   // a background refresh must not wipe what is being typed
+    box.dataset.mode = 'form';
+    box.className = 'acct form';
     box.innerHTML = `
-      <h3>${t('Вхід в акаунт')}</h3>
-      <p>${t('Тайтли акаунта підтягнуться з бази й синхронізуватимуться між пристроями.')}</p>
-      <form id="authForm" style="display:grid;gap:8px">
-        <input type="email" id="email" placeholder="${t('Пошта')}" autocomplete="email" required>
-        <input type="password" id="pass" placeholder="${t('Пароль, від 6 символів')}" autocomplete="current-password" minlength="6" required>
+      <h3>${t('Твої списки на всіх пристроях')}</h3>
+      <small>${t('Увійди, і тайтли синхронізуватимуться самі.')}</small>
+      <form id="authForm">
+        <label class="f">${t('Пошта')}<input type="email" id="email" autocomplete="email" required></label>
+        <label class="f">${t('Пароль')}<input type="password" id="pass" placeholder="${t('Щонайменше 6 символів')}" autocomplete="current-password" minlength="6" required></label>
         <label class="remember"><input type="checkbox" id="remember" checked> ${t('Запам’ятати на цьому пристрої')}</label>
         <div class="err" id="authErr" role="alert"></div>
-        <div class="row"><button class="primary" type="submit" data-k="sign-in">${t('Увійти')}</button><button type="submit" data-k="sign-up">${t('Створити акаунт')}</button></div>
+        <button class="primary" type="submit" data-k="sign-in">${t('Увійти')}</button>
+        <button class="link" type="submit" data-k="sign-up">${t('Створити акаунт')}</button>
       </form>
       <div id="otherAccts"></div>`;
     $('authForm').addEventListener('submit', onAuth);
     paintOtherAccounts();
     $('email').focus();
-  } else {
-    box.innerHTML = `
-      <div class="who"><b>${esc(acct.email)}</b><span class="tag ${acct.role === 'user' ? 'plain' : 'soft'}">${acct.role === 'admin' ? t('Адмін') : acct.role === 'qa' ? 'QA' : t('Користувач')}</span></div>
-      <p>${acct.lastSyncAt ? t('Остання синхронізація ') + esc(ago(acct.lastSyncAt)) + '.' : t('Ще не синхронізовано.')} ${t('Після виходу список у цьому браузері очиститься, а тайтли залишаться в акаунті.')}</p>
-      <div class="err" id="outErr" role="alert">${forceOut ? t('Не вдалося синхронізувати. Якщо вийти зараз, останні зміни залишаться лише в резервній копії цього браузера.') : ''}</div>
-      <div class="row"><button id="syncBtn">${acct.busy ? t('Синхронізую…') : t('Синхронізувати')}</button><button id="outBtn" class="${forceOut ? 'danger-text' : ''}">${forceOut ? t('Вийти все одно') : t('Вийти')}</button></div>
-      <button class="link" id="addAcct">${t('Увійти в інший акаунт')}</button>
-      <div id="otherAccts"></div>`;
-    $('addAcct').onclick = async () => {
-      const r = await send({ type: 'park-account' }).catch(e => ({ error: e.message }));
-      if (r.needsForce || r.error) return toast(t('Не вдалося синхронізувати:') + ' ' + (r.syncError || r.error));
-      refreshAcct();
-    };
-    paintOtherAccounts();
-    $('syncBtn').onclick = async () => {
-      $('syncBtn').textContent = t('Синхронізую…');
-      try { const r = await send({ type: 'sync-now' }); toast(`${t('Синхронізовано: відправлено')} ${r.pushed ?? 0}${t(', отримано')} ${r.pulled ?? 0}`); }
-      catch (e) { toast(t('Не вдалося:') + ' ' + e.message); }
-      refreshAcct();
-    };
-    $('outBtn').onclick = async () => {
-      $('outBtn').disabled = true;
-      $('outBtn').textContent = t('Виходжу…');
-      try {
-        const r = await send({ type: 'sign-out', force: forceOut });
-        if (r.needsForce) { forceOut = true; return refreshAcct(); }
-        forceOut = false; acctOpen = false;
-        toast(t('Ти вийшов. Тайтли залишились в акаунті.'));
-      } catch (e) { toast(t('Не вдалося:') + ' ' + e.message); }
-      refreshAcct();
-    };
+    return;
   }
+  box.dataset.mode = 'menu';
+  box.className = 'acct';
+  box.innerHTML = `
+    <div class="who"><span class="av">${esc((acct.email || '?')[0])}</span><div><b title="${esc(acct.email)}">${esc(acct.email)}</b>${['admin', 'qa'].includes(acct.role) ? `<small>${roleName(acct.role)}</small>` : ''}</div></div>
+    <button class="item sync" id="syncBtn"><span class="dot ${syncState()}"></span><span class="lbl">${esc(syncText())}</span><span class="do">${acct.busy ? '' : t('Синхронізувати')}</span></button>
+    <div class="err" id="syncErr" role="alert">${esc(acct.lastError || '')}</div>
+    <div id="otherAccts"></div>
+    <button class="item" id="addAcct">${PLUS}<span class="lbl">${t('Додати інший акаунт')}</span></button>
+    <hr>
+    <button class="item" id="openSettings">${SLIDERS}<span class="lbl">${t('Налаштування')}</span><small>v${chrome.runtime.getManifest().version}</small></button>
+    <div class="err" id="outErr" role="alert">${forceOut ? t('Не вдалося синхронізувати. Якщо вийти зараз, останні зміни залишаться лише в резервній копії цього браузера.') : ''}</div>
+    <button class="item" id="outBtn">${EXIT}<span class="lbl">${forceOut ? t('Вийти все одно') : t('Вийти')}<small>${t('Тайтли залишаться в акаунті')}</small></span></button>`;
+  $('openSettings').onclick = async () => { await send({ type: 'open-dashboard', list: 'settings' }); window.close(); };
+  $('addAcct').onclick = async () => {
+    const r = await send({ type: 'park-account' }).catch(e => ({ error: e.message }));
+    if (r.needsForce || r.error) return toast(t('Не вдалося синхронізувати:') + ' ' + (r.syncError || r.error));
+    refreshAcct();
+  };
+  paintOtherAccounts();
+  $('syncBtn').onclick = async () => {
+    $('syncBtn').disabled = true;
+    $('syncBtn').querySelector('.lbl').textContent = t('Синхронізую…');
+    try { const r = await send({ type: 'sync-now' }); toast(`${t('Синхронізовано: відправлено')} ${r.pushed ?? 0}${t(', отримано')} ${r.pulled ?? 0}`); }
+    catch (e) { toast(t('Не вдалося:') + ' ' + e.message); }
+    refreshAcct();
+  };
+  $('outBtn').onclick = async () => {
+    $('outBtn').disabled = true;
+    $('outBtn').querySelector('.lbl').textContent = t('Виходжу…');
+    try {
+      const r = await send({ type: 'sign-out', force: forceOut });
+      if (r.needsForce) { forceOut = true; return refreshAcct(); }
+      forceOut = false; acctOpen = false;
+      toast(t('Ти вийшов. Тайтли залишились в акаунті.'));
+    } catch (e) { toast(t('Не вдалося:') + ' ' + e.message); }
+    refreshAcct();
+  };
 }
 
 // Remembered accounts: switch in one click.
@@ -204,8 +222,7 @@ async function paintOtherAccounts() {
   const { accounts = [] } = await send({ type: 'accounts' }).catch(() => ({}));
   const others = accounts.filter(a => !a.current);
   if (!others.length) return;
-  const roleName = r => r === 'admin' ? t('Адмін') : r === 'qa' ? 'QA' : t('Користувач');
-  box.innerHTML = `<h4>${t('Перемкнутися на')}</h4>${others.map(a => `<button class="acct-switch" data-id="${esc(a.id)}"><b>${esc(a.email)}</b><span class="tag plain">${roleName(a.role)}</span></button>`).join('')}`;
+  box.innerHTML = `<h4>${t('Перемкнутися на')}</h4>${others.map(a => `<button class="item" data-id="${esc(a.id)}"><span class="av">${esc((a.email || '?')[0])}</span><b class="lbl">${esc(a.email)}</b>${['admin', 'qa'].includes(a.role) ? `<small>${roleName(a.role)}</small>` : ''}</button>`).join('')}`;
   box.onclick = async e => {
     const b = e.target.closest('[data-id]');
     if (!b) return;
@@ -246,6 +263,7 @@ async function refreshAcct() {
 }
 
 $('me').addEventListener('click', async () => {
+  if (!acctOpen && !$('notesView').hidden) showNotes(false);
   acctOpen = !acctOpen;
   forceOut = false;
   if (acctOpen) { try { acct = await send({ type: 'account-status' }); } catch {} } // fresh local count
@@ -253,12 +271,20 @@ $('me').addEventListener('click', async () => {
   renderAcct();
 });
 
+$('veil').addEventListener('click', closeAcct);
+// Escape closes what is open on top; only then the popup itself.
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || (!acctOpen && $('notesView').hidden)) return;
+  e.preventDefault();
+  if (acctOpen) { closeAcct(); $('me').focus(); } else { showNotes(false); $('bell').focus(); }
+});
+
 const LIST_NAMES = { watching: t('Дивлюсь'), paused: t('Відкладено'), planned: t('В планах'), done: t('Переглянуто'), dropped: t('Кинув'), deleted: t('Видалені') };
 
 
 // ---------- notifications ----------
 
-const BELL = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M10 2.5a1 1 0 0 1 1 1v.6a5 5 0 0 1 4 4.9v3.2l1.3 2a.8.8 0 0 1-.7 1.3H4.4a.8.8 0 0 1-.7-1.3l1.3-2V9a5 5 0 0 1 4-4.9v-.6a1 1 0 0 1 1-1zM8 16.5h4a2 2 0 0 1-4 0z"/></svg>';
+const BELL = line('M5 8.5a5 5 0 0 1 10 0c0 4 1.5 5 1.5 5h-13S5 12.5 5 8.5zM8.5 16.5h3');
 let notes = [];
 let rang = false;
 const KIND_ICON = { episode: t('Нова серія'), season: t('Нове у франшизі'), finished: t('Вийшов повністю'), recommend: t('Порада друга'), shared: t('Спільний список'), room: t('Спільний перегляд') };
@@ -267,7 +293,6 @@ async function loadNotes() {
   try { ({ notes } = await send({ type: 'notes-list' })); } catch { notes = []; }
   const bell = $('bell');
   const unseen = notes.filter(n => !n.seen).length;
-  bell.hidden = !notes.length;
   bell.innerHTML = BELL + (unseen ? `<span class="count">${unseen}</span>` : '');
   bell.title = notes.length ? `${t('Сповіщення:')} ${notes.length}` : t('Сповіщень немає');
   if (unseen && !rang) { rang = true; bell.classList.add('ring'); }
@@ -292,30 +317,30 @@ function noteText(n) {
 function renderNotes() {
   const v = $('notesView');
   const items = new Map((lastItems || []).map(i => [i.id, i]));
-  v.innerHTML = `<div class="head"><button class="icon-btn" id="notesBack" aria-label="${t('Назад')}">${ICONS.play.replace('<svg', '<svg style="transform:scaleX(-1)"')}</button><b>${t('Сповіщення')}</b></div>` +
+  v.innerHTML = `<div class="head"><button class="icon-btn" id="notesBack" aria-label="${t('Назад')}">${BACK}</button><b>${t('Сповіщення')}</b></div><div class="scroll">` +
     (notes.length ? notes.map(n => {
       const it = items.get(n.itemId) || {};
       const poster = it.poster || n.poster;
       const main = n.kind === 'room' ? `<button class="primary" data-na="room" data-id="${n.id}">${t('Приєднатися')}</button>`
-        : ['season', 'recommend', 'shared'].includes(n.kind) ? `<button class="primary" data-na="plan" data-id="${n.id}">${t('В плани')}</button>`
-        : `<button class="primary" data-na="open" data-item="${esc(n.itemId)}">${n.kind === 'episode' ? `${esc(t('Дивитись {n} серію', { n: resumeEpisode(it) || n.ep }))}` : t('Відкрити')}</button>`;
+        : ['season', 'recommend', 'shared'].includes(n.kind) ? `<button data-na="plan" data-id="${n.id}">${t('В плани')}</button>`
+        : `<button data-na="open" data-item="${esc(n.itemId)}">${n.kind === 'episode' ? `${esc(t('Дивитись {n} серію', { n: resumeEpisode(it) || n.ep }))}` : t('Відкрити')}</button>`;
       return `<div class="note ${n.seen ? '' : 'unseen'}">
         ${poster ? `<img class="poster" src="${esc(poster)}" alt="">` : `<div class="poster">${esc((n.title || '?')[0])}</div>`}
         <div class="body">
-          <span class="t">${esc(it.title || n.title)}</span>
+          <div class="top"><span class="t" title="${esc(it.title || n.title)}">${esc(it.title || n.title)}</span><span class="when" title="${esc(KIND_ICON[n.kind] || '')}">${esc(ago(n.at))}</span></div>
           <span class="x">${esc(noteText(n))}</span>
-          <span class="when">${esc(KIND_ICON[n.kind] || '')}, ${esc(ago(n.at))}</span>
-          <div class="acts">${main}${n.kind === 'room' ? '' : `<button data-na="snooze" data-id="${n.id}">${t('Нагадати завтра')}</button>`}</div>
-          <button class="icon-btn dismiss" data-na="dismiss" data-id="${n.id}" title="${t('Прибрати сповіщення')}" aria-label="${t('Прибрати сповіщення')}">${ICONS.x}</button>
+          <div class="acts">${main}<span class="grow"></span>${n.kind === 'room' ? '' : `<button class="icon-btn" data-na="snooze" data-id="${n.id}" title="${t('Нагадати завтра')}" aria-label="${t('Нагадати завтра')}">${CLOCK}</button>`}
+          <button class="icon-btn" data-na="dismiss" data-id="${n.id}" title="${t('Прибрати сповіщення')}" aria-label="${t('Прибрати сповіщення')}">${ICONS.x}</button></div>
         </div></div>`;
-    }).join('') : `<div class="notes-empty">${t('Нових сповіщень немає.')}<br>${t('Тут з’являться нові серії, нові сезони й завершені онгоінги.')}</div>`);
+    }).join('') : `<div class="notes-empty">${BELL}<b>${t('Нових сповіщень немає.')}</b>${t('Тут з’являться нові серії, нові сезони й завершені онгоінги.')}</div>`) + '</div>';
   $('notesBack').onclick = () => showNotes(false);
 }
 
 function showNotes(on) {
   $('notesView').hidden = !on;
   $('mainView').hidden = on;
-  $('summary').hidden = on;
+  $('bell').setAttribute('aria-expanded', String(on));
+  if (on && acctOpen) closeAcct();
   if (on) { renderNotes(); send({ type: 'notes-seen' }).then(loadNotes); }
 }
 
@@ -425,16 +450,18 @@ async function renderNow(items, settings) {
   const key = normUrl(activeTab.url);
   const found = items.find(i => normUrl(i.url) === key || (i.openTabId === activeTab.id && i.status !== 'deleted'));
   const isTitle = isTitleUrl(activeTab.url, settings);
-  const fav = activeTab.favIconUrl ? `<img src="${esc(activeTab.favIconUrl)}" alt="">` : '';
+  const fav = activeTab.favIconUrl ? `<img class="ico" src="${esc(activeTab.favIconUrl)}" alt="">` : '';
   if (found) {
     // Already in the extension: no add buttons, just where it lives.
-    $('what').innerHTML = `${fav}<div style="min-width:0"><span title="${esc(found.title)}">${esc(found.title)}</span>
-      <small>${t('Уже є: «')}${esc(LIST_NAMES[found.status] || found.status)}», ${esc(progressText(found))}</small></div>`;
+    $('what').innerHTML = `${posterHtml(found)}<div><span title="${esc(found.title)}">${esc(found.title)}</span>
+      <small>${t('На цій вкладці')}, ${esc(progressText(found))}</small></div>`;
+    $('what').title = `${t('Уже є: «')}${LIST_NAMES[found.status] || found.status}»`;
   } else {
-    $('what').innerHTML = `${fav}<div style="min-width:0"><span title="${esc(activeTab.title || '')}">${esc(cleanTitle(activeTab.title) || activeTab.url)}</span>
-      <small>${isTitle ? t('Додасться в «Дивлюсь», коли закриєш вкладку') : t('Поточна вкладка')}</small></div>`;
+    $('what').innerHTML = `${fav}<div><span title="${esc(activeTab.title || '')}">${esc(cleanTitle(activeTab.title) || activeTab.url)}</span>
+      <small>${t('На цій вкладці')}, ${t('ще не у списках')}</small></div>`;
+    $('what').title = isTitle ? t('Додасться в «Дивлюсь», коли закриєш вкладку') : '';
   }
-  $('park').hidden = $('save').hidden = !!found;
+  $('btns').hidden = !!found;
   $('openCard').hidden = !found;
   $('openCard').dataset.id = found?.id || '';
 
@@ -458,7 +485,6 @@ async function renderInner() {
   lastItems = items;
   renderRate(items);
   applyTheme(settings, items);
-  renderSummary(items);
   // "18+ content" on: adult titles get their own tab and leave the others.
   const adultOn = !!settings.adult;
   const tabs = adultOn ? [...LISTS.slice(0, -1), ['adult', '18+'], LISTS[LISTS.length - 1]] : LISTS;
@@ -468,8 +494,10 @@ async function renderInner() {
   const counts = Object.fromEntries(tabs.map(([k]) => [k, items.filter(i => inTab(i, k)).length]));
 
   $('seg').innerHTML = tabs.map(([k, v]) => k === 'deleted'
-    ? `<button role="tab" class="trash" data-k="${k}" aria-selected="${k === list}" title="${t('Видалені')}" aria-label="${t('Видалені')}">${ICONS.trash}<b>${counts[k]}</b></button>`
-    : `<button role="tab" data-k="${k}" aria-selected="${k === list}">${v}<b>${counts[k]}</b></button>`).join('');
+    ? `<button role="tab" class="trash" data-k="${k}" aria-selected="${k === list}" title="${t('Видалені')}" aria-label="${t('Видалені')}: ${counts[k]}">${ICONS.trash}<span>${v}</span> <b>${counts[k]}</b></button>`
+    : `<button role="tab" data-k="${k}" aria-selected="${k === list}">${v} <b>${counts[k]}</b></button>`).join('');
+  // Long languages, big counts or the 18+ tab: smaller tabs, "Deleted" as an icon.
+  fitTabs();
 
   const q = $('q').value.trim().toLowerCase();
   const shown = items
@@ -482,7 +510,7 @@ async function renderInner() {
   ul.innerHTML = '';
   if (!shown.length) {
     const empty = {
-      watching: `${t('Тут будуть тайтли, які ти дивишся зараз.')}<br>${t('Відкрий сторінку аніме й натисни')} <b>${t('Сховати вкладку')}</b>.`,
+      watching: `${t('Тут будуть тайтли, які ти дивишся зараз.')}<br>${t('Відкрий сторінку аніме й натисни')} <b>${t('Зберегти й закрити')}</b>.`,
       paused: `${t('Нічого не відкладено.')}<br>${t('Наведи на тайтл у «Дивлюсь» і натисни паузу, щоб прибрати його сюди.')}`,
       planned: `${t('Список «В планах» порожній.')}<br>${t('Правий клік на посиланні аніме-сайту додає тайтл сюди.')}`,
       deleted: `${t('Видалених немає.')}<br>${t('Усе, що видаляєш, збирається тут, і його можна повернути.')}`
@@ -501,14 +529,21 @@ async function renderInner() {
     ul.append(more);
   }
 
-  $('total').textContent = `v${chrome.runtime.getManifest().version}`;
   await renderNow(items, settings);
 }
+
+function fitTabs() {
+  const seg = $('seg');
+  seg.classList.remove('tight');
+  seg.classList.toggle('tight', seg.scrollWidth > seg.clientWidth);
+}
+document.fonts?.ready.then(fitTabs);   // the first draw may still use the fallback font
 
 $('seg').addEventListener('click', e => {
   const k = e.target.closest('button')?.dataset.k;
   if (!k) return;
   list = k;
+  $('scroll').scrollTop = 0;
   try { localStorage.setItem('list', k); } catch {}
   render();
 });

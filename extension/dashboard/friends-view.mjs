@@ -67,7 +67,7 @@ async function overviewPage(box, header) {
 
       <section class="card">
         <h2>${t('Дивитися разом')}</h2>
-        <p class="lead">${t('Кімнату створюють на сторінці перегляду кнопкою «👥 Разом»: пауза, запуск і перемотування спільні. Маєш код від друга? Введи його тут.')}</p>
+        <p class="lead">${t('Кімнату створюють на сторінці перегляду кнопкою «Разом»: пауза, запуск і перемотування спільні. Маєш код від друга? Введи його тут.')}</p>
         <form class="inline" id="joinRoom"><input id="roomCode" placeholder="${t('Код кімнати, наприклад K7Q2MX')}" maxlength="6" autocomplete="off" required><button class="primary">${t('Приєднатися')}</button></form>
       </section>
 

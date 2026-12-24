@@ -808,7 +808,7 @@ export default {
  "Копіювати запрошення": "Copy the invite",
  "Кімнату не знайдено: перевір код або попроси нове запрошення": "Room not found: check the code or ask for a new invite",
  "Кімнату створено, запрошення скопійовано": "Room created, invite copied",
- "Кімнату створюють на сторінці перегляду кнопкою «👥 Разом»: пауза, запуск і перемотування спільні. Маєш код від друга? Введи його тут.": "Rooms are created on the watch page with “👥 Together”: pause, play and seeking are shared. Got a code from a friend? Enter it here.",
+ "Кімнату створюють на сторінці перегляду кнопкою «Разом»: пауза, запуск і перемотування спільні. Маєш код від друга? Введи його тут.": "Rooms are created on the watch page with “Together”: pause, play and seeking are shared. Got a code from a friend? Enter it here.",
  "Не вдалося скопіювати": "Couldn't copy",
  "Не на сторінці": "Not on the page",
  "Пауза, запуск і перемотування спільні для всіх у кімнаті. Потрібен акаунт Tsuzuki у тебе й у друзів.": "Pause, play and seeking are shared by everyone in the room. You and your friends need a Tsuzuki account.",
@@ -830,5 +830,14 @@ export default {
  "Скасувати дію": "Undo",
  "Зараз пора року:": "Season:",
  "На весь екран": "Full screen",
- "На весь екран (F)": "Full screen (F)"
+ "На весь екран (F)": "Full screen (F)",
+ "Зберегти й закрити": "Save and close tab",
+ "Зберегти в черзі й закрити вкладку (Alt+Shift+S)": "Save to the list and close the tab (Alt+Shift+S)",
+ "На цій вкладці": "On this tab",
+ "ще не у списках": "not in your lists",
+ "Твої списки на всіх пристроях": "Your lists on every device",
+ "Увійди, і тайтли синхронізуватимуться самі.": "Sign in and your titles sync by themselves.",
+ "Щонайменше 6 символів": "At least 6 characters",
+ "Додати інший акаунт": "Add another account",
+ "Тайтли залишаться в акаунті": "Your titles stay in the account"
 };

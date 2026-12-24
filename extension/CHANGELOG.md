@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.2.2 - 2026-12-25
+- Popup redesign. It is exactly as tall as Chrome allows and only the list scrolls, with the scrollbar hidden and a soft fade at the bottom; before, the page and the list both had scrollbars.
+- Rows: one progress bar, what's next on the left, progress on the right, "+N new" beside the title. Row actions float over the row on hover, so "untouched for N days" is no longer cut off; rows in Watching also get "Continue watching".
+- The anime in the current tab takes one compact row with its poster.
+- Account: an avatar with a sync dot opens a menu over the list (sync and its error, other accounts, settings, sign out), or the sign-in form when signed out. Escape or a click outside closes it.
+- Notifications in the same style: "Remind tomorrow" is an icon, only room invitations have a red button, and the bell stays visible when there is nothing new.
+- Friends page: the hint about rooms no longer mentions an emoji the button lost in 3.2.1.
+
 ## 3.2.1 - 2026-12-25
 - Watch page header: a frosted bar with the logo in the middle, the YummyAnime link on the left, Together and Theater on the right. Its text was muted and lay straight on the ambient poster, unreadable on some colours. Together has a line icon instead of an emoji that vanished on dark.
 - The description, genres and facts are in a card as wide as the player; the title isn't repeated there (it stays next to the poster, and for screen readers).
