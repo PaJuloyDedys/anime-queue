@@ -12,9 +12,31 @@ import {
 import { CUSTOM_DEFAULT, ACCENT_PRESETS, customOf, THEMES, MODES, SEASONS, SEASON_NAMES, HOLIDAY_NAMES, holidayOf, applyTheme, resolveTheme, resolveSeason, seasonOf, startSeason, recolorSeason } from '../shared/theme.mjs';
 import { t, plural, setLang, getLang, translateDom, locale, LANGS } from '../shared/i18n.mjs';
 import { D } from './ctx.mjs';
-import { loadPerf, qaClick } from './admin-view.mjs';
+import { loadPerf, ms, qaClick } from './admin-view.mjs';
+import { avatar, toggle } from './friends-view.mjs';
 
 const $ = id => document.getElementById(id);
+
+// ---------- sections of a page ----------
+
+// The open section is kept in the address, so a redraw or a reload stays on it.
+// All sections are in the page and only one is shown: what is being typed in the others survives.
+export function tabs(list, first) {
+  const want = new URLSearchParams(location.search).get('tab');
+  const cur = list.some(([k]) => k === want) ? want : first;
+  return {
+    bar: `<div class="ptabs" role="tablist">${list.map(([k, v]) => `<button role="tab" data-ptab="${k}" aria-selected="${k === cur}">${v}</button>`).join('')}</div>`,
+    panel: k => `data-panel="${k}" role="tabpanel"${k === cur ? '' : ' hidden'}`
+  };
+}
+
+export function openTab(k) {
+  const p = new URLSearchParams(location.search);
+  p.set('tab', k);
+  history.replaceState(null, '', '?' + p);
+  for (const b of document.querySelectorAll('[data-ptab]')) b.setAttribute('aria-selected', String(b.dataset.ptab === k));
+  for (const x of document.querySelectorAll('[data-panel]')) x.hidden = x.dataset.panel !== k;
+}
 
 // ---------- settings page ----------
 
@@ -30,52 +52,23 @@ export async function renderSettings(box) {
   const resolved = resolveTheme(s, D.state.items);
   const all = D.live();
   const eps = all.reduce((n, i) => n + (i.watched || []).length, 0);
-  box.innerHTML = `
-  <div class="settings">
-    <div class="col">
-    <section class="card account" id="account">${accountHtml(D.acct, all.length, eps)}</section>
-    <section class="card">
-      <h2>${t('Дані')}</h2>
-      <div class="row"><div><b>${t('Експорт')}</b><p>${t('Увесь список з прогресом, нотатками й даними про тайтли в одному файлі JSON.')}</p></div>
-        <div class="btns"><button class="primary" id="export">${t('Експортувати')}</button></div></div>
-      <div class="row"><div><b>${t('Версія {v}', { v: chrome.runtime.getManifest().version })}</b><p id="updStatusText">${t('Перевіряю…')}</p></div>
-        <div class="btns"><button id="checkUpd">${t('Перевірити оновлення')}</button></div></div>
-      <div class="row"><div><b>${t('Оновлення в один клік')}</b><p id="updFolderText">${t('Підключи папку, у якій лежить розширення, і нові версії встановлюватимуться кнопкою «Оновити».')}</p></div>
-        <div class="btns"><button id="updFolder">${t('Підключити папку')}</button></div></div>
-      <div class="row"><div><b>${t('Статистика продуктивності')}</b><p>${t('Раз на добу надсилати адміну цифри про швидкість розширення: час відкриття сторінок, збереження, розмір списку. Без назв тайтлів і посилань.')}</p></div>
-        <label class="switch"><input type="checkbox" id="shareStats" ${D.state.settings.shareStats !== false ? 'checked' : ''}><span></span></label></div>
-      <div class="row"><div><b>${t('Імпорт з YummyAnime')}</b><p>${t('Перенеси свої списки з профілю YummyAnime: файл JSON з експорту списку. Перед імпортом обереш, що дивишся зараз.')}</p></div>
-        <div class="btns"><button id="ymImport">${t('Обрати файл')}</button></div></div>
-      <input type="file" id="ymFile" accept="application/json,.json" hidden>
-      ${D.isStaff() ? `<p class="lead"><button class="link" id="toAdmin">${t('Імпорт JSON і резервні копії — в адмін-панелі')}</button></p>` : ''}
-    </section>
-
-    <section class="card">
-      <h2>${t('Списки')}</h2>
-      <div class="row"><div><b>${t('«Давно не відкривав»')}</b><p>${t('Через скільки днів тайтл у «Дивлюсь» вважається застиглим.')}</p></div>
-        <label class="num"><input id="staleDays" type="number" min="1" max="365" value="${s.staleDays}"> ${t('дн')}</label></div>
-      <div class="row"><div><b>${t('Сповіщення про додані тайтли')}</b><p>${t('Коли тайтл додається після закриття вкладки, Windows коротко показує сповіщення. Клік відкриває картку тайтлу.')}</p></div>
-        <label class="switch"><input type="checkbox" id="notifyAdds" ${s.notifyAdds !== false ? 'checked' : ''}><span></span></label></div>
-      <div class="row"><div><b>${t('Сповіщення про запрошення')}</b><p>${t('Коли друг кличе дивитися разом, Windows показує сповіщення з кнопкою «Приєднатися». Запрошення також лишається в дзвіночку.')}</p></div>
-        <label class="switch"><input type="checkbox" id="notifyRooms" ${s.notifyRooms !== false ? 'checked' : ''}><span></span></label></div>
-      <div class="row"><div><b>${t('Контент 18+')}</b><p>${t('Окрема вкладка «18+» для тайтлів з 18+ сайтів (HentaiHub, HentaiLib і твої сайти з позначкою 18+). Поки вимкнено, такі тайтли лежать у звичайних списках. Друзі їх не бачать у будь-якому разі.')}</p></div>
-        <label class="switch"><input type="checkbox" id="adultOn" ${s.adult ? 'checked' : ''}><span></span></label></div>
-    </section>
-
-    <section class="card" id="sitesCard">${sitesHtml(s)}</section>
-
-    </div>
-    <div class="col">
-    <section class="card">
-      <h2>${t('Вигляд')}</h2>
-      <div class="row"><div><b>${t('Мова')}</b><p>Language / Мова / Язык</p></div>${seg('lang', LANGS, s.lang || 'en')}</div>
-      <div class="row"><div><b>${t('Де дивитися серії')}</b><p>${t('«▶ Серія N» відкриває плеєр у Tsuzuki (озвучка запам’ятовується, опенінг пропускається, наступна серія — в один клік) або сторінку на YummyAnime.')}</p></div>${seg('watchIn', { tsuzuki: 'Tsuzuki', site: 'YummyAnime' }, s.watchIn || 'tsuzuki')}</div>
-      <div class="row"><div><b>${t('Тема')}</b><p>${t('«Авто» бере тему сайту, з якого більшість твоїх тайтлів. Зараз:')} ${esc(THEMES[resolved])}.</p></div>
-        <div class="swatches" data-set="theme">${Object.entries(THEMES).map(([k, v]) =>
+  const T = tabs([['look', t('Вигляд')], ['watch', t('Перегляд')], ['acc', t('Акаунт')], ['data', t('Оновлення й дані')]], D.acct.signedIn ? 'look' : 'acc');
+  box.innerHTML = `${T.bar}
+  <div class="settings" ${T.panel('look')}>
+    <div class="col"><section class="card">
+      <h2>${t('Тема')}</h2>
+      <div class="row themes-row"><div><p>${t('«Авто» бере тему сайту, з якого більшість твоїх тайтлів. Зараз:')} ${esc(THEMES[resolved])}.</p></div>
+        <div class="swatches themes" data-set="theme">${Object.entries(THEMES).map(([k, v]) =>
           `<button class="swatch sw-${k}" data-v="${k}" aria-pressed="${k === (s.theme || 'auto')}"><i${k === 'custom' ? ` style="--cc:${customOf(s).accent}"` : ''}></i>${v}</button>`).join('')}</div></div>
       ${s.theme === 'custom' ? customRows(customOf(s)) : ''}
       <div class="row"><div><b>${t('Режим')}</b><p>${t('Світлий, темний або як у системі.')}</p></div>${seg('mode', MODES, s.mode || 'system')}</div>
-      <div class="row"><div><b>${t('Сезонне оформлення')}</b><p>${t('Сніг, сакура, світлячки чи листя на фоні. «Авто» змінює сезон за датою, зараз')} ${SEASON_NAMES[seasonOf()]}.</p></div>${seg('season', SEASONS, s.season || 'auto')}</div>
+      <div class="row"><div><b>${t('Мова')}</b><p>Language / Мова / Язык</p></div>${seg('lang', LANGS, s.lang || 'en')}</div>
+      <div class="row"><div><b>${t('Анімації')}</b><p>${t('Вимикає рух в інтерфейсі й сезонні частинки.')}</p></div>
+        <label class="switch"><input type="checkbox" id="motion" ${s.motion !== false ? 'checked' : ''}><span></span></label></div>
+    </section></div>
+    <div class="col"><section class="card">
+      <h2>${t('Сезони й свята')}</h2>
+      <div class="row"><div><b>${t('Сезонне оформлення')}</b><p>${t('Сніг, сакура, світлячки чи листя на фоні. «Авто» змінює сезон за датою, зараз')} ${SEASON_NAMES[seasonOf()]}.</p></div><select id="seasonSel" aria-label="${t('Сезонне оформлення')}">${Object.entries(SEASONS).map(([k, v]) => `<option value="${k}" ${k === (s.season || 'auto') ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
       <div class="row"><div><b>${t('Сезонна іконка')}</b><p>${t('Сніжна шапка, пелюстка, сонце чи листок на квитку в панелі браузера.')}</p></div>
         <label class="switch"><input type="checkbox" id="seasonIcon" ${s.seasonIcon !== false ? 'checked' : ''}><span></span></label></div>
       <div class="row"><div><b>${t('Свята')}</b><p>${t('Новий рік, День закоханих, Гелловін і твій день народження: свої кольори, гірлянда й частинки.')}${holidayOf(s) ? ' ' + t('Зараз: {h}.', { h: HOLIDAY_NAMES[holidayOf(s)] }) : ''}</p></div>
@@ -83,11 +76,62 @@ export async function renderSettings(box) {
       <div class="row"><div><b>${t('Підсумки року')}</b><p>${t('Пункт «Підсумки» в меню зліва з грудня по січень.')}</p></div>
         <label class="switch"><input type="checkbox" id="recapNav" ${s.recap !== false ? 'checked' : ''}><span></span></label></div>
       <div class="row"><div><b>${t('День народження')}</b><p>${t('Того дня дашборд привітає тебе конфеті.')}</p></div>${birthdayPicker(s.birthday)}</div>
-      <div class="row"><div><b>${t('Анімації')}</b><p>${t('Вимикає рух в інтерфейсі й сезонні частинки.')}</p></div>
-        <label class="switch"><input type="checkbox" id="motion" ${s.motion !== false ? 'checked' : ''}><span></span></label></div>
-    </section>
+    </section></div>
+  </div>
 
+  <div class="settings" ${T.panel('watch')}>
+    <div class="col">
+    <section class="card">
+      <h2>${t('Перегляд')}</h2>
+      <div class="row"><div><b>${t('Де дивитися серії')}</b><p>${t('«▶ Серія N» відкриває плеєр у Tsuzuki (озвучка запам’ятовується, опенінг пропускається, наступна серія — в один клік) або сторінку на YummyAnime.')}</p></div>${seg('watchIn', { tsuzuki: 'Tsuzuki', site: 'YummyAnime' }, s.watchIn || 'tsuzuki')}</div>
+      <div class="row"><div><b>${t('«Давно не відкривав»')}</b><p>${t('Через скільки днів тайтл у «Дивлюсь» вважається застиглим.')}</p></div>
+        <label class="num"><input id="staleDays" type="number" min="1" max="365" value="${s.staleDays}"> ${t('дн')}</label></div>
+      <div class="row"><div><b>${t('Контент 18+')}</b><p>${t('Окрема вкладка «18+» для тайтлів з 18+ сайтів (HentaiHub, HentaiLib і твої сайти з позначкою 18+). Поки вимкнено, такі тайтли лежать у звичайних списках. Друзі їх не бачать у будь-якому разі.')}</p></div>
+        <label class="switch"><input type="checkbox" id="adultOn" ${s.adult ? 'checked' : ''}><span></span></label></div>
+    </section>
+    <section class="card">
+      <h2>${t('Сповіщення Windows')}</h2>
+      <div class="row"><div><b>${t('Сповіщення про додані тайтли')}</b><p>${t('Коли тайтл додається після закриття вкладки, Windows коротко показує сповіщення. Клік відкриває картку тайтлу.')}</p></div>
+        <label class="switch"><input type="checkbox" id="notifyAdds" ${s.notifyAdds !== false ? 'checked' : ''}><span></span></label></div>
+      <div class="row"><div><b>${t('Сповіщення про запрошення')}</b><p>${t('Коли друг кличе дивитися разом, Windows показує сповіщення з кнопкою «Приєднатися». Запрошення також лишається в дзвіночку.')}</p></div>
+        <label class="switch"><input type="checkbox" id="notifyRooms" ${s.notifyRooms !== false ? 'checked' : ''}><span></span></label></div>
+    </section>
     </div>
+    <div class="col"><section class="card" id="sitesCard">${sitesHtml(s)}</section></div>
+  </div>
+
+  <div class="settings" ${T.panel('acc')}>
+    <div class="col">
+    <section class="card" id="account">${accountHtml(D.acct, all.length, eps)}</section>
+    <section class="card">
+      <h2>${t('Приватність')}</h2>
+      <div class="row"><div><b>${t('Статистика продуктивності')}</b><p>${t('Раз на добу надсилати адміну цифри про швидкість розширення: час відкриття сторінок, збереження, розмір списку. Без назв тайтлів і посилань.')}</p></div>
+        <label class="switch"><input type="checkbox" id="shareStats" ${D.state.settings.shareStats !== false ? 'checked' : ''}><span></span></label></div>
+    </section>
+    </div>
+    <div class="col"><section class="card" id="otherCard" ${D.acct.signedIn ? '' : 'hidden'}>
+      <h2>${t('Інші акаунти на цьому пристрої')}</h2>
+      ${D.acct.signedIn ? '<div id="savedAccts"></div>' : ''}
+      <button id="addAccount">+ ${t('Додати інший акаунт')}</button>
+    </section></div>
+  </div>
+
+  <div class="settings" ${T.panel('data')}>
+    <div class="col"><section class="card">
+      <h2>${t('Оновлення')}</h2>
+      <div class="row"><div><b>${t('Версія {v}', { v: chrome.runtime.getManifest().version })}</b><p id="updStatusText">${t('Перевіряю…')}</p></div>
+        <div class="btns"><button id="checkUpd">${t('Перевірити оновлення')}</button></div></div>
+      <div class="row"><div><b>${t('Оновлення в один клік')}</b><p id="updFolderText">${t('Підключи папку, у якій лежить розширення, і нові версії встановлюватимуться кнопкою «Оновити».')}</p></div>
+        <div class="btns"><button id="updFolder">${t('Підключити папку')}</button></div></div>
+    </section></div>
+    <div class="col"><section class="card">
+      <h2>${t('Твої дані')}</h2>
+      <div class="row"><div><b>${t('Експорт')}</b><p>${t('Увесь список з прогресом, нотатками й даними про тайтли в одному файлі JSON.')}</p></div>
+        <div class="btns"><button id="export">${t('Експортувати')}</button></div></div>
+      <div class="row"><div><b>${t('Імпорт з YummyAnime')}</b><p>${t('Перенеси свої списки з профілю YummyAnime: файл JSON з експорту списку. Перед імпортом обереш, що дивишся зараз.')}</p></div>
+        <div class="btns"><button id="ymImport">${t('Обрати файл')}</button></div></div>
+      <input type="file" id="ymFile" accept="application/json,.json" hidden>
+    </section></div>
   </div>`;
 }
 
@@ -218,14 +262,13 @@ export function accountHtml(a, count, eps) {
     <div id="savedAccts"></div>`;
   const when = a.lastSyncAt ? new Date(a.lastSyncAt).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : t('ще не було');
   return `
-    <h2>${t('Акаунт і синхронізація')}</h2>
-    <div class="row"><div><b>${esc(a.email)}</b> <span class="tag ${a.role === 'user' ? 'plain' : 'soft'}">${ROLE[a.role] || a.role}</span>
+    <h2>${t('Твій акаунт')}</h2>
+    <div class="who">${avatar(a.email, a.userId, 48)}<div><b>${esc(a.email)}</b>${a.role === 'user' ? '' : `<p>${ROLE[a.role] || a.role}</p>`}</div>
+      <button id="signOut" title="${t('Вийти й забути акаунт на цьому пристрої')}">${t('Вийти')}</button></div>
+    <div class="row"><div><b>${t('Синхронізація')}</b>
       <p>${t('Остання синхронізація:')} ${esc(when)}${t('. Далі сама кожні 30 хвилин і після змін. Після виходу список у цьому браузері очиститься, а тайтли залишаться в акаунті.')}</p>
       ${a.lastError ? `<p class="auth-error">${t('Остання помилка:')} ${esc(a.lastError)}</p>` : ''}</div>
-      <div class="btns"><button class="primary" id="syncNow">${a.busy ? t('Синхронізую…') : t('Синхронізувати')}</button><button id="signOut" title="${t('Вийти й забути акаунт на цьому пристрої')}">${t('Вийти')}</button></div></div>
-    <p class="lead"><button class="link" id="addAccount">${t('Увійти в інший акаунт')}</button></p>
-    <div id="savedAccts"></div>
-    ${D.isStaff() ? `<p class="lead"><button class="link" id="toAdmin">${t('Відкрити адмін-панель')}</button></p>` : ''}`;
+      <div class="btns"><button id="syncNow">${a.busy ? t('Синхронізую…') : t('Синхронізувати')}</button></div></div>`;
 }
 
 // Remembered accounts: one click switches (syncs, swaps the list, pulls the other account).
@@ -235,9 +278,10 @@ export async function paintAccounts() {
   const { accounts = [] } = await send({ type: 'accounts' }).catch(() => ({}));
   const others = accounts.filter(a => !a.current);
   if (!others.length) { box.innerHTML = ''; return; }
-  box.innerHTML = `<h3>${t('Інші акаунти на цьому пристрої')}</h3><ul class="frows accts">${others.map(a => `
-    <li><div><b>${esc(a.email)}</b> <span class="tag ${a.role === 'user' ? 'plain' : 'soft'}">${ROLE[a.role] || a.role}</span></div>
-      <span class="acts"><button class="primary" data-switch="${esc(a.id)}">${t('Перемкнутися')}</button><button class="quiet" data-forget="${esc(a.id)}">${t('Забути')}</button></span></li>`).join('')}</ul>`;
+  // Signed in, the card already has this heading; under the sign-in form it needs its own.
+  box.innerHTML = `${D.acct.signedIn ? '' : `<h3>${t('Інші акаунти на цьому пристрої')}</h3>`}<ul class="frows accts">${others.map(a => `
+    <li>${avatar(a.email, a.id, 40)}<div><b>${esc(a.email)}</b>${a.role === 'user' ? '' : `<p>${ROLE[a.role] || a.role}</p>`}</div>
+      <span class="acts"><button data-switch="${esc(a.id)}">${t('Перемкнутися')}</button><button class="quiet" data-forget="${esc(a.id)}">${t('Забути')}</button></span></li>`).join('')}</ul>`;
 }
 
 export async function switchTo(id, b) {
@@ -255,16 +299,22 @@ export async function switchTo(id, b) {
   D.render(true);
 }
 
+// Roles and speed reports in one table; a user without a report still gets a row.
 export async function loadUsers() {
   const box = $('users');
   if (!box) return;
   try {
-    const { users } = await send({ type: 'admin-users' });
+    const [{ users }, perf] = await Promise.all([send({ type: 'admin-users' }), send({ type: 'perf-users' }).catch(() => ({}))]);
+    const reports = Object.fromEntries((perf.users || []).map(r => [r.user_id, r]));
+    const cell = (v, limit) => `<td class="${v > limit ? 'slow' : ''}">${ms(v)}</td>`;
     box.classList.remove('muted');
-    box.innerHTML = `<table><thead><tr><th>${t('Пошта')}</th><th>${t('Тайтлів')}</th><th>${t('Роль')}</th><th>${t('З нами з')}</th></tr></thead><tbody>${users.map(u => `
-      <tr><td>${esc(u.email || u.display_name || u.id)}${u.id === D.acct.userId ? ` <span class="muted">(${t('ти')})</span>` : ''}</td><td>${u.items}</td>
-      <td><select data-role="${u.id}" aria-label="${t('Роль')}" ${u.id === D.acct.userId ? `disabled title="${t('Свою роль змінити не можна')}"` : ''}>${Object.entries(ROLE).map(([k, v]) => `<option value="${k}" ${k === u.role ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
-      <td>${new Date(u.created_at).toLocaleDateString(locale())}</td></tr>`).join('')}</tbody></table>`;
+    box.innerHTML = `<table class="perf"><thead><tr><th>${t('Хто')}</th><th>${t('Роль')}</th><th>${t('Тайтлів')}</th><th>${t('Версія')}</th><th>${t('Дашборд')}</th><th>${t('Попап')}</th><th>${t('Збереження 95%')}</th><th>${t('Сховище')}</th><th>${t('Звіт')}</th></tr></thead><tbody>${users.map(u => {
+      const r = reports[u.id], m = r?.data?.metrics || {}, v = r?.data?.env || {};
+      const me = u.id === D.acct.userId;
+      return `<tr><td title="${esc(u.email || '')}"><b>${esc(u.display_name || u.email || u.id)}</b>${me ? ` <span class="muted">(${t('ти')})</span>` : ''}<small>${t('З нами з')} ${new Date(u.created_at).toLocaleDateString(locale())}</small></td>
+        <td><select data-role="${u.id}" aria-label="${t('Роль')}" ${me ? `disabled title="${t('Свою роль змінити не можна')}"` : ''}>${Object.entries(ROLE).map(([k, l]) => `<option value="${k}" ${k === u.role ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+        <td>${u.items}</td><td>${esc(r?.version || '—')}</td>${cell(m['page:dashboard']?.p50, 1500)}${cell(m['page:popup']?.p50, 800)}${cell(m.mutate?.p95, 300)}
+        <td>${v.storageKB != null ? `${v.storageKB} KB` : '—'}</td><td>${r ? esc(ago(new Date(r.reported_at).getTime())) : '—'}</td></tr>`; }).join('')}</tbody></table>`;
   } catch (e) { box.textContent = t('Не вдалося завантажити: ') + e.message; }
 }
 
@@ -287,6 +337,8 @@ export async function onAuthSubmit(e) {
 export async function onSettingsClick(e) {
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.dataset.ptab) return openTab(b.dataset.ptab);
+  if (b.dataset.toggle) return toggle(b);
   const set = b.closest('[data-set]')?.dataset.set;
   if (set && b.dataset.v) {
     await send({ type: 'settings', settings: { [set]: b.dataset.v } });
@@ -320,7 +372,6 @@ export async function onSettingsClick(e) {
     D.toast(t('Ти вийшов. Тайтли залишились в акаунті.'));
     return D.render(true);
   }
-  if (b.id === 'toAdmin') return D.go('admin');
   if (b.dataset.adultsite) {
     const h = b.dataset.adultsite, cur = adultHosts(D.state.settings);
     await saveSites(customHosts(D.state.settings), cur.includes(h) ? cur.filter(x => x !== h) : [...cur, h]);
@@ -425,7 +476,7 @@ $('content').addEventListener('submit', async e => {
   }
 });
 $('content').addEventListener('input', e => { if (e.target.id === 'siteInput') onSiteInput(); });
-initFriends({ toast: (...a) => D.toast(...a), render: (...a) => D.render(...a), items: () => D.state.all || D.state.items });
+initFriends({ badge: () => D.badge(), toast: (...a) => D.toast(...a), render: (...a) => D.render(...a), items: () => D.state.all || D.state.items });
 $('content').addEventListener('change', async e => {
   if (D.view !== 'settings' && D.view !== 'admin') return;
   const el = e.target;
@@ -437,6 +488,7 @@ $('content').addEventListener('change', async e => {
   if (el.id === 'motion') await send({ type: 'settings', settings: { motion: el.checked } });
   if (el.id === 'cAccent') return saveCustom({ accent: el.value });
   if (el.id === 'cYummy') return saveCustom({ yummy: el.checked });
+  if (el.id === 'seasonSel') await send({ type: 'settings', settings: { season: el.value } });
   if (el.id === 'recapNav') await send({ type: 'settings', settings: { recap: el.checked } });
   if (el.id === 'holidays') await send({ type: 'settings', settings: { holidays: el.checked } });
   if (el.id === 'seasonIcon') await send({ type: 'settings', settings: { seasonIcon: el.checked } });

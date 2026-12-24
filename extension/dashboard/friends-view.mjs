@@ -10,6 +10,41 @@ const params = () => new URLSearchParams(location.search);
 
 export function initFriends(c) { ctx = c; }
 
+const DOTS = '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4.5" cy="10" r="1.7"/><circle cx="10" cy="10" r="1.7"/><circle cx="15.5" cy="10" r="1.7"/></svg>';
+const CHEV = '<svg class="chev" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5l5 5-5 5"/></svg>';
+
+// A letter on a colour that always stays the same for one person.
+const HUES = ['#7a4fb5', '#1f7a8c', '#3d7a3a', '#b0562a', '#a83a6a', '#3f5fb0', '#7a6420', '#555555'];
+export function avatar(name, id, size = 44) {
+  const n = [...String(id || name || '')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  return `<span class="ava" aria-hidden="true" style="--s:${size}px;background:${HUES[n % HUES.length]}">${esc(([...(name || '?')][0] || '?').toUpperCase())}</span>`;
+}
+
+// Requests and new recommendations for the side panel; read once per visit, then with the page itself.
+export const friendsBadge = me => cache?.me.id !== me ? 0
+  : cache.friends.filter(f => f.status === 'incoming').length + cache.incoming.filter(r => r.status === 'new').length;
+export async function loadBadge() {
+  try { cache ||= await send({ type: 'friends' }); ctx.badge(); } catch { /* offline: no badge */ }
+}
+
+// Buttons that open a part of the page: data-toggle is the id of that part.
+export function toggle(b) {
+  const el = document.getElementById(b.dataset.toggle);
+  if (el.id === 'backups') { el.classList.add('all'); return b.remove(); }
+  el.hidden = !el.hidden;
+  b.setAttribute('aria-expanded', String(!el.hidden));
+  if (!el.hidden) el.querySelector('input')?.focus();
+}
+
+function closeMenus() {
+  for (const m of document.querySelectorAll('.fmenu:not([hidden])')) { m.hidden = true; m.previousElementSibling.setAttribute('aria-expanded', 'false'); }
+}
+document.addEventListener('click', e => { if (!e.target.closest?.('.fmenu, [data-more]')) closeMenus(); });
+document.addEventListener('keydown', e => {
+  const m = e.key === 'Escape' && document.querySelector('.fmenu:not([hidden])');
+  if (m) { closeMenus(); m.previousElementSibling.focus(); }
+});
+
 function nav(q) {
   history.replaceState(null, '', `?view=friends${q ? '&' + q : ''}`);
   window.scrollTo(0, 0);
@@ -45,44 +80,29 @@ async function overviewPage(box, header) {
   const incoming = o.friends.filter(f => f.status === 'incoming');
   const outgoing = o.friends.filter(f => f.status === 'outgoing');
   const newRecs = o.incoming.filter(r => r.status === 'new');
+  const watching = new Map(friends.map(f => [f.id, f.watching ?? 0]));
+  ctx.badge();
   box.innerHTML = `
   <div class="settings friends">
     <div class="col">
-      <section class="card">
-        <h2>${t('Твій код друга')}</h2>
-        <div class="code-row"><span class="fcode">${esc(o.me.code || '')}</span><button id="copyCode">${t('Скопіювати')}</button></div>
-        <p class="lead">${t('Дай цей код другу: він введе його у себе, і ви станете друзями після підтвердження.')}</p>
-        <label class="field">${t('Як тебе бачать друзі')}
-          <span class="inline"><input id="myName" maxlength="40" value="${esc(o.me.name)}"><button id="saveName">${t('Зберегти')}</button></span></label>
-      </section>
+      ${incoming.map(f => `<section class="card request">${avatar(f.name, f.id)}<div><b>${t('{name} хоче дружити', { name: esc(f.name) })}</b>
+        <p>${t('Ви бачитимете списки одне одного. Нотатки й відгуки лишаються приватними.')}</p></div>
+        <span class="acts"><button class="primary" data-accept="${f.id}">${t('Прийняти')}</button><button class="quiet" data-decline="${f.id}">${t('Відхилити')}</button></span></section>`).join('')}
 
       <section class="card">
-        <h2>${t('Додати друга')}</h2>
-        <form class="inline" id="addFriend"><input id="friendCode" placeholder="${t('Код друга, наприклад 3FA9C21B')}" maxlength="12" autocomplete="off" required><button class="primary">${t('Надіслати запит')}</button></form>
-        ${incoming.length ? `<h3>${t('Запити до тебе')}</h3><ul class="frows">${incoming.map(f => `
-          <li><b>${esc(f.name)}</b><span class="acts"><button class="primary" data-accept="${f.id}">${t('Прийняти')}</button><button class="quiet" data-decline="${f.id}">${t('Відхилити')}</button></span></li>`).join('')}</ul>` : ''}
-        ${outgoing.length ? `<h3>${t('Чекають підтвердження')}</h3><ul class="frows">${outgoing.map(f => `
-          <li><b>${esc(f.name)}</b><span class="acts"><button class="quiet" data-decline="${f.id}">${t('Скасувати')}</button></span></li>`).join('')}</ul>` : ''}
-      </section>
-
-      <section class="card">
-        <h2>${t('Дивитися разом')}</h2>
-        <p class="lead">${t('Кімнату створюють на сторінці перегляду кнопкою «Разом»: пауза, запуск і перемотування спільні. Маєш код від друга? Введи його тут.')}</p>
-        <form class="inline" id="joinRoom"><input id="roomCode" placeholder="${t('Код кімнати, наприклад K7Q2MX')}" maxlength="6" autocomplete="off" required><button class="primary">${t('Приєднатися')}</button></form>
-      </section>
-
-      <section class="card">
-        <h2>${t('Друзі')}</h2>
+        <div class="ch"><h2>${t('Друзі')}</h2>${friends.length ? `<span class="muted">${friends.length}</span>` : ''}</div>
         ${friends.length ? `<ul class="frows">${friends.map(f => `
-          <li><div><b>${esc(f.name)}</b><p>${t('дивиться {w}, переглянуто {d}, усього {n}', { w: f.watching ?? 0, d: f.done ?? 0, n: f.total ?? 0 })}</p></div>
-            <span class="acts"><button class="primary" data-friend="${f.id}">${t('Списки')}</button><button class="quiet" data-unfriend="${f.id}">${t('Прибрати')}</button></span></li>`).join('')}</ul>`
+          <li class="friend">${avatar(f.name, f.id)}<div><b>${esc(f.name)}</b><p>${t('дивиться {w}, переглянуто {d}, усього {n}', { w: f.watching ?? 0, d: f.done ?? 0, n: f.total ?? 0 })}</p></div>
+            <span class="now-row" data-now="${f.id}"></span>
+            <span class="acts"><button data-friend="${f.id}">${t('Списки')}</button><button class="icon-btn" data-more aria-haspopup="true" aria-expanded="false" title="${t('Ще дії')}" aria-label="${t('Ще дії')}: ${esc(f.name)}">${DOTS}</button>
+              <span class="fmenu" hidden><button data-unfriend="${f.id}">${t('Прибрати з друзів')}</button></span></span></li>`).join('')}</ul>`
           : `<p class="lead">${t('Поки нікого. Обміняйтесь кодами, і тут з’являться друзі.')}</p>`}
       </section>
-    </div>
 
-    <div class="col">
       <section class="card">
-        <h2>${t('Поради тобі')}</h2>
+        <div class="ch"><h2>${t('Поради тобі')}</h2>${o.sent.length ? `<button class="quiet" data-toggle="sentList" aria-expanded="false">${t('Ти порадив ({n})', { n: o.sent.length })}</button>` : ''}</div>
+        ${o.sent.length ? `<ul class="sent" id="sentList" hidden>${o.sent.slice(0, 20).map(r =>
+          `<li>${esc(r.title)} → ${esc(r.toName)} <span class="muted">${r.status === 'planned' ? t('додав у плани') : r.status === 'dismissed' ? t('не цікаво') : t('ще не бачив')}</span></li>`).join('')}</ul>` : ''}
         ${o.incoming.length ? `<ul class="recs">${o.incoming.slice(0, 20).map(r => {
           const have = mine(r.url);
           return `<li class="${r.status === 'new' ? 'new' : ''}">${poster(r.poster, r.title)}
@@ -90,28 +110,62 @@ async function overviewPage(box, header) {
               <p>${t('від {who}, {d}', { who: esc(r.fromName), d: date(r.created_at) })}</p>
               ${r.message ? `<q>${esc(r.message)}</q>` : ''}
               <div class="acts">${have ? `<span class="tag plain">${esc(STATUSES[have.status])}</span>`
-                : r.status === 'new' ? `<button class="primary" data-plan="${r.id}">${t('В плани')}</button><button class="quiet" data-dismiss="${r.id}">${t('Не цікаво')}</button>`
+                : r.status === 'new' ? `<button data-plan="${r.id}">${t('В плани')}</button><button class="quiet" data-dismiss="${r.id}">${t('Не цікаво')}</button>`
                 : `<span class="muted">${r.status === 'dismissed' ? t('відхилено') : t('у планах')}</span>`}</div></div></li>`;
         }).join('')}</ul>` : `<p class="lead">${t('Коли друг щось порадить, воно з’явиться тут і в дзвіночку.')}</p>`}
-        ${o.sent.length ? `<details class="sent"><summary>${t('Ти порадив ({n})', { n: o.sent.length })}</summary><ul>${o.sent.slice(0, 20).map(r =>
-          `<li>${esc(r.title)} → ${esc(r.toName)} <span class="muted">${r.status === 'planned' ? t('додав у плани') : r.status === 'dismissed' ? t('не цікаво') : t('ще не бачив')}</span></li>`).join('')}</ul></details>` : ''}
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card">
+        <div class="ch"><h2>${t('Спільні списки')}</h2>${friends.length ? `<button data-toggle="newList" aria-expanded="false">+ ${t('Новий')}</button>` : ''}</div>
+        ${friends.length ? `<form id="newList" class="newlist" hidden>
+          <input id="listName" placeholder="${t('Назва, наприклад «Дивимось разом»')}" aria-label="${t('Новий спільний список')}" maxlength="60" required>
+          <div class="checks">${friends.map(f => `<label><input type="checkbox" value="${f.id}"> ${esc(f.name)}</label>`).join('')}</div>
+          <button class="primary">${t('Створити')}</button></form>` : ''}
+        ${o.lists.length ? `<ul class="frows">${o.lists.map(l => {
+          const who = (l.members || []).map(m => m.id === o.me.id ? { ...m, name: o.me.name || m.name, label: t('ти') } : { ...m, label: m.name });
+          return `<li><button class="lrow" data-list="${l.id}"><span><b>${esc(l.name)}</b><small>${t('тайтлів: {n}', { n: l.items })}</small></span>
+            <span class="avs" title="${esc(who.map(m => m.label).join(', '))}">${who.slice(0, 4).map(m => avatar(m.name, m.id, 28)).join('')}${who.length > 4 ? `<small>+${who.length - 4}</small>` : ''}</span>${CHEV}</button></li>`; }).join('')}</ul>`
+          : `<p class="lead">${t('Спільний список бачать усі його учасники: хтось додає тайтл, і він з’являється в усіх, разом із прогресом кожного.')}</p>`}
       </section>
 
       <section class="card">
-        <h2>${t('Спільні списки')}</h2>
-        ${o.lists.length ? `<ul class="frows">${o.lists.map(l => `
-          <li><div><b>${esc(l.name)}</b><p>${(l.members || []).map(m => esc(m.id === o.me.id ? t('ти') : m.name)).join(', ')}, ${t('тайтлів: {n}', { n: l.items })}</p></div>
-            <span class="acts"><button class="primary" data-list="${l.id}">${t('Відкрити')}</button></span></li>`).join('')}</ul>`
-          : `<p class="lead">${t('Спільний список бачать усі його учасники: хтось додає тайтл, і він з’являється в усіх, разом із прогресом кожного.')}</p>`}
-        ${friends.length ? `<form id="newList" class="newlist">
-          <h3>${t('Новий спільний список')}</h3>
-          <input id="listName" placeholder="${t('Назва, наприклад «Дивимось разом»')}" maxlength="60" required>
-          <div class="checks">${friends.map(f => `<label><input type="checkbox" value="${f.id}"> ${esc(f.name)}</label>`).join('')}</div>
-          <button class="primary">${t('Створити')}</button></form>` : ''}
+        <h2>${t('Додати друга')}</h2>
+        <div class="code-row"><div><small>${t('Твій код друга')}</small><span class="fcode">${esc(o.me.code || '')}</span></div><button id="copyCode">${t('Скопіювати')}</button></div>
+        <p class="lead">${t('Дай цей код другу: він введе його у себе, і ви станете друзями після підтвердження.')}</p>
+        <form class="inline" id="addFriend"><input id="friendCode" placeholder="${t('Код друга, наприклад 3FA9C21B')}" aria-label="${t('Код друга, наприклад 3FA9C21B')}" maxlength="12" autocomplete="off" required><button class="primary">${t('Надіслати запит')}</button></form>
+        ${outgoing.length ? `<h3>${t('Чекають підтвердження')}</h3><ul class="frows">${outgoing.map(f => `
+          <li>${avatar(f.name, f.id, 28)}<div><b>${esc(f.name)}</b></div><span class="acts"><button class="quiet" data-decline="${f.id}">${t('Скасувати')}</button></span></li>`).join('')}</ul>` : ''}
+        <div class="see-as"><span>${t('Друзі бачать тебе як')} <b>${esc(o.me.name || '?')}</b></span><button class="link" data-toggle="nameForm" aria-expanded="false">${t('Змінити')}</button></div>
+        <div class="inline" id="nameForm" hidden><input id="myName" maxlength="40" value="${esc(o.me.name)}" aria-label="${t('Як тебе бачать друзі')}"><button id="saveName">${t('Зберегти')}</button></div>
+      </section>
+
+      <section class="card">
+        <h2>${t('Дивитися разом')}</h2>
+        <p class="lead">${t('Кімнату створюють на сторінці перегляду кнопкою «Разом»: пауза, запуск і перемотування спільні. Маєш код від друга? Введи його тут.')}</p>
+        <form class="inline" id="joinRoom"><input id="roomCode" placeholder="${t('Код кімнати, наприклад K7Q2MX')}" aria-label="${t('Код кімнати, наприклад K7Q2MX')}" maxlength="6" autocomplete="off" required><button>${t('Приєднатися')}</button></form>
       </section>
     </div>
   </div>`;
+  paintNow(box, watching);
   if (newRecs.length) send({ type: 'friends-poll' });
+}
+
+// Posters of what each friend watches now. They come after the page: one more request per friend,
+// kept for the visit, and a failure just leaves the row without posters.
+const nowCache = new Map();
+async function paintNow(box, watching) {
+  for (const [id, n] of [...watching].slice(0, 12)) {
+    if (!n) continue;
+    if (!nowCache.has(id)) {
+      const r = await send({ type: 'friend-items', id }).catch(() => null);
+      if (!r) continue;
+      nowCache.set(id, r.items.filter(i => i.status === 'watching' && i.poster).sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0)).slice(0, 3));
+    }
+    const spot = box.querySelector(`[data-now="${id}"]`);
+    if (spot) spot.innerHTML = nowCache.get(id).map(i => `<img src="${esc(i.poster)}" alt="${esc(i.title)}" title="${esc(i.title)}" loading="lazy">`).join('');
+  }
 }
 
 // ---------- a friend's lists ----------
@@ -194,6 +248,14 @@ export async function onFriendsClick(e) {
   const b = e.target.closest('button');
   if (!b) return;
   const d = b.dataset;
+  if (d.toggle) return toggle(b);
+  if ('more' in d) {
+    const m = b.nextElementSibling, open = m.hidden;
+    closeMenus();
+    m.hidden = !open;
+    b.setAttribute('aria-expanded', String(open));
+    return;
+  }
   const run = async (fn, ok) => {
     b.disabled = true;
     try { await fn(); if (ok) ctx.toast(ok); } catch (x) { ctx.toast(t('Не вдалося:') + ' ' + x.message); }

@@ -12,7 +12,7 @@ import {
 import { THEMES, MODES, SEASONS, SEASON_NAMES, applyTheme, resolveTheme, resolveSeason, seasonOf, startSeason, recolorSeason } from '../shared/theme.mjs';
 import { t, plural, setLang, getLang, translateDom, locale, LANGS } from '../shared/i18n.mjs';
 import { D } from './ctx.mjs';
-import { REASONS, ROLE, switchTo } from './settings-view.mjs';
+import { REASONS, ROLE, switchTo, tabs } from './settings-view.mjs';
 
 const $ = id => document.getElementById(id);
 
@@ -38,9 +38,9 @@ export function releaseCard(r) {
   const published = r.latest && r.latest === r.current;
   const newer = r.latest && !published && r.latest.localeCompare(r.current, undefined, { numeric: true }) > 0;
   return `<section class="card">
-      <h2>${t('Релізи')}</h2>
+      <h2>${published ? t('{v} опубліковано', { v: esc(r.current) }) : t('{v} ще не опубліковано', { v: esc(r.current) })}</h2>
       <p class="lead">${t('Публікація пакує цю версію розширення в zip, кладе в сховище Supabase і показує всім користувачам плашку оновлення з описом змін.')}</p>
-      <div class="diag">${kv(t('Ця версія'), esc(r.current))}${kv(t('Опублікована'), esc(r.latest || '—'))}</div>
+      ${published ? '' : `<p class="lead">${t('Зараз у друзів {v}.', { v: esc(r.latest || '—') })}</p>`}
       ${notes.length ? `<details class="relnotes" open><summary>${t('Опис змін для {v}', { v: esc(r.current) })}</summary><ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>`
         : `<p class="auth-error">${t('Немає опису змін для {v} у release-notes.json', { v: esc(r.current) })}</p>`}
       ${newer ? `<p class="auth-error">${t('Опублікована версія новіша за цю. Онови своє розширення перед публікацією.')}</p>` : ''}
@@ -63,55 +63,59 @@ export async function renderAdmin(box) {
   const s = D.state.settings;
   const qa = D.acct.role === 'qa';
   const when = ts => ts ? new Date(ts).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
-  box.innerHTML = `
-  <div class="settings">
-    <div class="col">
-    <section class="card">
-      <h2>${t('Діагностика')}</h2>
+  const admin = D.acct.role === 'admin';
+  const tools = QA_TOOLS.map(([k, label, hint]) => `<button data-qa="${k}" class="${k === 'wipe' ? 'danger-text' : ''}"><b>${label}</b><span>${hint}</span></button>`).join('');
+  const T = tabs([['over', t('Огляд')], ...(admin ? [['users', t('Користувачі')]] : []), ['perf', t('Продуктивність')], ['tools', t('Тести й копії')]], 'over');
+  box.innerHTML = `${T.bar}
+  <div class="settings" ${T.panel('over')}>
+    ${admin ? `<div class="col">${releaseCard(rel)}</div>` : ''}
+    <div class="col"><section class="card">
+      <div class="ch"><h2>${t('Цей браузер')}</h2>${diag.lastError ? '' : `<span class="live">${t('Помилок немає')}</span>`}</div>
       <div class="diag">
+        ${kv(t('Синхронізація'), when(diag.lastSyncAt))}${kv(t('Дані з YummyAnime'), when(diag.lastMetaAt))}${kv(t('Сховище'), `${(diag.bytes / 1024).toFixed(1)} KB`)}
+        ${kv(t('Відкритих вкладок'), diag.openTabs)}${kv(t('Сповіщень'), `${diag.activeNotes} / ${diag.notes}`)}${kv(t('Тайтлів'), diag.total)}
         ${kv(t('Версія'), esc(diag.version))}${kv(t('Роль'), ROLE[diag.role] || '—')}${kv(t('Мова'), esc(diag.lang || 'en'))}
-        ${kv(t('Тайтлів'), diag.total)}${Object.entries(STATUSES).map(([k, v]) => kv(v, diag.counts[k] || 0)).join('')}
-        ${kv(t('Сповіщень'), `${diag.activeNotes} / ${diag.notes}`)}${kv(t('Відкритих вкладок'), diag.openTabs)}
-        ${kv(t('Сховище'), `${(diag.bytes / 1024).toFixed(1)} KB`)}${kv(t('Синхронізація'), when(diag.lastSyncAt))}${kv(t('Дані з YummyAnime'), when(diag.lastMetaAt))}
       </div>
       ${diag.lastError ? `<p class="auth-error">${t('Остання помилка:')} ${esc(diag.lastError)}</p>` : ''}
       <div class="btns"><button id="syncNow">${t('Синхронізувати')}</button><button id="refresh">${t('Оновити дані з YummyAnime')}</button></div>
-    </section>
+    </section></div>
+  </div>
 
-    <section class="card" id="perfCard">${loaderHtml(t('Завантажую…'))}</section>
+  ${admin ? `<div class="settings one" ${T.panel('users')}><section class="card"><h2>${t('Користувачі')}</h2>
+    <p class="lead">${t('Адмін керує всім, QA тестує на власному списку, користувач бачить лише базові налаштування. Свою роль змінити не можна.')}</p>
+    <div id="users" class="users muted">${loaderHtml(t('Завантажую…'))}</div></section></div>` : ''}
 
-    ${D.acct.role === 'admin' ? `<section class="card"><h2>${t('Користувачі')}</h2><p class="lead">${t('Адмін керує всім, QA тестує на власному списку, користувач бачить лише базові налаштування. Свою роль змінити не можна.')}</p><div id="users" class="users muted">${loaderHtml(t('Завантажую…'))}</div></section>` : ''}
+  <div class="settings one" ${T.panel('perf')}><section class="card" id="perfCard">${loaderHtml(t('Завантажую…'))}</section></div>
 
-
-
-    </div>
-    <div class="col">
-    ${D.acct.role === 'admin' ? releaseCard(rel) : ''}
-    <section class="card">
+  <div class="settings" ${T.panel('tools')}>
+    <div class="col"><section class="card">
       <h2>${t('Тестові події')}</h2>
-      ${qa ? `<p class="lead">${t('Це QA-акаунт: події створюються в його власному списку й синхронізуються лише в нього.')}</p>`
-        : `<p class="lead">${t('Події з даними доступні лише в QA-акаунті.')}</p>`}
-      <div id="qaSwitch" class="qa-switch"></div>
       <div class="tools">
         <button data-qa="flash"><b>${t('«+1» на іконці')}</b><span>${t('Зелений спалах, як після автододавання.')}</span></button>
         <button data-qa="bell"><b>${t('Сповіщення на іконці')}</b><span>${t('Помаранчева крапка в правому верхньому куті.')}</span></button>
-        ${QA_TOOLS.map(([k, label, hint]) => `<button data-qa="${k}" ${qa ? '' : 'disabled'} class="${k === 'wipe' ? 'danger-text' : ''}"><b>${label}</b><span>${hint}</span></button>`).join('')}
+        ${qa ? tools : ''}
       </div>
-    </section>
-
+      <p class="lead qa-note">${qa ? `${t('Це QA-акаунт: події створюються в його власному списку й синхронізуються лише в нього.')}` : `${t('Події з даними доступні лише в QA-акаунті.')}`}</p>
+      <div id="qaSwitch" class="qa-switch"></div>
+      ${qa ? '' : `<p class="lead muted">${QA_TOOLS.map(([, label]) => label).join(', ')}.</p>`}
+    </section></div>
+    <div class="col">
     <section class="card">
-      <h2>${t('Дані й резервні копії')}</h2>
-      <div class="row"><div><b>${t('Імпорт')}</b><p>${t('Додає записи з файлу JSON і пропускає дублікати. Перед імпортом робиться копія.')}</p></div>
-        <div class="btns"><button id="import">${t('Імпортувати')}</button></div></div>
-      <input type="file" id="file" accept="application/json,.json" hidden>
-      <div class="row"><div><b>${t('Автоматичні копії')}</b><p>${t('Щодня та перед імпортом, очищенням чи оновленням розширення. Зберігаються останні 10.')}</p></div>
-        <div class="btns"><button id="backupNow">${t('Зробити копію зараз')}</button></div></div>
-      <ul class="backups">${backups.length ? backups.map(b => `
-        <li><span><b>${new Date(b.at).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b> ${esc(REASONS[b.reason] || b.reason)}, ${b.count} ${t('тайтл(ів)')}</span>
+      <div class="ch"><h2>${t('Резервні копії')}</h2><button id="backupNow">${t('Зробити копію зараз')}</button></div>
+      <p class="lead">${t('Щодня та перед імпортом, очищенням чи оновленням розширення. Зберігаються останні 10.')}</p>
+      <ul class="backups" id="backups">${backups.length ? backups.map((b, n) => `
+        <li${n > 2 ? ' class="old"' : ''}><span><b>${new Date(b.at).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b> ${esc(REASONS[b.reason] || b.reason)}, ${b.count} ${t('тайтл(ів)')}</span>
           <span><button class="quiet" data-dl="${b.at}">${t('Завантажити')}</button><button class="quiet" data-restore="${b.at}">${t('Відновити')}</button></span></li>`).join('')
         : `<li class="muted">${t('Копій ще немає.')}</li>`}</ul>
+      ${backups.length > 3 ? `<button class="quiet" data-toggle="backups" aria-expanded="false">${t('Показати всі ({n})', { n: backups.length })}</button>` : ''}
     </section>
-
+    <section class="card">
+      <h2>${t('Імпорт')}</h2>
+      <div class="row"><div><b>${t('Файл JSON')}</b><p>${t('Додає записи з файлу JSON і пропускає дублікати. Перед імпортом робиться копія.')}</p></div>
+        <div class="btns"><button id="import">${t('Імпортувати')}</button></div></div>
+      <input type="file" id="file" accept="application/json,.json" hidden>
+      <input type="file" id="file" accept="application/json,.json" hidden>
+    </section>
     </div>
   </div>`;
 }
@@ -142,13 +146,11 @@ export function perfTable(metrics) {
 export async function loadPerf() {
   const card = $('perfCard');
   if (!card) return;
-  let snap, users = null;
+  let snap;
   try {
     snap = await send({ type: 'perf' });
-    if (D.acct.role === 'admin') users = (await send({ type: 'perf-users' }).catch(() => null))?.users || null;
   } catch (x) { card.innerHTML = `<h2>${t('Продуктивність')}</h2><p class="auth-error">${esc(x.message)}</p>`; return; }
   const e = snap.env || {};
-  const when = ts => ts ? ago(new Date(ts).getTime()) : '—';
   card.innerHTML = `
       <h2>${t('Продуктивність')}</h2>
       <p class="lead">${t('Заміри цього браузера. Розширення не тримає вкладки відкритими: тайтл у списку — це кілька кілобайт, а одна відкрита вкладка YummyAnime з плеєром займає десятки–сотні мегабайт (точно видно в диспетчері завдань Chrome, Shift+Esc).')}</p>
@@ -157,13 +159,7 @@ export async function loadPerf() {
         ${kv(t('Резервні копії'), `${e.backups ?? 0} / ${e.backupsKB ?? 0} KB`)}${kv(t('Пам’ять дашборду'), e.heapMB ? `${e.heapMB} MB` : '—')}${kv('Chrome', esc(e.chrome || '—'))}
       </div>
       ${perfTable(snap.metrics || {})}
-      <div class="btns"><button id="perfReport">${t('Надіслати звіт зараз')}</button><button class="quiet" id="perfReset">${t('Скинути заміри')}</button></div>
-      ${users ? `<h3>${t('У користувачів')}</h3>${users.length ? `<div class="users"><table class="perf"><thead><tr>
-          <th>${t('Хто')}</th><th>${t('Версія')}</th><th>${t('Тайтлів')}</th><th>${t('Сховище')}</th><th>${t('Дашборд')}</th><th>${t('Попап')}</th><th>${t('Збереження 95%')}</th><th>${t('Звіт')}</th></tr></thead><tbody>
-          ${users.map(u => { const m = u.data?.metrics || {}, v = u.data?.env || {}; return `<tr><td>${esc(u.name || u.email || '')}</td><td>${esc(u.version || '')}</td><td>${v.items ?? '—'}</td><td>${v.storageKB ?? '—'} KB</td>
-            <td class="${m['page:dashboard']?.p50 > 1500 ? 'slow' : ''}">${ms(m['page:dashboard']?.p50)}</td><td class="${m['page:popup']?.p50 > 800 ? 'slow' : ''}">${ms(m['page:popup']?.p50)}</td>
-            <td class="${m.mutate?.p95 > 300 ? 'slow' : ''}">${ms(m.mutate?.p95)}</td><td>${esc(when(u.reported_at))}</td></tr>`; }).join('')}
-        </tbody></table></div>` : `<p class="lead">${t('Ще ніхто не надіслав звіт. Звіти приходять раз на добу від тих, хто ввійшов в акаунт.')}</p>`}` : ''}`;
+      <div class="btns"><button id="perfReport">${t('Надіслати звіт зараз')}</button><button class="quiet" id="perfReset">${t('Скинути заміри')}</button></div>`;
 }
 
 

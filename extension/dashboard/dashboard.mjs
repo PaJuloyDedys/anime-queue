@@ -2,7 +2,7 @@ import { renderUpdate } from '../shared/update-ui.mjs';
 import * as Updater from './updater.mjs';
 import { ANIME_SITES, checkSite, customHosts, adultHosts } from '../shared/sites.mjs';
 import { parseExport, openImport } from './import-yummy.mjs';
-import { initFriends, renderFriends, onFriendsClick, onFriendsSubmit, recommendDialog, shareDialog } from './friends-view.mjs';
+import { avatar, friendsBadge, loadBadge, renderFriends, recommendDialog, shareDialog } from './friends-view.mjs';
 import {
   getState, touched, isStale, ago, esc, send, STATUSES, stripHtml, progressText, resumeEpisode,
   newEpisodes, untilText, hoursText, ICONS,
@@ -32,13 +32,13 @@ const VIEWS = [
   ['home', t('Огляд')],
   ['find', t('Знайти')],
   ['schedule', t('Розклад')],
+  ['friends', t('Друзі')],
   ...Object.entries(STATUSES),
-  ['stale', t('Застигло')],
   ['all', t('Усі тайтли')],
+  ['stale', t('Застигло')],
   ['recap', ''],
   ['adult', '18+'],
   ['deleted', t('Видалені')],
-  ['friends', t('Друзі')],
   ['settings', t('Налаштування')],
   ['admin', t('Адмін-панель')]
 ];
@@ -55,7 +55,7 @@ const SUBS = {
   adult: t('Тайтли з 18+ сайтів. Їх немає в інших списках, і друзі їх не бачать.'),
   all: t('Усе, крім видаленого.'),
   deleted: t('Усе, що ти видаляв. Звідси можна повернути будь-який тайтл.'),
-  settings: t('Акаунт, вигляд і списки.'),
+  settings: t('Зміни зберігаються одразу.'),
   admin: t('Діагностика, резервні копії, сайти й тестові події. Видно лише адміну та QA.')
 };
 let acct = { signedIn: false, role: '' };
@@ -71,6 +71,7 @@ Object.defineProperties(D, {
 Object.assign(D, {
   go: (...a) => go(...a),
   isStaff: (...a) => isStaff(...a),
+  badge: () => renderNav(),
   live: (...a) => live(...a),
   render: (...a) => render(...a),
   splitAdult: (...a) => splitAdult(...a),
@@ -560,27 +561,28 @@ function renderNav() {
   const fresh = items.filter(i => i.status === 'watching' && newEpisodes(i) > 0).length;
   $('nav').innerHTML = VIEWS.map(([k, v]) => {
     if (k === 'stale' && !stale.length && view !== 'stale') return '';
-    if (k === 'admin' && !isStaff()) return '';
+    if (k === 'admin' || k === 'settings') return '';   // in the account row below
     if (k === 'friends' && !acct.signedIn) return '';
     if (k === 'adult' && !state.settings.adult) return '';
     if (k === 'schedule' && !scheduleCount(items) && view !== 'schedule') return '';
     if (k === 'recap') return recapYear() && state.settings.recap !== false ? `<button data-k="recap" class="recap-nav">✦ ${t('Підсумки {y}', { y: recapYear() })}</button>` : '';
-    const sep = ['watching', 'stale', 'deleted'].includes(k) ? '<div class="sep"></div>' : '';
-    const extra = k === 'watching' && fresh ? `<span class="new" title="${t('Нові серії')}">+${fresh}</span>`
-      : k === 'settings' ? `<span class="gear" aria-hidden="true">${GEAR}</span>`
-      : k === 'admin' ? `<span class="gear" aria-hidden="true">${SHIELD}</span>`
-      : k === 'friends' ? `<span class="gear" aria-hidden="true">${PEOPLE}</span>` : `<span>${count(k)}</span>`;
-    return `${sep}<button data-k="${k}" class="${k === 'stale' ? 'stale-nav' : ''}${['settings', 'admin', 'friends'].includes(k) ? ' settings-nav' : ''}" aria-current="${k === view}">${v}${extra}</button>`;
+    const sep = ['watching', 'all'].includes(k) ? '<div class="sep"></div>' : '';
+    const wait = k === 'friends' ? friendsBadge(acct.userId) : 0;
+    const extra = k === 'friends' ? (wait ? `<span class="pill" title="${t('Запити й поради')}">${wait}</span>` : '')
+      : `<span class="cnt">${k === 'watching' && fresh ? `<span class="pill" title="${t('Нові серії')}">+${fresh} ${plural(fresh, 'newEps')}</span>` : ''}${count(k)}</span>`;
+    return `${sep}<button data-k="${k}" class="${k === 'stale' ? 'stale-nav' : ''}" aria-current="${k === view}">${v}${extra}</button>`;
   }).join('');
 
   const all = live();
   const eps = all.reduce((s, i) => s + (i.watched || []).length, 0);
   const secs = all.reduce((s, i) => s + (i.watched || []).length * (i.meta?.epDuration || 24 * 60), 0);
+  const done = items.filter(i => i.status === 'done').length;
   $('stats').innerHTML = `
-    <div><b>${eps}</b><span>${t('серій переглянуто')}</span></div>
-    <div><b>${hoursText(secs).replace(t(' год'), '')}</b><span>${t('годин перегляду')}</span></div>
-    <div><b>${items.filter(i => i.status === 'done').length}</b><span>${t('досмотрено')}</span></div>
-    <div><b>${all.length}</b><span>${t('тайтлів у списках')}</span></div>`;
+    <p><b>${esc(hoursText(secs))}</b> ${eps} ${plural(eps, 'episodes')}</p>
+    <div class="bar"><i style="width:${all.length ? (done / all.length * 100).toFixed(1) : 0}%"></i></div>
+    <p>${t('переглянуто {d} з {n}', { d: done, n: all.length })}</p>`;
+  $('stats').hidden = !all.length;
+  renderMe();
 
   // genres across all listed titles
   const genres = new Map();
@@ -591,7 +593,17 @@ function renderNav() {
   $('genre').hidden = !genres.size;
 }
 
-const PEOPLE = '<svg viewBox="0 0 20 20" width="15" height="15"><path fill="currentColor" d="M7 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm6.5 0a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM1 16c0-2.8 2.7-5 6-5s6 2.2 6 5v1H1v-1zm13 1v-1c0-1.6-.6-3-1.7-4 .4-.1.8-.1 1.2-.1 2.5 0 4.5 1.8 4.5 4.1v1H14z"/></svg>';
+// Who is signed in, how the sync is doing, settings and the admin panel.
+function renderMe() {
+  const icon = (k, label, svg) => `<button class="icon-btn" data-k="${k}" aria-current="${k === view}" title="${label}" aria-label="${label}">${svg}</button>`;
+  const sync = acct.lastError ? t('помилка синхронізації') : acct.busy ? t('синхронізую…') : acct.lastSyncAt ? ago(acct.lastSyncAt) : t('ще не синхронізовано');
+  $('meRow').innerHTML = (acct.signedIn
+    ? `<span class="me-ava">${avatar(acct.email, acct.userId, 34)}<span class="dot ${acct.lastError ? 'err' : ''}"></span></span>
+      <span class="me-who" title="${esc(acct.email)}, ${esc(acct.lastError || (acct.lastSyncAt ? t('синхронізовано ') + sync : sync))}"><b>${esc((acct.email || '').split('@')[0])}</b><small>${esc(sync)}</small></span>`
+    : `<button class="me-in" data-k="settings">${t('Увійти')}</button>`)
+    + icon('settings', t('Налаштування'), GEAR) + (isStaff() ? icon('admin', t('Адмін-панель'), SHIELD) : '');
+}
+
 const SHIELD = '<svg viewBox="0 0 20 20" width="15" height="15"><path fill="currentColor" d="M10 2l6.5 2.5v5c0 4-2.8 7.2-6.5 8.5C6.3 16.7 3.5 13.5 3.5 9.5v-5L10 2zm-1 10.6l4.6-4.6-1.1-1.1L9 10.4 7.5 8.9 6.4 10l2.6 2.6z"/></svg>';
 const GEAR = '<svg viewBox="0 0 20 20" width="15" height="15"><path fill="currentColor" d="M11.3 2l.4 2.1c.5.2 1 .5 1.4.8l2-.8 1.3 2.3-1.6 1.4c.1.5.1 1.1 0 1.6l1.6 1.4-1.3 2.3-2-.8c-.4.3-.9.6-1.4.8L11.3 18H8.7l-.4-2.1c-.5-.2-1-.5-1.4-.8l-2 .8-1.3-2.3 1.6-1.4a5 5 0 0 1 0-1.6L3.6 6.2l1.3-2.3 2 .8c.4-.3.9-.6 1.4-.8L8.7 2h2.6zM10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>';
 
@@ -697,6 +709,7 @@ $('nav').addEventListener('click', e => {
   if (k === 'recap') return showRecap();
   if (k) go(k);
 });
+$('meRow').addEventListener('click', e => { const k = e.target.closest('button')?.dataset.k; if (k) go(k); });
 $('q').addEventListener('input', () => render(true));
 $('genre').addEventListener('change', () => render(true));
 $('favOnly').addEventListener('click', e => {
@@ -725,7 +738,6 @@ $('addForm').addEventListener('submit', async e => {
   toast(`${t('Додано:')} ${added}${urls.length - added ? `${t(', вже були в списку:')} ${urls.length - added}` : ''}`);
 });
 
-$('ver').textContent = `${t('Версія')} ${chrome.runtime.getManifest().version}`;
 chrome.storage.onChanged.addListener((ch, area) => {
   if (area !== 'local') return;
   if (ch.settings) return render(true); // appearance changes apply immediately
@@ -735,6 +747,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => reco
 await render(true);
 if (params.get('id') && byId(params.get('id'))) openDrawer(params.get('id'));
 setInterval(() => render(), 60000);
+if (acct.signedIn && view !== 'friends') setTimeout(loadBadge, 1500);
 
 renderUpdate($('upd'), { updater: { run: Updater.updateNow } });
 if (params.get('update')) $('upd').scrollIntoView({ block: 'center' });
