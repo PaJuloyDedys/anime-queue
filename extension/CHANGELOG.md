@@ -2,7 +2,7 @@
 
 ## 3.2.2 - 2026-12-25
 - Popup redesign. It is exactly as tall as Chrome allows and only the list scrolls, with the scrollbar hidden and a soft fade at the bottom; before, the page and the list both had scrollbars.
-- Rows: one progress bar, what's next on the left, progress on the right, "+N new" beside the title. Row actions float over the row on hover, so "untouched for N days" is no longer cut off; rows in Watching also get "Continue watching".
+- Rows: one progress bar, what's next on the left, progress on the right, "+N new" beside the title. On hover the poster shows a play sign and the title line gets "⋯" with a menu in words (pause, planned, delete), so nothing covers the row and "untouched for N days" is no longer cut off.
 - The anime in the current tab takes one compact row with its poster.
 - Account: an avatar with a sync dot opens a menu over the list (sync and its error, other accounts, settings, sign out), or the sign-in form when signed out. Escape or a click outside closes it.
 - Notifications in the same style: "Remind tomorrow" is an icon, only room invitations have a red button, and the bell stays visible when there is nothing new.

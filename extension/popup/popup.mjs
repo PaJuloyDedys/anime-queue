@@ -8,12 +8,16 @@ translateDom();
 
 const $ = id => document.getElementById(id);
 const LISTS = [['watching', t('Дивлюсь')], ['paused', t('Відкладено')], ['planned', t('В планах')], ['deleted', t('Видалені')]];
-// Move buttons shown for each list
+const line = d => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const PLAY = '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6.5 4l9 6-9 6z"/></svg>';
+const DOTS = '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4.5" cy="10" r="1.7"/><circle cx="10" cy="10" r="1.7"/><circle cx="15.5" cy="10" r="1.7"/></svg>';
+const PAUSE = line('M7 4.5v11M13 4.5v11'), PLAN = line('M5.5 3.5h9v13l-4.5-3-4.5 3z'), CROSS = line('M5.5 5.5l9 9M14.5 5.5l-9 9'), PLAY_LINE = line('M6.5 4l9 6-9 6z');
+// What the ⋯ menu offers in each list
 const MOVES = {
-  watching: [['paused', 'pause', t('Відкласти')], ['planned', 'plan', t('В плани')]],
-  paused: [['watching', 'play', t('Повернути в «Дивлюсь»')], ['planned', 'plan', t('В плани')]],
-  planned: [['watching', 'play', t('Почати дивитись')], ['paused', 'pause', t('Відкласти')]],
-  deleted: [['watching', 'play', t('Повернути в «Дивлюсь»')], ['planned', 'plan', t('Повернути в «В планах»')]]
+  watching: [['paused', PAUSE, t('Відкласти')], ['planned', PLAN, t('Перенести в «В планах»')]],
+  paused: [['watching', PLAY_LINE, t('Повернути в «Дивлюсь»')], ['planned', PLAN, t('Перенести в «В планах»')]],
+  planned: [['watching', PLAY_LINE, t('Перенести в «Дивлюсь»')], ['paused', PAUSE, t('Відкласти')]],
+  deleted: [['watching', PLAY_LINE, t('Повернути в «Дивлюсь»')], ['planned', PLAN, t('Повернути в «В планах»')]]
 };
 const MOVED = { watching: t('Повернуто в «Дивлюсь»'), paused: t('Відкладено'), planned: t('Перенесено в «В планах»') };
 
@@ -29,7 +33,6 @@ const asTitleTab = tab => {
 let toastTimer = null;
 
 $('dash').innerHTML = ICONS.grid;
-const line = d => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const BACK = line('M12 4.5L6.5 10l5.5 5.5'), PLUS = line('M10 4.5v11M4.5 10h11'), CLOCK = line('M10 3.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM10 6.5V10l2.5 1.5');
 const SLIDERS = line('M3 6h7M14 6h3M3 14h3M10 14h7M12 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM8 12a2 2 0 1 1 0 4 2 2 0 0 1 0-4z'), EXIT = line('M8 3.5H4.5v13H8M12.5 6.5L16 10l-3.5 3.5M16 10H8');
 
@@ -85,40 +88,99 @@ function row(it, settings) {
   const when = it.status === 'deleted' ? '' : ago(touched(it));
   li.title = `${it.title}${when ? ` (${when})` : ''}\n${t('Відкрити:')} ${it.lastUrl || it.url}`;
   const fresh = it.status !== 'deleted' ? newEpisodes(it) : 0;
-  const moves = (MOVES[it.status] || MOVES.watching)
-    .map(([to, icon, label]) => `<button class="icon-btn" data-move="${to}" title="${label}" aria-label="${label}">${ICONS[icon]}</button>`).join('');
+  li.dataset.id = it.id;
   li.innerHTML = `
-    ${posterHtml(it)}
+    <div class="pw">${posterHtml(it)}${it.status === 'deleted' ? '' : `<span class="play">${PLAY}</span>`}</div>
     <div class="info">
-      <div class="top"><div class="title">${it.fav ? `<span class="fav" title="${t('Улюблене')}">♥</span> ` : ''}${esc(it.title)}</div>${fresh ? `<span class="tag new">+${fresh} ${plural(fresh, 'newEps')}</span>` : ''}</div>
+      <div class="top"><div class="title">${it.fav ? `<span class="fav" title="${t('Улюблене')}">♥</span> ` : ''}${esc(it.title)}</div>${fresh ? `<span class="tag new">+${fresh} ${plural(fresh, 'newEps')}</span>` : ''}<button class="icon-btn dots" aria-haspopup="menu" aria-expanded="false" title="${t('Ще дії')}" aria-label="${t('Ще дії')}">${DOTS}</button></div>
       ${barHtml(it)}
       <div class="meta">${metaHtml(it, settings)}</div>
-    </div>
-    <div class="acts">${it.status === 'watching' ? `<button class="icon-btn" data-open title="${t('Продовжити перегляд')}" aria-label="${t('Продовжити перегляд')}">${ICONS.play}</button>` : ''}${moves}${it.status === 'deleted' ? '' : `<button class="icon-btn danger" data-del title="${t('Видалити (піде у «Видалені»)')}" aria-label="${t('Видалити')}">${ICONS.x}</button>`}</div>`;
+    </div>`;
 
   const open = async () => { await send({ type: 'open', id: it.id }); window.close(); };
   li.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === li) open(); });
-  li.addEventListener('click', async e => {
-    const btn = e.target.closest('button');
-    if (!btn || 'open' in btn.dataset) return open();
-    e.stopPropagation();
-    if (btn.dataset.move) {
-      const from = it.status;
-      if (from === 'deleted') {
-        await send({ type: 'restore', id: it.id, status: btn.dataset.move });
-        toast(`${t('Повернуто:')} ${it.title}`, () => send({ type: 'delete', id: it.id }));
-      } else {
-        await send({ type: 'update', id: it.id, patch: { status: btn.dataset.move } });
-        toast(`${MOVED[btn.dataset.move]}: ${it.title}`, () => send({ type: 'update', id: it.id, patch: { status: from } }));
-      }
-    } else if ('del' in btn.dataset) {
-      const r = await send({ type: 'delete', id: it.id });
-      toast(t('Перенесено у «Видалені»'), () => send({ type: 'restore', id: it.id, status: r.prevStatus }));
-    }
+  li.addEventListener('click', e => {
+    if (!e.target.closest('.dots')) return open();
+    if (menu?.id === it.id) closeMenu();
+    else openMenu(it, li, e.detail === 0);
   });
   return li;
 }
 
+// ---------- the row's ⋯ menu ----------
+
+let menu = null;   // the title it is open for
+
+function openMenu(it, li, byKey) {
+  closeMenu();
+  menu = it;
+  const box = $('rowMenu');
+  box.innerHTML = (MOVES[it.status] || MOVES.watching)
+    .map(([to, icon, label]) => `<button role="menuitem" data-move="${to}">${icon}${label}</button>`).join('')
+    + (it.status === 'deleted' ? '' : `<button role="menuitem" data-del title="${t('Видалити (піде у «Видалені»)')}">${CROSS}${t('Видалити')}</button>`);
+  box.hidden = false;
+  placeMenu(li);
+  if (byKey) box.querySelector('button').focus();
+}
+
+// Under the button, or above it when there is no room below.
+function placeMenu(li) {
+  li.classList.add('menu-open');
+  const dots = li.querySelector('.dots'), box = $('rowMenu');
+  dots.setAttribute('aria-expanded', 'true');
+  const at = dots.getBoundingClientRect(), h = box.offsetHeight;
+  box.style.top = `${at.bottom + 4 + h <= innerHeight - 8 ? at.bottom + 4 : Math.max(8, at.top - 4 - h)}px`;
+}
+
+function closeMenu() {
+  if (!menu) return null;
+  menu = null;
+  $('rowMenu').hidden = true;
+  const li = document.querySelector('li.menu-open');
+  li?.classList.remove('menu-open');
+  li?.querySelector('.dots').setAttribute('aria-expanded', 'false');
+  return li;
+}
+
+// The list was redrawn (a sync, a new episode): keep the menu on its row, or close it if the row is gone.
+function keepMenu() {
+  if (!menu) return;
+  const li = [...$('list').children].find(x => x.dataset.id === menu.id);
+  const now = lastItems.find(i => i.id === menu.id);
+  if (!li || now?.status !== menu.status) return closeMenu();
+  placeMenu(li);
+}
+
+$('rowMenu').addEventListener('click', async e => {
+  const btn = e.target.closest('button'), it = menu;
+  if (!btn || !it) return;
+  closeMenu();
+  const to = btn.dataset.move, from = it.status;
+  if (!to) {
+    const r = await send({ type: 'delete', id: it.id });
+    toast(t('Перенесено у «Видалені»'), () => send({ type: 'restore', id: it.id, status: r.prevStatus }));
+  } else if (from === 'deleted') {
+    await send({ type: 'restore', id: it.id, status: to });
+    toast(`${t('Повернуто:')} ${it.title}`, () => send({ type: 'delete', id: it.id }));
+  } else {
+    await send({ type: 'update', id: it.id, patch: { status: to } });
+    toast(`${MOVED[to]}: ${it.title}`, () => send({ type: 'update', id: it.id, patch: { status: from } }));
+  }
+});
+
+$('rowMenu').addEventListener('keydown', e => {
+  const all = [...$('rowMenu').querySelectorAll('button')], k = all.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); all[(k + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].focus(); }
+  else if (e.key === 'Tab') { e.preventDefault(); closeMenu()?.querySelector('.dots').focus(); }
+});
+
+// A click outside closes the menu; inside the list it does nothing else, so a title is not opened by accident.
+document.addEventListener('click', e => {
+  if (!menu || $('rowMenu').contains(e.target) || e.target.closest('.dots')) return;
+  closeMenu();
+  if ($('scroll').contains(e.target)) { e.preventDefault(); e.stopPropagation(); }
+}, true);
+$('scroll').addEventListener('scroll', () => { closeMenu(); });
 
 // ---------- account ----------
 
@@ -274,8 +336,9 @@ $('me').addEventListener('click', async () => {
 $('veil').addEventListener('click', closeAcct);
 // Escape closes what is open on top; only then the popup itself.
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || (!acctOpen && $('notesView').hidden)) return;
+  if (e.key !== 'Escape' || (!menu && !acctOpen && $('notesView').hidden)) return;
   e.preventDefault();
+  if (menu) return closeMenu()?.querySelector('.dots').focus();
   if (acctOpen) { closeAcct(); $('me').focus(); } else { showNotes(false); $('bell').focus(); }
 });
 
@@ -511,8 +574,9 @@ async function renderInner() {
   if (!shown.length) {
     const empty = {
       watching: `${t('Тут будуть тайтли, які ти дивишся зараз.')}<br>${t('Відкрий сторінку аніме й натисни')} <b>${t('Зберегти й закрити')}</b>.`,
-      paused: `${t('Нічого не відкладено.')}<br>${t('Наведи на тайтл у «Дивлюсь» і натисни паузу, щоб прибрати його сюди.')}`,
+      paused: `${t('Нічого не відкладено.')}<br>${t('Натисни ⋯ на тайтлі у «Дивлюсь» і вибери «Відкласти», щоб прибрати його сюди.')}`,
       planned: `${t('Список «В планах» порожній.')}<br>${t('Правий клік на посиланні аніме-сайту додає тайтл сюди.')}`,
+      adult: t('Тут порожньо.'),
       deleted: `${t('Видалених немає.')}<br>${t('Усе, що видаляєш, збирається тут, і його можна повернути.')}`
     }[list];
     const hint = !q && !acct.signedIn && !items.length ? `<br><br>${t('Вже маєш акаунт? Натисни')} <b>${t('Увійти')}</b> ${t('вгорі, і тайтли підтягнуться.')}` : '';
@@ -529,6 +593,7 @@ async function renderInner() {
     ul.append(more);
   }
 
+  keepMenu();
   await renderNow(items, settings);
 }
 

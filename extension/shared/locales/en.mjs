@@ -107,7 +107,6 @@ export default {
  "Відкрий сторінку аніме й натисни": "Open an anime page and press",
  "Сховати вкладку": "Park tab",
  "Нічого не відкладено.": "Nothing paused.",
- "Наведи на тайтл у «Дивлюсь» і натисни паузу, щоб прибрати його сюди.": "Hover a title in “Watching” and press pause to move it here.",
  "Список «В планах» порожній.": "“Planned” is empty.",
  "Правий клік на посиланні аніме-сайту додає тайтл сюди.": "Right-click a link on an anime site to add it here.",
  "Видалених немає.": "Nothing deleted.",
@@ -839,5 +838,9 @@ export default {
  "Увійди, і тайтли синхронізуватимуться самі.": "Sign in and your titles sync by themselves.",
  "Щонайменше 6 символів": "At least 6 characters",
  "Додати інший акаунт": "Add another account",
- "Тайтли залишаться в акаунті": "Your titles stay in the account"
+ "Тайтли залишаться в акаунті": "Your titles stay in the account",
+ "Ще дії": "More actions",
+ "Перенести в «В планах»": "Move to Planned",
+ "Перенести в «Дивлюсь»": "Move to Watching",
+ "Натисни ⋯ на тайтлі у «Дивлюсь» і вибери «Відкласти», щоб прибрати його сюди.": "Press ⋯ on a title in “Watching” and pick “Pause” to move it here."
 };
