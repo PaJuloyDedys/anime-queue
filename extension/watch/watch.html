@@ -12,11 +12,14 @@
 <body>
 <div class="ambient" id="ambient" aria-hidden="true"></div>
 <header class="wtop">
+  <div class="tl">
+    <a id="onSite" class="quiet linkbtn" target="_blank" rel="noopener">На YummyAnime ↗</a>
+  </div>
   <a class="wordmark brand" href="../dashboard/dashboard.html" title="Огляд"><img src="../assets/icons/48.png" alt=""><span class="wm">Tsuzuki</span></a>
-  <span class="grow"></span>
-  <button id="together" class="quiet" aria-pressed="false" aria-haspopup="true">👥 Разом</button>
-  <button id="theater" class="quiet" aria-pressed="false" title="Режим кінотеатру (T)">Кінотеатр</button>
-  <a id="onSite" class="quiet linkbtn" target="_blank" rel="noopener">На YummyAnime ↗</a>
+  <div class="tr">
+    <button id="together" class="quiet" aria-pressed="false" aria-haspopup="true"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7.5" cy="6.5" r="3"/><path d="M1.8 16.5c0-3.2 2.5-5 5.700-5s5.700 1.800 5.700 5M13 3.800a3 3 0 0 1 0 5.400M15 11.900c2 .6 3.200 2.200 3.200 4.600"/></svg><span>Разом</span></button>
+    <button id="theater" class="quiet" aria-pressed="false" title="Режим кінотеатру (T)">Кінотеатр</button>
+  </div>
   <div class="roompop" id="roomPop" hidden>
     <b>Дивитися разом</b>
     <p class="muted small">Пауза, запуск і перемотування спільні для всіх у кімнаті. Потрібен акаунт Tsuzuki у тебе й у друзів.</p>
@@ -57,8 +60,8 @@
       <button id="markEp" aria-pressed="false"><svg class="chk" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.6l3.2 3.1L13 4.6"/></svg><span id="markText"></span></button>
     </div>
     <p id="hint" class="hint" hidden></p>
-    <div class="about" id="about" hidden>
-      <h1 id="title"></h1>
+    <div class="about card" id="about" hidden>
+      <h1 id="title" class="sr"></h1>
       <p class="meta" id="meta"></p>
       <div class="genres" id="genres"></div>
       <p class="desc" id="desc"></p>

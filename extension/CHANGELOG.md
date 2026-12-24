@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.2.1 - 2026-12-25
+- Watch page header: a frosted bar with the logo in the middle, the YummyAnime link on the left, Together and Theater on the right. Its text was muted and lay straight on the ambient poster, unreadable on some colours. Together has a line icon instead of an emoji that vanished on dark.
+- The description, genres and facts are in a card as wide as the player; the title isn't repeated there (it stays next to the poster, and for screen readers).
+- Watched episode numbers have more contrast; no sideways scrolling in narrow windows (the glow behind the player stuck out).
+
 ## 3.2.0 - 2026-12-25
 - Watch page on wide screens (over 1500 px): episodes and dubs move to a panel on the left of the player, so the dub list gets the full height; the right side keeps the room, the title and the list. Narrower windows keep both on the right.
 - Franchise card: the title's watch order (seasons, films, specials) with posters and the list each one is in; a click opens it on the watch page (in a new tab while in a room).
