@@ -735,6 +735,7 @@ export default {
  "Не вдалося записати файл {f}: {m}": "Couldn't write the file {f}: {m}",
  "без автовідмітки": "no auto-marking",
  "Цей плеєр не повідомляє, що серію переглянуто: відміть її кнопкою «✓ Переглянуто». Для автовідмітки обери озвучку з Kodik, Alloha або Aksor.": "This player doesn't report when an episode is watched: mark it with “✓ Watched”. For automatic marks pick a dub on Kodik, Alloha or Aksor.",
+ "Франшиза": "Franchise",
  "Далі: серія {n}": "Next: episode {n}",
  "Тайтл не вказано.": "No title given.",
  "Шукаю «{t}» на YummyAnime…": "Looking for “{t}” on YummyAnime…",

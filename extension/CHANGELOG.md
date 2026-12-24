@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.2.0 - 2026-12-25
+- Watch page on wide screens (over 1500 px): episodes and dubs move to a panel on the left of the player, so the dub list gets the full height; the right side keeps the room, the title and the list. Narrower windows keep both on the right.
+- Franchise card: the title's watch order (seasons, films, specials) with posters and the list each one is in; a click opens it on the watch page (in a new tab while in a room).
+- The next-episode badge also shows in the player's own full screen (Kodik and Alloha). The page can't draw over it, so a small content script (`content/player.mjs`) draws the badge inside the player's frame. It works only in frames embedded by Tsuzuki's watch page. New access: kodikplayer.com and alloha.yani.tv.
+
 ## 3.1.6 - 2026-12-25
 - Alloha is fully supported next to Kodik: episodes are marked by themselves, the page keys (space/K, ←/→) work and rooms can use it. It now reports `timeupdate/play/pause/seek/duration` and takes `play/pause/seek` as JSON strings. A chosen episode starts without another click.
 - One "skip opening" button: Kodik and Alloha show their own (it works in full screen too), so ours, which covered it, is only used with Aksor.

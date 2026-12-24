@@ -25,6 +25,16 @@
   </div>
 </header>
 <div class="wgrid">
+  <aside class="wside wleft">
+    <div class="card">
+      <div class="lbl">Серії</div>
+      <div class="eps" id="eps"></div>
+    </div>
+    <div class="card">
+      <div class="lbl">Озвучка</div>
+      <div class="dubs" id="dubs"></div>
+    </div>
+  </aside>
   <section class="wplayer">
     <div class="glow" id="glow" aria-hidden="true"></div>
     <div class="screen" id="screen">
@@ -55,7 +65,7 @@
       <button class="quiet more" id="descMore" hidden>Більше</button>
     </div>
   </section>
-  <aside class="wside">
+  <aside class="wside wright">
     <div class="card room" id="roomCard" hidden>
       <div class="roomhead"><span class="lbl">Дивимось разом</span><span class="grow"></span><button id="roomLeave" class="quiet small">Вийти</button></div>
       <div class="codeline"><span class="muted small">Код</span><b id="roomCode"></b><span class="grow"></span><button id="roomCopy" title="Копіювати запрошення">Скопіювати</button></div>
@@ -73,13 +83,9 @@
       <div class="prog"><div class="bar"><i id="progBar"></i></div><span id="progText" class="muted"></span></div>
       <p id="nextAir" class="muted small" hidden></p>
     </div>
-    <div class="card">
-      <div class="lbl">Серії</div>
-      <div class="eps" id="eps"></div>
-    </div>
-    <div class="card">
-      <div class="lbl">Озвучка</div>
-      <div class="dubs" id="dubs"></div>
+    <div class="card" id="franCard" hidden>
+      <div class="lbl">Франшиза</div>
+      <div class="fran" id="fran"></div>
     </div>
   </aside>
 </div>

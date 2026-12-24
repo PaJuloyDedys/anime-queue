@@ -146,6 +146,30 @@ function renderAbout() {
     $('nextAir').hidden = false;
   }
 }
+// The franchise in watch order: where each title is in my lists, a click opens it here.
+function renderFranchise(items, origin) {
+  const order = (anime?.viewing_order || []).filter(o => o.anime_url && o.title);
+  if (order.length < 2) return;
+  const mine = new Map(items.map(i => [normUrl(i.url), i]));
+  $('fran').innerHTML = order.map(o => {
+    const url = `${origin}/catalog/item/${o.anime_url}`, it = mine.get(normUrl(url)), here = o.anime_id === anime.anime_id;
+    const poster = abs(o.poster?.small || o.poster?.medium || '');
+    const st = it && it.status !== 'deleted' ? STATUSES[it.status] : '';
+    const sub = [o.type?.shortname || o.type?.name, o.year || '', st && `${it.status === 'done' ? '✓ ' : ''}${st}`].filter(Boolean).join(' · ');
+    const q = new URLSearchParams({ u: url, t: o.title, p: poster });
+    return `<a href="watch.html?${esc(q.toString())}" ${here ? 'aria-current="true"' : ''} title="${esc(o.title)}">${poster ? `<img src="${esc(poster)}" alt="" loading="lazy">` : ''}<span>${esc(o.title)}<small>${esc(sub)}</small></span></a>`;
+  }).join('');
+  $('franCard').hidden = false;
+  const on = $('fran').querySelector('[aria-current]');
+  if (on) $('fran').scrollTop += on.getBoundingClientRect().top - $('fran').getBoundingClientRect().top - 60;
+}
+$('fran').onclick = e => {
+  const a = e.target.closest('a');
+  if (!a) return;
+  if (a.hasAttribute('aria-current')) e.preventDefault();
+  else if (T.inRoom()) { e.preventDefault(); window.open(a.href, '_blank'); }      // don't walk out of the room
+};
+
 // Ambient light: the poster, blurred, glows behind the player and fills the page margins.
 function ambient(src) {
   const img = new Image();
@@ -253,6 +277,7 @@ addEventListener('message', e => {
   if (!frame || e.source !== frame.contentWindow) return;
   const d = e.data;
   if (typeof d === 'string') { if (playerOf(current)?.name === 'alloha') onAlloha(d); return; }
+  if (d?.tsuzuki === 'next' || d?.tsuzuki === 'later') { if (!$('nextCard').hidden) $(d.tsuzuki === 'next' ? 'nextNow' : 'nextCancel').click(); return; }
   if (!d || typeof d !== 'object' || typeof d.key !== 'string') return;
   if (d.key === 'kodik_player_time_update') playerTime(+d.value || 0);
   else if (d.key === 'kodik_player_duration_update') duration = +d.value || 0;
@@ -312,16 +337,20 @@ function playerStarted() {
 
 // ---------- next episode ----------
 
-// Only a badge: the episode never changes without the viewer's click. (The player's own full screen
-// covers it; it is there when they leave full screen.)
+// Only a badge: the episode never changes without the viewer's click.
 function offerNext() {
   const i = list.findIndex(v => v.number === current?.number), next = list[i + 1];
   if (!next) return;
   $('nextText').textContent = t('Далі: серія {n}', { n: next.number });
   $('nextNow').onclick = () => { cancelNext(); play(next); };
   $('nextCard').hidden = false;
+  offerInPlayer({ text: $('nextText').textContent, yes: t('Дивитися'), no: t('Не зараз') });
 }
-function cancelNext() { $('nextCard').hidden = true; }
+function cancelNext() { $('nextCard').hidden = true; offerInPlayer(null); }
+// The same badge for the player's full screen: drawn inside its frame by content/player.mjs.
+function offerInPlayer(offer) {
+  if (frame && current && /^(kodik|alloha)$/.test(playerOf(current)?.name)) frame.contentWindow?.postMessage({ tsuzukiOffer: offer }, new URL(frame.src).origin);
+}
 $('nextCancel').onclick = cancelNext;
 
 // ---------- controls ----------
@@ -494,6 +523,7 @@ async function main() {
   if (!titleName) titleName = anime?.title || '';
   renderAbout();
   renderSide();
+  renderFranchise(items, y.origin);
   if (!videos.length) return stage(`${t('YummyAnime ще не має плеєрів для цього тайтлу.')}<br><a href="${titleUrl}">${t('Відкрити на сайті')}</a>`);
   if (!item?.total && anime?.episodes?.count && item) item.total = anime.episodes.count;
   if (dubKey && !videos.some(v => keyOf(v) === dubKey)) dubKey = '';

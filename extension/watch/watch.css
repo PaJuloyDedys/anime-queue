@@ -3,15 +3,18 @@ body { margin: 0; background: var(--paper); color: var(--ink); }
 .grow { flex: 1; }
 .muted { color: var(--muted); }
 .small { font-size: 12.5px; }
-.wtop { display: flex; align-items: center; gap: 10px; padding: 10px 22px; max-width: 1480px; margin: 0 auto; box-sizing: border-box; }
+.wtop { display: flex; align-items: center; gap: 10px; padding: 10px 22px; max-width: 1800px; margin: 0 auto; box-sizing: border-box; }
 .wtop .wordmark { display: flex; align-items: center; gap: 8px; font-size: 17px; text-decoration: none; color: inherit; --wm-img: 32px; }
 .wtop .wordmark img { width: 24px; height: 24px; border-radius: 6px; }
 .linkbtn { text-decoration: none; display: inline-flex; align-items: center; height: 34px; padding: 0 12px; border-radius: 9px; color: var(--muted); }
 .linkbtn:hover { color: var(--ink); background: var(--accent-soft); }
 #theater[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 
-.wgrid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; max-width: 1480px; margin: 0 auto; padding: 0 22px 40px; box-sizing: border-box; align-items: start; }
-.wplayer { min-width: 0; }
+/* wide screens: episodes and dubs | player | room, title, list and franchise; narrower ones: both panels on the right */
+.wgrid { display: grid; grid-template: "left player right" auto / 300px minmax(0, 1fr) 320px; gap: 20px; max-width: 1800px; margin: 0 auto; padding: 0 22px 40px; box-sizing: border-box; align-items: start; }
+.wplayer { min-width: 0; grid-area: player; }
+.wleft { grid-area: left; }
+.wright { grid-area: right; }
 .stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 14px; overflow: hidden; }
 .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .stage .msg { position: absolute; inset: 0; display: grid; place-items: center; color: #ddd; text-align: center; padding: 24px; line-height: 1.5; }
@@ -69,22 +72,44 @@ body { margin: 0; background: var(--paper); color: var(--ink); }
 .eps button.seen { background: var(--accent-soft); border-color: transparent; color: var(--muted); }
 .eps button[aria-current="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .dubs { display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow: auto; }
-.dubs button { display: flex; justify-content: space-between; align-items: center; gap: 8px; height: auto; min-height: 34px; padding: 6px 10px; text-align: left; border-radius: 9px; font-size: 13.5px; }
+.dubs button { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 8px; height: auto; min-height: 34px; padding: 6px 10px; text-align: left; border-radius: 9px; font-size: 13.5px; }
 .dubs button small { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
 .dubs button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .dubs button[aria-pressed="true"] small { color: inherit; opacity: .8; }
 .dubs .sep { font-size: 11.5px; color: var(--muted); margin: 6px 2px 2px; }
 
+/* franchise in watch order */
+.fran { display: flex; flex-direction: column; gap: 4px; max-height: 330px; overflow: auto; }
+.fran a { display: flex; align-items: center; gap: 10px; padding: 5px; border-radius: 9px; color: inherit; text-decoration: none; }
+.fran a:hover { background: var(--accent-soft); }
+.fran a[aria-current="true"] { background: var(--accent-soft); font-weight: 650; }
+.fran img { width: 34px; height: 48px; object-fit: cover; border-radius: 6px; flex: none; background: var(--line); }
+.fran span { min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; line-height: 1.3; }
+.fran small { color: var(--muted); font-size: 11.5px; font-weight: 400; }
+
 /* theater: the player takes the window; the panel moves below */
 body.theater { background: #050506; color: #ddd; }
 body.theater .wtop { max-width: none; }
-body.theater .wgrid { grid-template-columns: 1fr; max-width: none; padding: 0; }
+body.theater .wgrid { grid-template: "player" auto "right" auto "left" auto / minmax(0, 1fr); max-width: none; padding: 0; }
 body.theater .stage { border-radius: 0; aspect-ratio: auto; height: calc(100vh - 56px); }
 body.theater .wctl, body.theater .about, body.theater .hint, body.theater .wside { max-width: 1280px; width: 100%; margin-left: auto; margin-right: auto; padding: 0 22px; box-sizing: border-box; }
 body.theater .wside { position: static; max-height: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); padding-bottom: 30px; }
+body.theater .fran a:hover, body.theater .fran a[aria-current="true"] { background: #2a2a31; color: #fff; }
 body.theater .card { background: #121216; border-color: #24242b; }
 body.theater .wctl button:not(.primary):not([aria-pressed="true"]), body.theater .eps button:not([aria-current="true"]):not(.seen), body.theater .dubs button:not([aria-pressed="true"]), body.theater #status { background: #1b1b20; color: #ddd; border-color: #2a2a31; }
-@media (max-width: 980px) { .wgrid { grid-template-columns: 1fr; } .wside { position: static; max-height: none; } }
+@media (min-width: 1501px) {      /* the dubs take the height that is left, so only their list scrolls */
+  body:not(.theater) .wleft { max-height: calc(100vh - 76px); overflow: visible; }
+  body:not(.theater) .wleft .card { flex: none; }
+  body:not(.theater) .wleft .card:last-child { flex: 0 1 auto; min-height: 200px; display: flex; flex-direction: column; box-sizing: border-box; }
+  body:not(.theater) .wleft .dubs { max-height: none; min-height: 0; }
+}
+@media (max-width: 1500px) {
+  .wgrid { grid-template: "player right" auto "player left" 1fr / minmax(0, 1fr) 340px; row-gap: 12px; max-width: 1480px; }
+  .wtop { max-width: 1480px; }
+  .fran { max-height: 176px; }
+  .wside { position: static; max-height: none; }
+}
+@media (max-width: 980px) { .wgrid { grid-template: "player" auto "right" auto "left" auto / minmax(0, 1fr); } .wside { position: static; max-height: none; } }
 @media (max-width: 720px) { .wtop { padding: 8px 10px; } .wgrid { padding: 0 10px 30px; } .linkbtn { display: none; } }
 
 /* ---------- 3.0.2: ambient light and motion ---------- */

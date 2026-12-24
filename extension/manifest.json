@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_appName__",
-  "version": "3.1.6",
+  "version": "3.2.0",
   "description": "__MSG_appDesc__",
   "permissions": [
     "storage",
@@ -60,6 +60,17 @@
       "js": [
         "content/content.mjs"
       ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "*://*.kodikplayer.com/*",
+        "*://alloha.yani.tv/*"
+      ],
+      "js": [
+        "content/player.mjs"
+      ],
+      "all_frames": true,
       "run_at": "document_idle"
     }
   ],

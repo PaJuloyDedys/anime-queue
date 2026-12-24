@@ -29,6 +29,7 @@
  "background/tabs.mjs",
  "background/toolbar.mjs",
  "content/content.mjs",
+ "content/player.mjs",
  "dashboard/admin-view.mjs",
  "dashboard/ctx.mjs",
  "dashboard/dashboard.css",
