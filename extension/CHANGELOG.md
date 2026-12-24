@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.1.6 - 2026-12-25
+- Alloha is fully supported next to Kodik: episodes are marked by themselves, the page keys (space/K, ←/→) work and rooms can use it. It now reports `timeupdate/play/pause/seek/duration` and takes `play/pause/seek` as JSON strings. A chosen episode starts without another click.
+- One "skip opening" button: Kodik and Alloha show their own (it works in full screen too), so ours, which covered it, is only used with Aksor.
+- The next episode no longer starts by itself: at the ending a badge in the player's bottom right corner offers it (Watch / Not now). It can't be shown over the player's own full screen; it is there after leaving it.
+- Default dub: with equally many episodes Kodik comes first, then Alloha, then Aksor (it was Aksor by chance).
+- Known: YummyAnime's CVH page now hides that player's own controls, and its video needs VK's servers. CVH stays in the list, unsupported.
+
 ## 3.1.5 - 2026-12-11
 - Fix: watching in the player's full screen, the switch to the next episode threw you out of full screen and the new player's full-screen button then only toggled its icon. The player's frame was removed while it was in full screen; now the page leaves full screen first and replaces the frame after that.
 - Removed Tsuzuki's own full screen from 3.1.4 (button under the player, F): in Chrome a full screen started by the page leaves the player's own full-screen button hanging (its request never completes until the next episode). Full screen is the player's own again; the focus handoff and the space/arrow keys stay.

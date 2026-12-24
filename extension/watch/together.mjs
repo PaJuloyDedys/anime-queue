@@ -7,7 +7,7 @@
 // pushed to the others over a Realtime broadcast channel, and the row is polled as a fallback
 // (every 2 s while the websocket is down, otherwise every 6 s for members and the ready check).
 //
-// Only players that take commands (Kodik, Aksor) can be synced; watch.mjs keeps the room on them.
+// Only players that take commands (Kodik, Alloha, Aksor) can be synced; watch.mjs keeps the room on them.
 // Ready barrier: when someone switches the episode, everyone's player has to start first (each
 // shows its own pre-roll ad of a different length); the one who switched starts playback once
 // all online members are ready, or anyone can start without the slow ones after a while.
@@ -89,7 +89,7 @@ class Channel {
 // ---------- entering and leaving ----------
 
 export async function create() {
-  if (!api.canSync()) throw new Error(t('Спільний перегляд працює з озвучками Kodik і Aksor: обери одну з них.'));
+  if (!api.canSync()) throw new Error(t('Спільний перегляд працює з озвучками Kodik, Alloha й Aksor: обери одну з них.'));
   const info = api.info();
   const r = await req({ type: 'room-create', room: { url: info.url, title: info.title, poster: info.poster, episode: api.episode(), dub: api.dub() } });
   enter(r.room, false);

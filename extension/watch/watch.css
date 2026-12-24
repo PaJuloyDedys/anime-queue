@@ -23,6 +23,7 @@ body { margin: 0; background: var(--paper); color: var(--ink); }
 .skip:hover { background: var(--accent); color: var(--accent-ink); }
 .nextcard { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; border-radius: 12px; background: rgba(20, 20, 24, .9); color: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
 .nextcard button:not(.primary) { background: rgba(255,255,255,.14); color: #fff; border: 0; }
+.screen[data-player="kodik"] .nextcard, .screen[data-player="alloha"] .nextcard { bottom: 130px; }   /* above their own "skip ending" button */
 .nextcard[hidden], .skip[hidden] { display: none; }
 
 /* the controls row sits on its own frosted bar, so it reads on any ambient colour */

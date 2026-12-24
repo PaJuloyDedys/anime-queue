@@ -6,8 +6,8 @@
 // content.mjs on YummyAnime, so auto-add (rule 1), episode marks, the bell and "To the tab" work
 // the same whichever way the user watches.
 //
-// Kodik and Aksor post their state and accept commands (WATCH-3.0.md); CVH and Alloha only play,
-// so with them episodes are marked by hand.
+// Kodik, Alloha and Aksor post their state and accept commands (WATCH-3.0.md); CVH only plays,
+// so with it episodes are marked by hand.
 import { getState, send, normUrl, esc, STATUSES } from '../shared/store.mjs';
 import { applyTheme, startSeason, stopSeason, resolveSeason } from '../shared/theme.mjs';
 import { t, setLang, getLang, translateDom, locale, plural } from '../shared/i18n.mjs';
@@ -20,21 +20,25 @@ let titleUrl = params.get('u') || '';
 const roomParam = params.get('room') || '';
 const abs = u => (u || '').startsWith('//') ? 'https:' + u : u;
 const WATCH_SHARE = 0.85;           // same rule as on YummyAnime
-const NEXT_IN = 5;                   // seconds before the next episode starts
 
-// Players that talk to us: how to recognise them and how to send them commands.
+// Players that talk to us: how to recognise them and how to send them commands. In order of
+// preference: with equally many episodes, the first one's dub is the default.
+// ownSkip: the player shows its own "skip opening" button in the same corner, so ours stays hidden.
 const PLAYERS = [
-  { name: 'kodik', test: /kodik/i, cmd: (m, s) => ({ key: 'kodik_player_api', value: m === 'seek' ? { method: 'seek', seconds: s } : { method: m } }) },
+  { name: 'kodik', test: /kodik/i, ownSkip: true, cmd: (m, s) => ({ key: 'kodik_player_api', value: m === 'seek' ? { method: 'seek', seconds: s } : { method: m } }) },
+  // Alloha talks in JSON strings, tells its duration only when asked.
+  { name: 'alloha', test: /alloha/i, ownSkip: true, cmd: (m, s) => JSON.stringify(m === 'seek' ? { api: 'seek', value: s } : { api: m }) },
   { name: 'aksor', test: /aksor/i, cmd: (m, s) => m === 'seek' ? { key: 'player_seek', value: s } : { key: `player_${m}` } },
 ];
 const playerOf = v => PLAYERS.find(p => p.test.test(v.data.player) || p.test.test(v.iframe_url)) || null;
 
 let item = null;            // hello snapshot: { id, tracked, watched, dub, total }
 let videos = [], list = [], dubKey = '', current = null, frame = null, anime = null, titleName = '';
-let time = 0, duration = 0, markedEp = null, nextTimer = 0, endingFired = false;
+let time = 0, duration = 0, markedEp = null, endingFired = false;
 let shownSeen = null, shownEp = null;   // what renderEps drew last: newly seen/current buttons animate
 let season = null;                      // falling particles, paused in theater mode
 let playing = false, started = false, tick = null;   // local player state (watching together, keys)
+let pauseTimer = 0, startTimer = 0, askedAt = 0, pausedAt = -1e4;   // Alloha: a pause not yet believed, auto-start, last duration request, our last pause
 
 // Restart a one-shot CSS animation class on an element.
 function flash(el, cls) { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
@@ -57,8 +61,9 @@ function yummyOf(url) {
 function renderDubs() {
   const groups = new Map();
   for (const v of videos) groups.set(keyOf(v), (groups.get(keyOf(v)) || 0) + 1);
-  const live = k => PLAYERS.some(p => p.test.test(k.split('|')[0]));
-  const keys = [...groups.keys()].sort((a, b) => (live(b) - live(a)) || groups.get(b) - groups.get(a));
+  const rank = k => { const i = PLAYERS.findIndex(p => p.test.test(k.split('|')[0])); return i < 0 ? PLAYERS.length : i; };
+  const live = k => rank(k) < PLAYERS.length;
+  const keys = [...groups.keys()].sort((a, b) => (live(b) - live(a)) || groups.get(b) - groups.get(a) || rank(a) - rank(b));
   if (!dubKey) {
     const saved = item?.dub && keys.find(k => k === `${item.dub.player}|${item.dub.dubbing}`);
     dubKey = saved || keys[0];
@@ -69,6 +74,8 @@ function renderDubs() {
   };
   const a = keys.filter(live), b = keys.filter(k => !live(k));
   $('dubs').innerHTML = a.map(btn).join('') + (b.length ? `<div class="sep">${t('Без автовідмітки серій')}</div>` + b.map(btn).join('') : '');
+  const on = $('dubs').querySelector('[aria-pressed="true"]');      // the chosen dub may be far down the list
+  if (on) $('dubs').scrollTop += on.getBoundingClientRect().top - $('dubs').getBoundingClientRect().top - 40;
 }
 
 function renderEps() {
@@ -93,7 +100,7 @@ function renderEps() {
   $('prevEp').disabled = i <= 0;
   $('nextEp').disabled = i < 0 || i >= list.length - 1;
   $('hint').hidden = !current || !!playerOf(current);
-  $('hint').textContent = t('Цей плеєр не повідомляє, що серію переглянуто: відміть її кнопкою «✓ Переглянуто». Для автовідмітки обери озвучку з Kodik або Aksor.');
+  $('hint').textContent = t('Цей плеєр не повідомляє, що серію переглянуто: відміть її кнопкою «✓ Переглянуто». Для автовідмітки обери озвучку з Kodik, Alloha або Aksor.');
 }
 
 function pickEpisode(want) {
@@ -178,22 +185,33 @@ function play(v, fromRoom = false) {
     return;
   }
   if (!fromRoom && T.inRoom() && current && (v.number !== current.number || keyOf(v) !== keyOf(current))) {
-    if (!playerOf(v)) return toast(t('Спільний перегляд працює з озвучками Kodik і Aksor: обери одну з них.'));
+    if (!playerOf(v)) return toast(t('Спільний перегляд працює з озвучками Kodik, Alloha й Aksor: обери одну з них.'));
     const [player, dubbing] = keyOf(v).split('|');
     T.localEpisode(v.number, { player, dubbing });
   }
   current = v; time = 0; duration = 0; markedEp = null; endingFired = false;
   playing = false; started = false; tick = null;
+  clearTimeout(pauseTimer); clearTimeout(startTimer); pauseTimer = 0; askedAt = 0;
   cancelNext(); $('skipOp').hidden = true;
   // If the viewer was in the player (clicked it, used its keys), give the new player the focus back:
   // otherwise F/space land on this page and seem to do nothing.
   const hadFocus = !!frame && document.activeElement === frame;
+  const goOn = !!frame && playerOf(v)?.name === 'alloha';    // not the first player here: start by itself
   $('stage').innerHTML = `<iframe src="${abs(v.iframe_url)}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin"></iframe>`;
   frame = $('stage').querySelector('iframe');
-  frame.addEventListener('load', () => { frame?.classList.add('ready'); if (hadFocus) frame?.focus(); }, { once: true });
+  $('screen').dataset.player = playerOf(v)?.name || '';
+  frame.addEventListener('load', () => { frame?.classList.add('ready'); if (hadFocus) frame?.focus(); if (goOn) autoStart(); }, { once: true });
   history.replaceState(null, '', pageUrl(T.code()));
   renderEps();
   call({ type: 'progress', episode: epNum(v), total: totalEpisodes() });
+}
+
+// Alloha ignores commands until its video is set up: repeat "play" until it runs.
+function autoStart(tries = 8) {
+  clearTimeout(startTimer);
+  if (started || !tries) return;
+  command('play');
+  startTimer = setTimeout(autoStart, 1000, tries - 1);
 }
 
 // ---------- progress (same messages as content.mjs) ----------
@@ -212,14 +230,14 @@ function onTime() {
   const ep = epNum(current), sk = current.skips || {};
   // Skip opening: shown while the opening plays (players that accept commands only).
   const op = sk.opening;
-  $('skipOp').hidden = !(op && playerOf(current) && time >= op.time && time < op.time + op.length - 2);
+  $('skipOp').hidden = !(op && playerOf(current) && !playerOf(current).ownSkip && time >= op.time && time < op.time + op.length - 2);
   // Watched: 85 % played or the ending reached.
   const endAt = sk.ending?.time || 0;
   if (markedEp !== ep && duration > 0 && (time >= duration * WATCH_SHARE || (endAt && time >= endAt))) {
     markedEp = ep;
     if (!(item?.watched || []).includes(ep)) mark(ep, true);
   }
-  // Auto-next when the ending starts (or near the very end if the ending isn't known).
+  // Offer the next episode when the ending starts (or near the very end if the ending isn't known).
   if (!endingFired && duration > 0 && ((endAt && time >= endAt) || (!endAt && time >= duration - 8))) {
     endingFired = true;
     offerNext();
@@ -234,27 +252,57 @@ function command(method, seconds) {
 addEventListener('message', e => {
   if (!frame || e.source !== frame.contentWindow) return;
   const d = e.data;
+  if (typeof d === 'string') { if (playerOf(current)?.name === 'alloha') onAlloha(d); return; }
   if (!d || typeof d !== 'object' || typeof d.key !== 'string') return;
-  if (d.key === 'kodik_player_time_update') {
-    const now = +d.value || 0, at = performance.now();
-    // a jump the clock can't explain is a seek (by the viewer, or ours when we sync)
-    if (tick && Math.abs(now - (tick.t + (playing ? (at - tick.at) / 1000 : 0))) > 3) T.local('seek', now);
-    if (tick && now > tick.t && !playing) playing = true;
-    tick = { t: now, at };
-    time = now;
-    if (!started && now > 0) playerStarted();
-    onTime();
-  }
+  if (d.key === 'kodik_player_time_update') playerTime(+d.value || 0);
   else if (d.key === 'kodik_player_duration_update') duration = +d.value || 0;
   else if (d.key === 'kodik_player_video_started' || d.key === 'player_video_started') playerStarted();
-  else if (d.key === 'kodik_player_play' || d.key === 'player_play') { playing = true; tick = { t: time, at: performance.now() }; T.local('play', time); }
-  else if (d.key === 'kodik_player_pause' || d.key === 'player_pause') { playing = false; tick = { t: time, at: performance.now() }; T.local('pause', time); }
-  else if (/(^|_)video_ended$|^player_ended$/.test(d.key)) {
-    if (duration) time = duration;
-    onTime();
-    if (!endingFired) { endingFired = true; offerNext(); }
-  }
+  else if (d.key === 'kodik_player_play' || d.key === 'player_play') playerPlaying(true);
+  else if (d.key === 'kodik_player_pause' || d.key === 'player_pause') playerPlaying(false);
+  else if (/(^|_)video_ended$|^player_ended$/.test(d.key)) playerEnded();
 });
+
+function playerTime(now) {
+  const at = performance.now();
+  // a jump the clock can't explain is a seek (by the viewer, or ours when we sync)
+  if (tick && Math.abs(now - (tick.t + (playing ? (at - tick.at) / 1000 : 0))) > 3) T.local('seek', now);
+  if (tick && now > tick.t && !playing) playing = true;
+  tick = { t: now, at };
+  time = now;
+  if (!started && now > 0) playerStarted();
+  onTime();
+}
+
+function playerPlaying(on) {
+  playing = on;
+  tick = { t: time, at: performance.now() };
+  T.local(on ? 'play' : 'pause', time);
+}
+
+function playerEnded() {
+  if (duration) time = duration;
+  onTime();
+  if (!endingFired) { endingFired = true; offerNext(); }
+}
+
+// Alloha: '{"event":"timeupdate|play|pause|seek|duration","time":s}'.
+function onAlloha(text) {
+  let d; try { d = JSON.parse(text); } catch { return; }
+  const at = +d?.time || 0;
+  if (d?.event === 'timeupdate') {
+    if (!duration && performance.now() - askedAt > 3000) {
+      askedAt = performance.now();
+      frame.contentWindow.postMessage(JSON.stringify({ api: 'duration' }), '*');
+    }
+    playerTime(at);
+  }
+  else if (d?.event === 'duration') duration = at;
+  else if (d?.event === 'play') { clearTimeout(pauseTimer); pauseTimer = 0; playerPlaying(true); }
+  // Dragging its seek bar sends pause, play, seek: wait a moment, so the room doesn't see a pause.
+  else if (d?.event === 'pause' && performance.now() - pausedAt < 1000) playing = false;   // the answer to the room's pause
+  else if (d?.event === 'pause') { clearTimeout(pauseTimer); pauseTimer = setTimeout(() => { pauseTimer = 0; playerPlaying(false); }, 400); }
+  else if (/^(ended|end|finish)$/.test(d?.event)) playerEnded();
+}
 
 function playerStarted() {
   if (started) return;
@@ -264,21 +312,16 @@ function playerStarted() {
 
 // ---------- next episode ----------
 
+// Only a badge: the episode never changes without the viewer's click. (The player's own full screen
+// covers it; it is there when they leave full screen.)
 function offerNext() {
   const i = list.findIndex(v => v.number === current?.number), next = list[i + 1];
   if (!next) return;
-  let left = NEXT_IN;
-  const tick = () => {
-    if (left <= 0) { cancelNext(); play(next); return; }
-    $('nextText').textContent = t('Серія {n} через {s} с', { n: next.number, s: left });
-    left--;
-    nextTimer = setTimeout(tick, 1000);
-  };
-  $('nextCard').hidden = false;
+  $('nextText').textContent = t('Далі: серія {n}', { n: next.number });
   $('nextNow').onclick = () => { cancelNext(); play(next); };
-  tick();
+  $('nextCard').hidden = false;
 }
-function cancelNext() { clearTimeout(nextTimer); nextTimer = 0; $('nextCard').hidden = true; }
+function cancelNext() { $('nextCard').hidden = true; }
 $('nextCancel').onclick = cancelNext;
 
 // ---------- controls ----------
@@ -295,7 +338,7 @@ $('eps').onclick = e => { const b = e.target.closest('[data-ep]'); if (b) play(l
 $('dubs').onclick = e => {
   const b = e.target.closest('[data-dub]');
   if (!b || b.dataset.dub === dubKey) return;
-  if (T.inRoom() && !PLAYERS.some(p => p.test.test(b.dataset.dub.split('|')[0]))) return toast(t('Спільний перегляд працює з озвучками Kodik і Aksor: обери одну з них.'));
+  if (T.inRoom() && !PLAYERS.some(p => p.test.test(b.dataset.dub.split('|')[0]))) return toast(t('Спільний перегляд працює з озвучками Kodik, Alloha й Aksor: обери одну з них.'));
   dubKey = b.dataset.dub;
   $('dubs').querySelectorAll('[data-dub]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
   const [player, dubbing] = dubKey.split('|');
@@ -353,6 +396,7 @@ T.init({
   command: (m, sec) => {
     command(m, sec);
     if (m === 'play' || m === 'pause') playing = m === 'play';
+    if (m === 'pause') pausedAt = performance.now();
     if (m === 'seek') time = sec;
     tick = { t: time, at: performance.now() };
   },
