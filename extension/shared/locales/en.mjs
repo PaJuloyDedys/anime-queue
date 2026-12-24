@@ -866,5 +866,13 @@ export default {
  "Тести й копії": "Tests and backups",
  "Файл JSON": "JSON file",
  "Цей браузер": "This browser",
- "переглянуто {d} з {n}": "{d} of {n} completed"
+ "переглянуто {d} з {n}": "{d} of {n} completed",
+ "ще не вийшла": "not out yet",
+ "Показати все": "Show all",
+ "Сторінка на сайті": "Page on the site",
+ "Перейменувати": "Rename",
+ "лишилось {n}": "{n} left",
+ "Клік по номеру позначає все до цієї серії.": "Clicking a number marks everything up to that episode.",
+ "Додати нотатку": "Add a note",
+ "Згорнути": "Show less"
 };

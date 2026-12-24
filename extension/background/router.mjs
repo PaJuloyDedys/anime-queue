@@ -13,6 +13,7 @@ import { accountStatus, forgetAccount, listAccounts, makeBackup, parkAccount, se
 import { NO_TIMING, canAdmin, diagnostics, perfSnapshot, qaAction, reportPerf, role } from './admin.mjs';
 import { newItem, titleFromUrl } from './items.mjs';
 import { refreshMeta, searchYummy, catalogYummy, catalogFilters } from './meta.mjs';
+import { saveSettings } from './settings.mjs';
 import { mutate } from './state.mjs';
 import { EDITABLE, addFromTab, addUrl, importYummy, offerNext, onHello, onProgress, openDashboard, openItem, parkAll } from './tabs.mjs';
 import { refreshIcon } from './toolbar.mjs';
@@ -86,38 +87,7 @@ export async function handle(msg, sender) {
       }
       return { added };
     });
-    case 'settings': {
-      const { settings } = await getState();
-      const next = { ...settings, ...msg.settings };
-      next.staleDays = Math.max(1, Math.min(365, Number(next.staleDays) || 14));
-      if (!Array.isArray(next.customSites)) next.customSites = [];
-      if (!Array.isArray(next.adultSites)) next.adultSites = [];
-      next.adultSites = next.adultSites.filter(h => next.customSites.includes(h));
-      next.adult = !!next.adult;
-      if (!['auto', 'classic', 'yummy', 'violet', 'custom'].includes(next.theme)) next.theme = 'auto';
-      if (!['system', 'light', 'dark'].includes(next.mode)) next.mode = 'system';
-      if (!['auto', 'winter', 'spring', 'summer', 'autumn', 'off'].includes(next.season)) next.season = 'auto';
-      next.motion = next.motion !== false;
-      next.holidays = next.holidays !== false;
-      next.recap = next.recap !== false;
-      next.watchIn = next.watchIn === 'site' ? 'site' : 'tsuzuki';
-      if (next.custom) {
-        const c = next.custom;
-        next.custom = {
-          accent: /^#[0-9a-f]{6}$/i.test(c.accent || '') ? c.accent.toLowerCase() : '#d9363e',
-          bg: c.bg === 'tinted' ? 'tinted' : 'plain', side: c.side === 'light' ? 'light' : 'dark', yummy: c.yummy !== false
-        };
-      }
-      next.seasonIcon = next.seasonIcon !== false;
-      next.notifyRooms = next.notifyRooms !== false;
-      if (!/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(next.birthday || '')) next.birthday = '';
-      await chrome.storage.local.set({ settings: next });
-      refreshIcon();
-      if (String(next.adultSites) !== String(settings.adultSites || []) || String(next.customSites) !== String(settings.customSites || [])) {
-        await mutate(() => {});   // re-mark 18+ titles after the site lists changed
-      }
-      return { settings: next };
-    }
+    case 'settings': return saveSettings(msg.settings);
     case 'search': return { results: await searchYummy(msg.q, msg.limit) };
     case 'catalog': return { results: await catalogYummy(msg) };
     case 'catalog-filters': return await catalogFilters();

@@ -56,7 +56,7 @@ export function parseMeta(a) {
     year: a.year || 0,
     type: a.type?.shortname || a.type?.name || '',
     epDuration: count && a.duration ? Math.round(a.duration / count) : 0,
-    description: (a.description || '').slice(0, 600),
+    description: (a.description || '').slice(0, 2000),
     shikimoriId: a.remote_ids?.shikimori_id || 0,
     order: (a.viewing_order || []).map(o => ({ title: o.data?.title || o.title || '', url: o.data?.anime_url || o.anime_url || '', type: o.data?.type?.shortname || '' }))
       .filter(o => o.url).slice(0, 12),

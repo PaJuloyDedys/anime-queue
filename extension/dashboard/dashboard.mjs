@@ -360,14 +360,21 @@ function renderList(box) {
 
 // ---------- title drawer ----------
 
+let card = {};            // what is unfolded in the open card: { menu, eps, desc, note }
+
 function openDrawer(id) {
   openId = id;
+  card = {};
   history.replaceState(null, '', `?view=${view}&id=${id}`);
   renderDrawer();
   $('drawer').classList.add('open');
   $('drawer').setAttribute('aria-hidden', 'false');
   $('scrim').hidden = false;
   $('drawer').querySelector('.close')?.focus();
+  $('drawer').scrollTop = 0;
+  // Before 3.3 descriptions were cut at 600 characters: get this one again.
+  const it = byId(id);
+  if (it?.meta?.description?.length === 600) send({ type: 'refresh-meta', force: true, ids: [id] }).catch(() => {});
 }
 
 function closeDrawer() {
@@ -391,6 +398,32 @@ function adultHint(it) {
     <button class="link quiet" data-a="adult-no">${t('Ні')}</button></div>`;
 }
 
+const LINE = (d, w = 18) => `<svg viewBox="0 0 20 20" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const CARD_ICONS = {
+  send: LINE('M17 3L9 11M17 3l-5 14-3-6-6-3z'), people: LINE('M7.5 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 16.5c0-3 2.5-4.500 5.500-4.500s5.500 1.500 5.500 4.500M13 4a2.700 2.700 0 0 1 0 5.200M15 12.300c1.900.6 3 2 3 4.200'),
+  out: LINE('M11 4h5v5M16 4l-7 7M14 12v4H4V6h4'), pen: LINE('M4 16l.8-3.500L13 4.300l2.700 2.700-8.200 8.200zM11.500 5.800l2.700 2.700'),
+  lock: LINE('M5 9h10v7.500H5zM7 9V6.500a3 3 0 0 1 6 0V9'), bin: LINE('M4 6h12M8 6V4h4v2M6 6l.7 10.500h6.600L14 6'),
+  dots: '<svg viewBox="0 0 20 20" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="4.5" cy="10" r="1.7"/><circle cx="10" cy="10" r="1.7"/><circle cx="15.5" cy="10" r="1.7"/></svg>'
+};
+
+// Episode numbers. A long title shows two rows around the next episode, all of them on demand.
+const EPS_ROW = 12, EPS_MANY = 48;
+function epsHtml(it) {
+  const seen = new Set(it.watched || []), next = resumeEpisode(it), aired = it.meta?.status === 'ongoing' ? it.meta.aired || 0 : 0;
+  const known = it.total || 0, last = known || Math.max(it.current || 0, ...seen, 0) + 3;
+  let from = 1, to = last;
+  if (last > EPS_MANY && !card.eps) {
+    from = Math.max(1, Math.min(Math.floor((next - 2) / EPS_ROW) * EPS_ROW + 1, last - EPS_ROW * 2 + 1));
+    to = Math.min(last, from + EPS_ROW * 2 - 1);
+  }
+  let out = '';
+  for (let n = from; n <= to; n++) {
+    const soon = aired && n > aired;
+    out += `<button data-ep="${n}" class="${seen.has(n) ? 'on' : soon ? 'soon' : n === next ? 'next' : ''}" title="${soon ? t('ще не вийшла') : `${t('Серія')} ${n}`}" aria-label="${t('Серія')} ${n}${seen.has(n) ? t(', переглянуто') : ''}">${n}</button>`;
+  }
+  return `<div class="eps">${out}</div>${last > EPS_MANY ? `<button class="link" data-more="eps">${card.eps ? t('Згорнути') : t('Показати всі ({n})', { n: last })}</button>` : ''}`;
+}
+
 function renderDrawer() {
   const it = byId(openId);
   const d = $('drawer');
@@ -400,57 +433,63 @@ function renderDrawer() {
   const m = it.meta || {};
   const left = it.total ? Math.max(0, it.total - it.watched.length) : 0;
   const remainH = left && m.epDuration ? hoursText(left * m.epDuration) : '';
+  const fresh = del ? 0 : newEpisodes(it);
+  const kind = [m.status === 'ongoing' ? t('онгоінг') : m.status === 'announcement' ? t('анонс') : '', m.type, m.year].filter(Boolean).map(esc).join(', ');
+  const item = (a, icon, label, cls = '') => `<button data-a="${a}" class="${cls}">${icon}${label}</button>`;
   d.innerHTML = `
-    <button class="icon-btn close" aria-label="${t('Закрити')}">${ICONS.x}</button>
     <div class="hero">
-      ${poster(it)}
-      <div>
+      <div class="hero-bg" aria-hidden="true">${it.poster ? `<img src="${esc(it.poster)}" alt="">` : ''}</div>
+      <div class="cover">${poster(it)}</div>
+      <div class="about">
         <div class="t" contenteditable="plaintext-only" spellcheck="false" title="${t('Клікни, щоб перейменувати')}">${esc(it.title)}</div>
-        <div class="chips">${chipsHtml(it, { full: true })}</div>
-        ${del ? `<button class="primary" data-a="restore">${t('Повернути зі «Видалених»')}</button>`
-          : `<div class="hero-acts">
-             <button class="primary go" data-a="open" title="${it.openTabId ? t('Перейти до вкладки') : caughtUp(it) ? t('Відкрити сторінку') : `${t('Продовжити з серії')} ${next}`}">${ICONS.play}<span>${it.openTabId ? t('До вкладки') : caughtUp(it) ? t('Відкрити') : t('Серія {n}', { n: next })}</span></button>
-             ${acct.signedIn ? `<button class="act" data-a="recommend" title="${t('Порадити другу')}" aria-label="${t('Порадити другу')}">${ICONS.send}</button><button class="act" data-a="share" title="${t('У спільний список')}" aria-label="${t('У спільний список')}">${ICONS.people}</button>` : ''}
-             <button class="act fav-btn" data-a="fav" aria-pressed="${!!it.fav}" title="${it.fav ? t('Прибрати з улюбленого') : t('В улюблене')}" aria-label="${t('Улюблене')}">${ICONS.heart}</button>
-             <button class="act adult-btn" data-a="adult" aria-pressed="${!!it.adult}" title="${it.adult ? t('Прибрати позначку 18+') : t('Позначити як 18+')}" aria-label="18+">18+</button></div>
-             ${adultHint(it)}`}
+        ${kind || m.rating ? `<p class="meta">${kind}${m.rating ? ` <b>★ ${m.rating.toFixed(2)}</b>` : ''}</p>` : ''}
+        ${m.genres?.length ? `<p class="meta">${m.genres.map(esc).join(', ')}</p>` : ''}
+        <div class="go-row">${del ? `<button class="primary go" data-a="restore">${t('Повернути зі «Видалених»')}</button>`
+          : `<button class="primary go" data-a="open" title="${it.openTabId ? t('Перейти до вкладки') : caughtUp(it) ? t('Відкрити сторінку') : `${t('Продовжити з серії')} ${next}`}">${ICONS.play}<span>${it.openTabId ? t('До вкладки') : caughtUp(it) ? t('Відкрити') : t('Серія {n}', { n: next })}</span></button>
+             <button class="fav" data-a="fav" aria-pressed="${!!it.fav}" title="${it.fav ? t('Прибрати з улюбленого') : t('В улюблене')}" aria-label="${t('Улюблене')}">${ICONS.heart}</button>`}</div>
+      </div>
+      <div class="corner"><button class="icon-btn" data-a="menu" aria-haspopup="true" aria-expanded="${!!card.menu}" title="${t('Ще дії')}" aria-label="${t('Ще дії')}">${CARD_ICONS.dots}</button><button class="icon-btn close" title="${t('Закрити')}" aria-label="${t('Закрити')}">${ICONS.x}</button></div>
+      <div class="cmenu" ${card.menu ? '' : 'hidden'}>
+        ${acct.signedIn && !del ? item('recommend', CARD_ICONS.send, t('Порадити другу')) + item('share', CARD_ICONS.people, t('У спільний список')) + '<hr>' : ''}
+        <a href="${esc(it.lastUrl || it.url)}" target="_blank" rel="noopener">${CARD_ICONS.out}${t('Сторінка на сайті')}</a>
+        ${item('rename', CARD_ICONS.pen, t('Перейменувати'))}
+        ${del ? '' : item('adult', CARD_ICONS.lock, it.adult ? t('Прибрати позначку 18+') : t('Позначити як 18+')) + '<hr>' + item('del', CARD_ICONS.bin, t('Видалити'), 'danger-text')}
       </div>
     </div>
-    <div class="sec">
-      <h4>${t('Серії: клік по номеру ставить «переглянуто до цієї»')}</h4>
-      ${stripHtml(it, { interactive: true, max: 400, numbers: true })}
-      <div class="line">
-        <span>${esc(progressText(it))}${left ? `${t(', лишилось')} ${left}${remainH ? ` (≈ ${remainH})` : ''}` : ''}</span>
-        ${m.status === 'ongoing' ? `<span>${t('вийшло')} ${m.aired}${m.nextDate ? `${t(', наступна')} ${esc(untilText(m.nextDate))}` : ''}</span>` : ''}
-        ${m.count ? '' : `<label>${t('усього серій')} <input data-f="total" type="number" min="0" value="${it.total || ''}" placeholder="?"></label>`}
-      </div>
-    </div>
-    <div class="sec">
-      <h4>${t('Список')}</h4>
-      <div class="statusbar">${Object.entries(STATUSES).map(([k, v]) => `<button data-status="${k}" aria-pressed="${k === it.status}">${v}</button>`).join('')}</div>
-    </div>
-    ${['done', 'dropped'].includes(it.status) || it.myRating ? `<div class="sec">
-      <h4>${t('Моя оцінка')}${it.status === 'dropped' ? t(' (кинуто)') : ''}</h4>
-      <div class="stars10">${Array.from({ length: 10 }, (_, k) => `<button data-my="${k + 1}" aria-pressed="${it.myRating === k + 1}">${k + 1}</button>`).join('')}</div>
-      <textarea data-f="review" placeholder="${t('Що сподобалось чи ні, кому порадити')}">${esc(it.review || '')}</textarea>
-    </div>` : ''}
-    <div class="sec">
-      <h4>${t('Нотатка')}</h4>
-      <textarea data-f="note" placeholder="${t('На чому зупинився, хто порадив, яка озвучка')}">${esc(it.note)}</textarea>
-    </div>
-    ${m.description ? `<div class="sec"><h4>${t('Опис')}</h4><p class="desc">${esc(m.description)}</p></div>` : ''}
-    ${m.order?.length > 1 ? `<div class="sec"><h4>${t('Порядок перегляду франшизи')}</h4><div class="order">${m.order.map(o => {
+    <div class="parts">
+    ${del ? '' : adultHint(it)}
+    <div class="statusbar" role="group" aria-label="${t('Список')}">${Object.entries(STATUSES).map(([k, v]) => `<button data-status="${k}" aria-pressed="${k === it.status}">${v}</button>`).join('')}</div>
+    ${['done', 'dropped'].includes(it.status) || it.myRating ? `<section>
+      <div class="ph"><h4>${t('Моя оцінка')}${it.status === 'dropped' ? t(' (кинуто)') : ''}</h4>${it.myRating ? `<span class="r">${it.myRating}/10</span>` : ''}</div>
+      <div class="stars10">${Array.from({ length: 10 }, (_, k) => `<button data-my="${k + 1}" class="${k + 1 < it.myRating ? 'on' : ''}" aria-pressed="${it.myRating === k + 1}">${k + 1}</button>`).join('')}</div>
+      <textarea data-f="review" aria-label="${t('Моя оцінка')}" placeholder="${t('Що сподобалось чи ні, кому порадити')}">${esc(it.review || '')}</textarea>
+    </section>` : ''}
+    <section>
+      <div class="ph"><h4>${esc(progressText(it))}</h4>
+        ${left ? `<span>${t('лишилось {n}', { n: left })}${remainH ? `, ≈ ${remainH}` : ''}</span>` : ''}
+        ${fresh ? `<span class="r tag new">+${fresh} ${fresh === 1 ? t('нова серія') : t('нових')}</span>` : ''}
+        ${m.status === 'ongoing' ? `<span class="${fresh ? '' : 'r'}">${t('вийшло')} ${m.aired}${m.nextDate ? `${t(', наступна')} ${esc(untilText(m.nextDate))}` : ''}</span>` : ''}</div>
+      ${epsHtml(it)}
+      <p class="tip">${t('Клік по номеру позначає все до цієї серії.')}</p>
+      ${m.count ? '' : `<label class="total">${t('усього серій')} <input data-f="total" type="number" min="0" value="${it.total || ''}" placeholder="?"></label>`}
+    </section>
+    ${it.note || card.note ? `<section>
+      <div class="ph"><h4>${t('Нотатка')}</h4></div>
+      <textarea data-f="note" aria-label="${t('Нотатка')}" placeholder="${t('На чому зупинився, хто порадив, яка озвучка')}">${esc(it.note)}</textarea>
+    </section>` : `<button class="add-note" data-more="note">+ ${t('Додати нотатку')}</button>`}
+    ${m.description ? `<section><div class="ph"><h4>${t('Опис')}</h4></div><p class="desc ${card.desc ? 'all' : ''}">${esc(m.description)}</p>
+      <button class="link" data-more="desc" hidden>${card.desc ? t('Згорнути') : t('Показати все')}</button></section>` : ''}
+    ${m.order?.length > 1 ? `<section><div class="ph"><h4>${t('Порядок перегляду франшизи')}</h4></div><ol class="order">${m.order.map((o, n) => {
       const url = `${new URL(it.url).origin}/catalog/item/${o.url}`;
       const mine = it.url.includes(`/catalog/item/${o.url}`);
       const known = state.items.find(x => x.url.includes(`/catalog/item/${o.url}`) && x.status !== 'deleted');
-      return `<div class="${mine ? 'me' : ''}"><a href="${esc(url)}" target="_blank" rel="noopener">${esc(o.title || o.url)}</a>${o.type ? `<span class="tag plain">${esc(o.type)}</span>` : ''}${
-        mine ? '' : known ? `<span class="tag soft">${esc(STATUSES[known.status] || '')}</span>` : `<button data-plan="${esc(url)}" data-title="${esc(o.title)}">${t('В плани')}</button>`}</div>`;
-    }).join('')}</div></div>` : ''}
-    <div class="foot">
-      <a href="${esc(it.lastUrl || it.url)}" target="_blank" rel="noopener">${t('Відкрити сторінку на сайті')}</a>
-      ${del ? '' : `<button class="quiet danger-text" data-a="del">${t('Видалити')}</button>`}
+      return `<li class="${mine ? 'me' : ''}"><i>${n + 1}</i><a href="${esc(url)}" target="_blank" rel="noopener">${esc(o.title || o.url)}</a><small>${esc(o.type || '')}</small>${
+        mine ? '' : known ? `<span class="tag soft">${esc(STATUSES[known.status] || '')}</span>` : `<button data-plan="${esc(url)}" data-title="${esc(o.title)}">${t('В плани')}</button>`}</li>`;
+    }).join('')}</ol></section>` : ''}
     </div>`;
 
+  const desc = d.querySelector('.desc');
+  if (desc) d.querySelector('[data-more=desc]').hidden = !card.desc && desc.scrollHeight <= desc.clientHeight + 1;
   const titleEl = d.querySelector('.t');
   titleEl.addEventListener('focus', () => editing = true);
   titleEl.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); titleEl.blur(); } });
@@ -463,16 +502,25 @@ function renderDrawer() {
   review?.addEventListener('focus', () => editing = true);
   review?.addEventListener('blur', () => { editing = false; if (review.value !== (it.review || '')) upd(it.id, { review: review.value }); });
   const note = d.querySelector('[data-f=note]');
-  note.addEventListener('focus', () => editing = true);
-  note.addEventListener('blur', () => { editing = false; if (note.value !== it.note) upd(it.id, { note: note.value }); });
+  note?.addEventListener('focus', () => editing = true);
+  note?.addEventListener('blur', () => { editing = false; if (note.value !== it.note) upd(it.id, { note: note.value }); });
   d.querySelector('[data-f=total]')?.addEventListener('change', e => upd(it.id, { total: e.target.value }));
+}
+
+function cardMenu(open) {
+  card.menu = open;
+  $('drawer').querySelector('.cmenu').hidden = !open;
+  $('drawer').querySelector('[data-a="menu"]').setAttribute('aria-expanded', String(open));
 }
 
 $('drawer').addEventListener('click', async e => {
   const it = byId(openId);
   if (!it) return;
   if (e.target.closest('.close')) return closeDrawer();
-  const pip = e.target.closest('.pip');
+  if (e.target.closest('[data-a="menu"]')) return cardMenu(!card.menu);
+  if (card.menu && !e.target.closest('.cmenu')) cardMenu(false);
+  if (e.target.closest('.cmenu a, .cmenu button')) cardMenu(false);
+  const pip = e.target.closest('[data-ep]');
   if (pip) {
     const n = +pip.dataset.ep;
     const max = it.watched.length ? Math.max(...it.watched) : 0;
@@ -483,6 +531,17 @@ $('drawer').addEventListener('click', async e => {
   }
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.dataset.more) {
+    const k = b.dataset.more;
+    card[k] = !card[k];
+    renderDrawer();
+    return $('drawer').querySelector(k === 'note' ? '[data-f=note]' : `[data-more=${k}]`)?.focus();
+  }
+  if (b.dataset.a === 'rename') {
+    const el = $('drawer').querySelector('.t');
+    el.focus();
+    return getSelection().selectAllChildren(el);
+  }
   if (b.dataset.my) {
     const v = +b.dataset.my === it.myRating ? 0 : +b.dataset.my; // clicking the same score clears it
     await upd(it.id, { myRating: v });
@@ -544,7 +603,7 @@ $('content').addEventListener('keydown', e => {
 });
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && openId) closeDrawer();
+  if (e.key === 'Escape' && openId) { if (card.menu) { cardMenu(false); $('drawer').querySelector('[data-a="menu"]').focus(); } else closeDrawer(); }
   if (e.key === '/' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) {
     e.preventDefault();
     if ($('ctrl').hidden) go('find'); else $('q').focus();
@@ -657,7 +716,7 @@ async function renderInner(force) {
   startSeason(resolveSeason(state.settings));
   recolorSeason();
   garland(holidayOf(state.settings) === 'newyear');
-  if (openId) renderDrawer();
+  if (openId && !(editing && $('drawer').contains(document.activeElement))) renderDrawer();   // never under the user's typing
   if (editing && !force) return;
   if (view === 'friends' && !force) return;   // network-backed page: refresh only on demand
   if ((view === 'settings' || view === 'admin' || view === 'friends') && !force && document.activeElement?.closest?.('.settings')) return;

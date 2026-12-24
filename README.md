@@ -91,7 +91,7 @@ YummyAnime on any of its domains (yummyani.me, yummy-ani.me, yummyanime.tv, …;
 
 Everything lives in `chrome.storage.local`, the extension's own storage inside your Chrome profile. It is not cookies or the site's localStorage: websites cannot see or wipe it, and clearing cookies does not touch it. It is only lost if you remove the extension or the profile, so export a backup now and then.
 
-Without an account the list lives only in this browser. With an account (popup → Sign in, or Settings → Account) it lives in Supabase, syncs between devices, and signing out clears the local copy; see [docs/SUPABASE.md](docs/SUPABASE.md).
+Without an account the list lives only in this browser. With an account (popup → Sign in, or Settings → Account) it lives in Supabase together with your settings and own sites (all but the birthday), syncs between devices, and signing out clears the local copy; see [docs/SUPABASE.md](docs/SUPABASE.md).
 
 ## Roles and the QA account
 

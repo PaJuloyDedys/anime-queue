@@ -9,6 +9,7 @@ import * as Release from './release.mjs';
 import * as Friends from './friends.mjs';
 import * as Perf from './perf.mjs';
 import { reportPerf, role } from './admin.mjs';
+import { syncSettings } from './settings.mjs';
 import { mutate } from './state.mjs';
 import { saveTabCache } from './tabs.mjs';
 import { refreshIcon } from './toolbar.mjs';
@@ -23,7 +24,9 @@ export async function syncNow(reason = 'manual') {
   const t0 = performance.now();
   syncing = (async () => {
     try {
-      return await Sync.syncOnce({
+      // Settings first: the sites decide which titles are 18+. If they fail, the list still syncs.
+      const bad = await syncSettings().then(() => null, e => e);
+      const r = await Sync.syncOnce({
         getLocal: async () => {
           const { items } = await getState();
           const { tombstones = {} } = await chrome.storage.local.get('tombstones');
@@ -41,6 +44,8 @@ export async function syncNow(reason = 'manual') {
           return r.changed;
         }, { remote: true })
       });
+      if (bad) throw bad;
+      return r;
     } catch (e) {
       await Sync.setSyncMeta({ lastError: String(e.message || e), lastErrorAt: Date.now() });
       throw e;

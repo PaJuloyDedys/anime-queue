@@ -1,6 +1,9 @@
 # Changelog
 
 ## 3.3.0 - 2026-12-25
+- Settings, with your own sites and their 18+ marks, are now kept in the account and come back after a reinstall or on another computer. Before, they lived only in the browser and were lost with it. Two browsers with different sites get both lists on the first sync. The birthday stays on the device.
+- Title card redesign: the poster behind the header, one big play button, one switch for lists, everything else in a "⋯" menu. Watched episodes are pale and the next one is bright; a title with more than 48 episodes shows two rows around the next one. The note and a long description unfold on demand. The garland no longer crosses the card, and an update in the background no longer erases a note being typed.
+- Descriptions are no longer cut at 600 characters (now 2000).
 - Friends page redesign: friends first, with posters of what they watch now; a request to be friends is on top; the code, adding a friend and the name friends see are one card; removing a friend moved to a "⋯" menu; the form for a new shared list opens on demand.
 - Settings are split into Appearance, Watching, Account, and Updates and data. The open section is kept in the address. All settings stayed.
 - Admin panel is split into Overview, Users, Performance, and Tests and backups. Roles and speed reports are one table; only the last 3 backups are shown until asked for all.
