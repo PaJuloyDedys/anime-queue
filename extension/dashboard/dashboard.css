@@ -641,6 +641,11 @@ body.no-scroll { overflow: hidden; }
 .card .qa-note { margin: 14px 0 10px; }
 .settings select { height: 36px; padding: 0 8px; }
 
-/* On narrow tiles the quick-move row and the play button don't fit side by side: the row goes above it. */
+/* The quick-move row always shares one line with the play button: smaller on narrow tiles, and gone
+   where even that doesn't fit (the title card has the same lists). */
 .tile .cover { container-type: inline-size; }
-@container (max-width: 186px) { .tile .qmove { bottom: 92px; } }
+@container (max-width: 196px) {
+  .tile .qmove { left: 8px; bottom: 53px; gap: 3px; }
+  .tile .qmove button { width: 24px; height: 24px; border-radius: 8px; }
+}
+@container (max-width: 166px) { .tile .qmove { display: none; } }

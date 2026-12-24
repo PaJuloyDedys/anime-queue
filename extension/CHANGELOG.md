@@ -4,7 +4,7 @@
 - Friends page redesign: friends first, with posters of what they watch now; a request to be friends is on top; the code, adding a friend and the name friends see are one card; removing a friend moved to a "⋯" menu; the form for a new shared list opens on demand.
 - Settings are split into Appearance, Watching, Account, and Updates and data. The open section is kept in the address. All settings stayed.
 - Admin panel is split into Overview, Users, Performance, and Tests and backups. Roles and speed reports are one table; only the last 3 backups are shown until asked for all.
-- On narrow tiles the play button no longer covers the "Dropped" quick button.
+- On narrow tiles the quick buttons are a little smaller, so the play button no longer covers "Dropped"; they stay in one line with it.
 - Side panel: Friends is near the top with a count of requests and new recommendations, Watching shows its total beside the new ones, the four stat boxes became one, and the account row at the bottom shows the sync and leads to Settings and the admin panel. The version is in Settings, Updates and data.
 
 ## 3.2.2 - 2026-12-25
