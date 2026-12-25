@@ -1,6 +1,6 @@
 // Profile: account and sync, language, look, 18+, sign out. What is chosen here stays on this phone.
-import { ago, esc, send } from '../ext/shared/store.mjs';
-import { LANGS, getLang, setLang, t } from '../ext/shared/i18n.mjs';
+import { ago, esc, hoursText, send } from '../ext/shared/store.mjs';
+import { LANGS, getLang, plural, setLang, t } from '../ext/shared/i18n.mjs';
 import { app, redraw, reload, say, sync, trouble } from '../app.mjs';
 
 // Phone-only choices: list (open list), adult ('1' = show), mode.
@@ -26,6 +26,13 @@ addEventListener('appinstalled', () => { offer = null; paintInstall(); });
 const MODES = { system: () => t('Як у телефоні'), light: () => t('Світла'), dark: () => t('Темна') };
 const seg = (name, list, cur) => `<div class="seg3" role="group" aria-label="${name}">${list.map(([k, v]) => `<button data-${name === t('Мова') ? 'lang' : 'mode'}="${k}" aria-pressed="${k === cur}">${v}</button>`).join('')}</div>`;
 
+// The same count as in the extension's side panel: 24 minutes an episode when the length is unknown.
+function statsHtml() {
+  const all = app.items.filter(i => i.status !== 'deleted'), eps = all.reduce((s, i) => s + i.watched.length, 0);
+  const secs = all.reduce((s, i) => s + i.watched.length * (i.meta?.epDuration || 1440), 0), done = all.filter(i => i.status === 'done').length;
+  return [[hoursText(secs), t('за переглядом')], [eps, plural(eps, 'episodes')], [done, t('переглянуто')]].map(([n, text]) => `<div><b>${esc(n)}</b><small>${esc(text)}</small></div>`).join('');
+}
+
 export function profileScreen() {
   const mail = app.acct.email || '';
   return `<header><h1>${t('Профіль')}</h1></header>
@@ -33,6 +40,7 @@ export function profileScreen() {
       <section class="me"><span class="av" aria-hidden="true">${esc((mail[0] || '?').toUpperCase())}</span>
         <div><b>${esc(mail)}</b><p id="syncLine"></p></div>
         <button id="syncNow"></button></section>
+      <section class="stats">${statsHtml()}</section>
       <section id="app-install" ${installed() ? 'hidden' : ''}>${installHtml()}</section>
       <section><h2>${t('Мова')}</h2>${seg(t('Мова'), Object.entries(LANGS), getLang())}
         <h2>${t('Тема')}</h2>${seg(t('Тема'), Object.entries(MODES).map(([k, f]) => [k, f()]), pref('mode') || 'system')}

@@ -6,7 +6,7 @@ name: Mobile site
 on:
   push:
     branches: [main]
-    paths: ['web/**', 'extension/shared/**', 'extension/background/**', 'extension/assets/**', '.github/workflows/pages.yml']
+    paths: ['web/**', 'extension/shared/**', 'extension/background/**', 'extension/assets/**', 'extension/dashboard/schedule-view.mjs', 'extension/dashboard/ctx.mjs', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -36,6 +36,8 @@ jobs:
           mkdir -p _site/ext
           cp -r web/. _site/
           cp -r extension/shared extension/background extension/assets _site/ext/
+          mkdir _site/ext/dashboard
+          cp extension/dashboard/schedule-view.mjs extension/dashboard/ctx.mjs _site/ext/dashboard/
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _site

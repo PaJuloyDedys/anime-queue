@@ -3,10 +3,9 @@
 // sites and CVH reports nothing: titles that have nothing else are opened on YummyAnime.
 import { esc, send } from '../ext/shared/store.mjs';
 import { plural, t } from '../ext/shared/i18n.mjs';
-import { YUMMY_HOST } from '../ext/shared/sites.mjs';
 import { absUrl, yummyOrigin } from '../ext/background/meta.mjs';
-import { app, reload, say } from '../app.mjs';
-import { addTitle } from './search.mjs';
+import { app, back, reload, say } from '../app.mjs';
+import { addTitle, find, slugOf } from '../items.mjs';
 
 const API = 'https://api.yani.tv/anime/';
 const WATCHED = 0.85;                              // the same share as in the extension
@@ -18,19 +17,12 @@ const num = v => parseFloat(v.number);
 const keyOf = v => `${v.data.player}|${v.data.dubbing}`;
 const short = s => s.replace(/^(Озвучка|Плеер) /, '');
 
-export function slugOf(it) {
-  try {
-    const u = new URL(it.url), m = u.pathname.match(/^\/catalog\/item\/([^/]+)/);
-    return YUMMY_HOST.test(u.hostname) && m ? m[1] : '';
-  } catch { return ''; }
-}
-
 let id = '', visit = 0;            // visit: answers for a title that was left are dropped
 let videos = [], list = [], dub = '', cur = null, frame = null, count = 0;
 let guest = null;                  // a title opened from search that is not in the lists
 let time = 0, duration = 0, marked = false, offered = false;
 
-const item = () => id[0] === '+' ? app.items.find(i => i.status !== 'deleted' && slugOf(i) === id.slice(1)) || guest : app.items.find(i => i.id === id);
+const item = () => find(id) || guest;
 const seen = n => (item()?.watched || []).includes(n);
 
 export function watchScreen(itemId) {
@@ -186,7 +178,7 @@ function onTime() {
 document.addEventListener('click', e => {
   const b = e.target.closest('#watch button');
   if (!b) return;
-  if (b.id === 'back') return app.inside ? history.back() : location.replace('#lists');
+  if (b.id === 'back') return back();
   if (!cur) return;
   const n = num(cur);
   if (b.dataset.ep) play(list.find(v => v.number === b.dataset.ep));

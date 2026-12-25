@@ -1,7 +1,7 @@
 // Sign in with an existing account. Accounts are created in the extension.
 import { esc, send } from '../ext/shared/store.mjs';
 import { t } from '../ext/shared/i18n.mjs';
-import { app, reload, redraw } from '../app.mjs';
+import { app, freshen, reload, redraw } from '../app.mjs';
 
 const LAST = 'webEmail';    // who used this phone last: their unsent marks may still be here
 const last = async () => (await chrome.storage.local.get(LAST))[LAST] || '';
@@ -49,4 +49,5 @@ document.addEventListener('submit', async e => {
   app.busy = 0;
   await reload();
   redraw();
+  freshen();
 });
