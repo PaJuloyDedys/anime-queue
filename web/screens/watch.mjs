@@ -4,7 +4,9 @@
 import { esc, send } from '../ext/shared/store.mjs';
 import { plural, t } from '../ext/shared/i18n.mjs';
 import { YUMMY_HOST } from '../ext/shared/sites.mjs';
-import { app, say } from '../app.mjs';
+import { absUrl, yummyOrigin } from '../ext/background/meta.mjs';
+import { app, reload, say } from '../app.mjs';
+import { addTitle } from './search.mjs';
 
 const API = 'https://api.yani.tv/anime/';
 const WATCHED = 0.85;                              // the same share as in the extension
@@ -25,18 +27,20 @@ export function slugOf(it) {
 
 let id = '', visit = 0;            // visit: answers for a title that was left are dropped
 let videos = [], list = [], dub = '', cur = null, frame = null, count = 0;
+let guest = null;                  // a title opened from search that is not in the lists
 let time = 0, duration = 0, marked = false, offered = false;
 
-const item = () => app.items.find(i => i.id === id);
+const item = () => id[0] === '+' ? app.items.find(i => i.status !== 'deleted' && slugOf(i) === id.slice(1)) || guest : app.items.find(i => i.id === id);
 const seen = n => (item()?.watched || []).includes(n);
 
 export function watchScreen(itemId) {
   id = itemId;
+  guest = id[0] === '+' ? { title: '', url: '', watched: [] } : null;
   videos = []; list = []; dub = ''; cur = null; frame = null; count = 0;
   start(++visit);
   const it = item();
   return `<main id="watch">
-    <div class="wtop"><button id="back" aria-label="${t('Назад')}">${svg('M15 5l-7 7 7 7')}</button><h1>${esc(it?.title || '')}</h1></div>
+    <div class="wtop"><button id="back" aria-label="${t('Назад')}">${svg('M15 5l-7 7 7 7')}</button><h1 id="wname">${esc(it?.title || '')}</h1></div>
     <div class="stage" id="stage"><p>${t('Завантажую плеєри…')}</p></div>
     <div class="wbody" id="wbody" hidden>
       <div class="next" id="next" hidden><span></span><button class="primary" id="nextGo">${t('Дивитися')}</button></div>
@@ -45,10 +49,11 @@ export function watchScreen(itemId) {
       <div class="ctl"><button data-step="-1" aria-label="${t('Попередня серія')}">${svg('M15 5l-7 7 7 7')}</button>
         <button id="seen" aria-pressed="false">${svg('m5 12.500 4.500 4.500L19 7.500')}<span>${t('Переглянуто')}</span></button>
         <button data-step="1" aria-label="${t('Наступна серія')}">${svg('M9 5l7 7-7 7')}</button></div>
+      <button id="plan" hidden>+ ${t('В плани')}</button>
       <label for="dub">${t('Озвучка')}</label><select id="dub"></select>
       <h2>${t('Серії')}</h2><div class="eps" id="eps"></div>
     </div>
-    <a class="site" href="${esc(it?.url || '#')}" target="_blank" rel="noopener">${t('Відкрити на YummyAnime')}</a>
+    <a class="site" id="site" href="${esc(it?.url || '#')}" target="_blank" rel="noopener">${t('Відкрити на YummyAnime')}</a>
   </main>`;
 }
 
@@ -62,7 +67,20 @@ async function start(my) {
   };
   let all;
   try {
+    if (item() === guest) {
+      const url = `${await yummyOrigin()}/catalog/item/${id.slice(1)}`;
+      if (my !== visit) return;
+      guest.url = $('site').href = url;
+    }
     const it = item(), anime = await get(encodeURIComponent(decodeURIComponent(slugOf(it))));
+    if (my !== visit) return;
+    if (it === guest) {
+      guest.title = $('wname').textContent = anime.title || '';
+      guest.poster = absUrl(anime.poster?.medium);
+      const was = await send({ type: 'hello', url: guest.url });        // watched earlier without adding
+      guest.watched = was?.watched || [];
+      guest.current = was?.current || 0;
+    }
     all = await get(`${anime.anime_id}/videos`) || [];
     if (my !== visit) return;
     count = it.total || anime.episodes?.count || 0;
@@ -103,12 +121,33 @@ function play(v) {
 }
 
 // The extension's own rules decide what a watched episode changes (finished title, day's count).
-const tell = what => send({ type: 'progress', url: item().url, episode: num(cur), total: count, ...what }).catch(e => say(e.message));
+// As there, the first watched episode puts a title into Watching. Answers whether it moved.
+async function tell(what) {
+  const it = item(), from = guest, url = it.url, msg = { type: 'progress', url, episode: num(cur), total: count, ...what };
+  let moved = false;
+  try {
+    if (what.watched && it === guest) {
+      const added = await addTitle(url, it.title, 'watching');
+      if (it.dub) await send({ type: 'update', id: added, patch: { dub: it.dub } });
+      moved = true;
+    } else if (what.watched && !['watching', 'done'].includes(it.status)) {
+      await send({ type: 'update', id: it.id, patch: { status: 'watching' } });
+      moved = true;
+    }
+    const r = await send(it === guest && !moved ? { ...msg, title: it.title, poster: it.poster } : msg);
+    if (from && r?.watched) from.watched = r.watched;
+    if (moved) await reload();
+    paintWatch();
+  } catch (e) { say(e.message); }
+  return moved;
+}
+const seenText = (n, moved) => moved ? t('Серія {n}, тепер у «Дивлюсь»', { n }) : t('Серію {n} переглянуто', { n });
 
 export function paintWatch() {
   if (!cur || !$('eps')) return;
   const n = num(cur), i = list.indexOf(cur);
   $('epName').textContent = t('Серія {n}', { n: cur.number }) + (count ? ` / ${count}` : '');
+  $('plan').hidden = item() !== guest;
   $('seen').setAttribute('aria-pressed', seen(n));
   document.querySelector('[data-step="-1"]').disabled = i <= 0;
   document.querySelector('[data-step="1"]').disabled = i >= list.length - 1;
@@ -133,7 +172,7 @@ function onTime() {
   if (!duration) return;
   if (!marked && (time >= duration * WATCHED || (end && time >= end))) {
     marked = true;
-    if (!seen(n)) tell({ watched: n }).then(() => say(t('Серію {n} переглянуто', { n })));
+    if (!seen(n)) tell({ watched: n }).then(moved => say(seenText(n, moved)));
   }
   // Only an offer: the next episode never starts by itself.
   const next = list[list.indexOf(cur) + 1];
@@ -153,7 +192,8 @@ document.addEventListener('click', e => {
   if (b.dataset.ep) play(list.find(v => v.number === b.dataset.ep));
   else if (b.dataset.step) play(list[list.indexOf(cur) + +b.dataset.step]);
   else if (b.id === 'nextGo') play(list[list.indexOf(cur) + 1]);
-  else if (b.id === 'seen') { marked = true; tell(seen(n) ? { unwatched: n } : { watched: n }); }
+  else if (b.id === 'seen') { marked = true; tell(seen(n) ? { unwatched: n } : { watched: n }).then(moved => { if (moved) say(seenText(n, moved)); }); }
+  else if (b.id === 'plan') addTitle(guest.url, guest.title, 'planned').then(() => say(t('Додано в «В планах»: {t}', { t: guest.title })), e => say(e.message));
   else if (b.id === 'skip') {
     const op = cur.skips.opening;
     frame.contentWindow.postMessage({ key: 'player_seek', value: op.time + op.length }, new URL(cur.src).origin);
@@ -164,7 +204,8 @@ document.addEventListener('change', e => {
   if (e.target.id !== 'dub') return;
   dub = e.target.value;
   const [player, dubbing] = dub.split('|'), was = num(cur);
-  send({ type: 'update', id, patch: { dub: { player, dubbing } } }).catch(() => {});
+  if (item() === guest) guest.dub = { player, dubbing };       // saved when the title is added
+  else send({ type: 'update', id: item().id, patch: { dub: { player, dubbing } } }).catch(() => {});
   choose();
   play(list.find(v => num(v) === was) || pick());
 });

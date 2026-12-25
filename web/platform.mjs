@@ -61,6 +61,10 @@ function area(name) {
   };
 }
 
+// YummyAnime's own sites answer only their own pages; the same API at api.yani.tv answers any page.
+const realFetch = globalThis.fetch.bind(globalThis);
+globalThis.fetch = (u, o) => realFetch(typeof u === 'string' ? u.replace(/^https:\/\/[^/]*yummy-?ani[^/]*\/api\//i, 'https://api.yani.tv/') : u, o);
+
 const nothing = () => new Proxy(function () {}, {
   get: (_, k) => k === 'then' ? undefined : k === Symbol.toPrimitive ? () => '' : nothing(),
   apply: () => undefined

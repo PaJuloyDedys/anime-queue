@@ -2,7 +2,7 @@
 import { STATUSES, esc, newEpisodes, resumeEpisode, send, setWatched, touched, untilText } from '../ext/shared/store.mjs';
 import { plural, t } from '../ext/shared/i18n.mjs';
 import { mutate } from '../ext/background/state.mjs';
-import { app, reload, say, sync, trouble } from '../app.mjs';
+import { app, paint, reload, say, sync, trouble } from '../app.mjs';
 import { pref } from './profile.mjs';
 import { slugOf } from './watch.mjs';
 
@@ -10,7 +10,7 @@ const ORDER = ['watching', 'planned', 'paused', 'done', 'dropped'];
 const PAGE = 60;
 const CHECK = '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 9.500 3.500 3.500L14 5.500"/></svg>';
 const OUT = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11 11 5M6 5h5v5"/></svg>';
-const PLAY = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.500 2.800v10.400a.6.6 0 0 0 .9.5l8.300-5.200a.6.6 0 0 0 0-1L5.400 2.300a.6.6 0 0 0-.9.5z"/></svg>';
+export const PLAY = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.500 2.800v10.400a.6.6 0 0 0 .9.5l8.300-5.200a.6.6 0 0 0 0-1L5.400 2.300a.6.6 0 0 0-.9.5z"/></svg>';
 let limit = PAGE, top = 0;     // top: where the list was left, for the way back from the player
 
 const $ = id => document.getElementById(id);
@@ -20,7 +20,7 @@ const chosen = () => { const k = pref('list'); return ORDER.includes(k) || (k ==
 const inList = (it, k) => k === 'adult' ? it.adult && it.status !== 'deleted' : it.status === k && !it.adult;
 
 export function listsScreen() {
-  return `<header><img src="ext/assets/icons/128.png" alt="" width="32" height="32"><h1 class="wordmark">Tsuzuki</h1><span class="spin" id="spin" hidden></span></header>
+  return `<header><img src="ext/assets/icons/128.png" alt="" width="32" height="32"><h1 class="wordmark">Tsuzuki</h1><span class="spin" id="spin" hidden></span><a class="plus" href="#search" aria-label="${t('Знайти аніме')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a></header>
     <div class="chips" id="chips" role="group" aria-label="${t('Списки')}"></div>
     <div class="trouble" id="trouble" hidden><span></span><button data-retry>${t('Ще раз')}</button></div>
     <main id="list"></main>`;
@@ -49,7 +49,7 @@ function stateLine(it) {
   return [it.total ? t('{n} з {all}', { n, all: it.total }) : t('переглянуто серій: {n}', { n })];
 }
 
-const poster = it => it.poster && /^https?:|^data:image\//.test(it.poster) ? `<img class="ps" src="${esc(it.poster)}" alt="" loading="lazy">` : `<span class="ps">${esc(([...(it.title || '?')][0] || '?').toUpperCase())}</span>`;
+export const posterHtml = it => it.poster && /^https?:|^data:image\//.test(it.poster) ? `<img class="ps" src="${esc(it.poster)}" alt="" loading="lazy">` : `<span class="ps">${esc(([...(it.title || '?')][0] || '?').toUpperCase())}</span>`;
 // YummyAnime titles open in the player here, the rest on their own site.
 const link = it => {
   if (slugOf(it)) return `href="#watch/${esc(encodeURIComponent(it.id))}"`;
@@ -61,7 +61,7 @@ const markLabel = n => esc(t('Позначити серію {n} переглян
 function heroHtml(it) {
   const n = nextOf(it), seen = it.watched.length, [line, fresh] = stateLine(it);
   return `<article class="hero" data-id="${esc(it.id)}">
-    <div class="pic">${it.poster ? `<img class="bg" src="${esc(it.poster)}" alt="">` : ''}${poster(it)}</div>
+    <div class="pic">${it.poster ? `<img class="bg" src="${esc(it.poster)}" alt="">` : ''}${posterHtml(it)}</div>
     <div class="body"><h2>${esc(it.title)}</h2>
       <p class="${fresh ? 'fresh' : ''}">${esc(fresh ? line : seen ? it.total ? t('Переглянуто {n} з {all}', { n: seen, all: it.total }) : line : line)}</p>
       ${it.total ? `<div class="bar"><i style="width:${Math.min(100, seen / it.total * 100).toFixed(1)}%"></i></div>` : ''}
@@ -69,15 +69,15 @@ function heroHtml(it) {
         <button data-mark="${esc(it.id)}" aria-label="${markLabel(n)}">${CHECK}${t('Серія {n}', { n })}</button></div></div></article>`;
 }
 
-function rowHtml(it, showList) {
+export function rowHtml(it, showList) {
   const n = nextOf(it), [line, fresh] = stateLine(it);
-  return `<li data-id="${esc(it.id)}"><a ${link(it)}>${poster(it)}
+  return `<li data-id="${esc(it.id)}"><a ${link(it)}>${posterHtml(it)}
       <span class="what"><b>${esc(it.title)}</b><small class="${fresh ? 'fresh' : ''}">${showList ? `${esc(STATUSES[it.status])}, ` : ''}${esc(line)}</small></span></a>
     ${n ? `<button data-mark="${esc(it.id)}" aria-label="${markLabel(n)}">${CHECK}${n}</button>` : ''}</li>`;
 }
 
 const EMPTY = {
-  watching: () => t('Тут будуть тайтли, які ти дивишся. Поки що їх додає розширення на комп’ютері.'),
+  watching: () => t('Тут будуть тайтли, які ти дивишся зараз.'),
   planned: () => t('Тут будуть тайтли на потім.'),
   paused: () => t('Тут будуть відкладені тайтли.'),
   done: () => t('Тут будуть переглянуті тайтли.'),
@@ -109,7 +109,7 @@ export function paintLists() {
   const hero = cur === 'watching' ? items.filter(nextOf).sort((a, b) => touched(b) - touched(a))[0] : null;
   const rows = items.filter(i => i !== hero);
   const focus = document.activeElement?.dataset?.mark;
-  const html = !items.length ? `<p class="empty">${EMPTY[cur]()}</p>`
+  const html = !items.length ? `<div class="empty"><p>${EMPTY[cur]()}</p>${cur === 'watching' || cur === 'planned' ? `<a class="go" href="#search">${t('Знайти аніме')}</a>` : ''}</div>`
     : (hero ? heroHtml(hero) : '') + (rows.length ? `<ul>${rows.slice(0, limit).map(i => rowHtml(i, cur === 'adult')).join('')}</ul>` : '');
   if (box.dataset.now === html) return;      // nothing new: no flicker, no lost press
   box.innerHTML = html;
@@ -124,7 +124,7 @@ export function paintLists() {
 // The screen changes at once, saving follows; quick taps are counted one after another.
 async function saving(work) {
   app.busy++;
-  paintLists();
+  paint();
   try { await work(); } catch (e) { say(e.message); }
   app.busy--;
   if (!app.busy) await reload();

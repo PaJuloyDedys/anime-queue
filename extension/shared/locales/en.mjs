@@ -899,7 +899,6 @@ export default {
  "Тут будуть переглянуті тайтли.": "Completed titles will be here.",
  "Тут будуть покинуті тайтли.": "Dropped titles will be here.",
  "Тут будуть тайтли на потім.": "Titles for later will be here.",
- "Тут будуть тайтли, які ти дивишся. Поки що їх додає розширення на комп’ютері.": "Titles you are watching will be here. For now they are added by the extension on a computer.",
  "Чекаємо серію {n}": "Waiting for episode {n}",
  "Як у телефоні": "As on phone",
  "переглянуто": "watched",
@@ -914,5 +913,10 @@ export default {
  "Застосунок на головному екрані": "App on the home screen",
  "Своя іконка, без рядка адреси.": "Its own icon, no address bar.",
  "Встановити": "Install",
- "Пропустити опенінг": "Skip opening"
+ "Пропустити опенінг": "Skip opening",
+ "Назва аніме": "Anime title",
+ "Знайти аніме": "Find anime",
+ "У твоїх списках": "In your lists",
+ "YummyAnime не відповідає.": "YummyAnime is not responding.",
+ "Більше нічого не знайдено.": "Nothing else found."
 };

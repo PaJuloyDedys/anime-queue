@@ -51,7 +51,7 @@ main li + li { border-top: 1px solid var(--line); }
 main li a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
 .what { flex: 1; min-width: 0; }
 .what b { font-size: 16px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.what small { display: block; margin-top: 4px; font-size: 14px; color: var(--muted); }
+.what small { display: block; margin-top: 4px; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
 main li button { flex: none; min-width: 62px; min-height: 44px; padding: 0 10px; border-radius: 12px; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 5px; }
 main li button svg { width: 16px; height: 16px; }
 .empty { padding: 48px 20px; text-align: center; color: var(--muted); line-height: 1.5; }
@@ -148,3 +148,33 @@ nav svg { width: 24px; height: 24px; }
 }
 #profile #install { width: 100%; min-height: 48px; margin-top: 12px; border-radius: 13px; font-size: 15px; }
 #profile [hidden] + section { margin-top: 14px; }
+
+/* search */
+.plus { flex: none; width: 44px; height: 44px; margin-right: -4px; border-radius: 13px; background: var(--surface); border: 1px solid var(--line); display: grid; place-items: center; }
+.spin[hidden] + .plus { margin-left: auto; }
+.plus svg { width: 22px; height: 22px; }
+.q { flex: 1; min-width: 0; position: relative; }
+.q svg { position: absolute; left: 14px; top: 14px; width: 20px; height: 20px; color: var(--muted); pointer-events: none; }
+.q input { width: 100%; height: 48px; padding: 0 12px 0 44px; border-radius: 13px; font-size: 16px; }
+.chips[hidden], .filters[hidden] { display: none; }
+.filters { display: flex; gap: 8px; }
+.filters:empty { display: none; }
+.filters:empty + #hits { margin-top: 0; }
+.filters select { flex: 1 1 0; min-width: 0; height: 44px; padding: 0 8px; border-radius: 12px; font-size: 16px; text-overflow: ellipsis; }
+#hits > * + * { margin-top: 14px; }
+#hits h2 { font-size: 15px; font-weight: 600; }
+#hits h2 + ul { margin-top: 8px; }
+main li.hit { align-items: flex-start; gap: 12px; padding: 12px 12px 12px 0; }
+main li.hit > a { flex: none; }
+.hit .ps { width: 72px; height: 102px; }
+.hit > div { flex: 1; min-width: 0; min-height: 102px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+main li.hit a.what { flex: none; display: block; min-height: 44px; }
+.hit .what b { -webkit-line-clamp: 4; }   /* the season number is at the end */
+.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+main li .acts > * { flex: 1 1 auto; min-height: 44px; padding: 0 10px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.acts .go, .empty .go { background: var(--accent); color: var(--accent-ink); }
+.hit .in { color: var(--accent); font-weight: 600; }
+main li .acts svg { flex: none; width: 15px; height: 15px; }
+.empty .go, .empty button { display: inline-flex; align-items: center; min-height: 48px; margin-top: 16px; padding: 0 22px; border-radius: 13px; font-size: 16px; font-weight: 600; }
+#plan { width: 100%; min-height: 48px; margin-bottom: 18px; border-radius: 13px; font-size: 16px; font-weight: 600; }
+#plan[hidden] { display: none; }
