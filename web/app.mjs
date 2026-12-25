@@ -4,6 +4,7 @@ import { getState, send } from './ext/shared/store.mjs';
 import { t } from './ext/shared/i18n.mjs';
 import { signinScreen } from './screens/signin.mjs';
 import { listsScreen, paintLists } from './screens/lists.mjs';
+import { slugOf, watchScreen, paintWatch } from './screens/watch.mjs';
 import { profileScreen, paintProfile } from './screens/profile.mjs';
 
 const root = document.getElementById('app'), msg = document.getElementById('msg');
@@ -13,7 +14,7 @@ const TABS = [
   ['profile', () => t('Профіль'), icon('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20c.6-3.7 3.7-6 7.5-6s6.9 2.3 7.5 6')]
 ];
 
-export const app = { items: null, acct: {}, busy: 0, syncing: false };
+export const app = { items: null, acct: {}, busy: 0, syncing: false, inside: false };
 let shown = '';
 
 // ---------- data ----------
@@ -41,7 +42,12 @@ export const trouble = () => !navigator.onLine ? t('Немає інтернет�
 
 // ---------- screens ----------
 
-const wanted = () => TABS.some(([k]) => '#' + k === location.hash) ? location.hash.slice(1) : 'lists';
+// #watch/<id>: the player, only for titles YummyAnime has
+const watching = () => {
+  const id = location.hash.startsWith('#watch/') ? decodeURIComponent(location.hash.slice(7)) : '';
+  return id && app.items.some(i => i.id === id && slugOf(i)) ? id : '';
+};
+const wanted = () => watching() ? 'watch/' + watching() : TABS.some(([k]) => '#' + k === location.hash) ? location.hash.slice(1) : 'lists';
 
 export function paint() {
   const next = app.acct.signedIn ? wanted() : 'signin';
@@ -49,12 +55,14 @@ export function paint() {
     shown = next;
     hideMsg();
     if (next === 'signin') { root.className = 'signin'; root.innerHTML = signinScreen(); return; }
+    if (next.startsWith('watch/')) { root.className = 'watch'; root.innerHTML = watchScreen(watching()); return; }
     root.className = next;
     root.innerHTML = `${next === 'lists' ? listsScreen() : profileScreen()}
       <nav aria-label="${t('Розділи')}">${TABS.map(([k, name, svg]) => `<a href="#${k}" ${k === next ? 'aria-current="page"' : ''}>${svg}${name()}</a>`).join('')}</nav>`;
   }
   if (next === 'lists') paintLists();
   if (next === 'profile') paintProfile();
+  if (next.startsWith('watch/')) paintWatch();
 }
 
 export function redraw() { shown = ''; paint(); }
@@ -79,7 +87,7 @@ chrome.storage.onChanged.addListener((ch, area) => {
   clearTimeout(soon);
   soon = setTimeout(reload, 60);
 });
-addEventListener('hashchange', paint);
+addEventListener('hashchange', () => { app.inside = true; paint(); });
 addEventListener('online', () => { paint(); sync(); });
 addEventListener('offline', paint);
 // On return get what changed elsewhere; on leaving send at once, since a phone stops timers in the background.

@@ -68,7 +68,7 @@ const nothing = () => new Proxy(function () {}, {
 const real = {
   storage: { local: area('local'), session: area('session'), onChanged: { addListener: f => listeners.add(f), removeListener: f => listeners.delete(f) } },
   runtime: new Proxy({
-    sendMessage: async msg => (await import('./ext/background/router.mjs')).handle(msg, {}),
+    sendMessage: async msg => (await import('./ext/background/router.mjs')).handle(msg, { tab: { id: -1 } }),   // the player reports like a tab
     getManifest: () => ({ version: '0.0.0' }),
     getURL: p => new URL('./ext/' + p, import.meta.url).href
   }, { get: (o, k) => k in o ? o[k] : nothing() }),

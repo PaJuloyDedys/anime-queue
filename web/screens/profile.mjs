@@ -12,6 +12,17 @@ export function pref(k, v) {
   return v || '';
 }
 
+// Installing: Chrome on Android offers it itself, elsewhere it is done from the browser's menu.
+let offer = null;
+const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const howTo = () => /iPhone|iPad/.test(navigator.userAgent) ? t('У Safari натисни «Поділитися», потім «На початковий екран».') : t('У меню браузера обери «Встановити» або «Додати на головний екран».');
+function installHtml() {
+  return `<h2>${t('Застосунок на головному екрані')}</h2><p>${offer ? t('Своя іконка, без рядка адреси.') : howTo()}</p>${offer ? `<button class="primary" id="install">${t('Встановити')}</button>` : ''}`;
+}
+const paintInstall = () => { const s = document.getElementById('app-install'); if (s) { s.hidden = installed(); s.innerHTML = installHtml(); } };
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; paintInstall(); });
+addEventListener('appinstalled', () => { offer = null; paintInstall(); });
+
 const MODES = { system: () => t('Як у телефоні'), light: () => t('Світла'), dark: () => t('Темна') };
 const seg = (name, list, cur) => `<div class="seg3" role="group" aria-label="${name}">${list.map(([k, v]) => `<button data-${name === t('Мова') ? 'lang' : 'mode'}="${k}" aria-pressed="${k === cur}">${v}</button>`).join('')}</div>`;
 
@@ -22,6 +33,7 @@ export function profileScreen() {
       <section class="me"><span class="av" aria-hidden="true">${esc((mail[0] || '?').toUpperCase())}</span>
         <div><b>${esc(mail)}</b><p id="syncLine"></p></div>
         <button id="syncNow"></button></section>
+      <section id="app-install" ${installed() ? 'hidden' : ''}>${installHtml()}</section>
       <section><h2>${t('Мова')}</h2>${seg(t('Мова'), Object.entries(LANGS), getLang())}
         <h2>${t('Тема')}</h2>${seg(t('Тема'), Object.entries(MODES).map(([k, f]) => [k, f()]), pref('mode') || 'system')}
         <p>${t('Лише для цього телефона, на комп’ютері нічого не зміниться.')}</p></section>
@@ -46,6 +58,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.id === 'syncNow') return sync();
+  if (b.id === 'install') { const o = offer; offer = null; o.prompt(); await o.userChoice; return paintInstall(); }
   if (b.dataset.lang) { setLang(b.dataset.lang); return location.reload(); }   // names of the lists are made at load
   if (b.dataset.mode) {
     pref('mode', b.dataset.mode);

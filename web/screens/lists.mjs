@@ -4,12 +4,14 @@ import { plural, t } from '../ext/shared/i18n.mjs';
 import { mutate } from '../ext/background/state.mjs';
 import { app, reload, say, sync, trouble } from '../app.mjs';
 import { pref } from './profile.mjs';
+import { slugOf } from './watch.mjs';
 
 const ORDER = ['watching', 'planned', 'paused', 'done', 'dropped'];
 const PAGE = 60;
 const CHECK = '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 9.500 3.500 3.500L14 5.500"/></svg>';
 const OUT = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11 11 5M6 5h5v5"/></svg>';
-let limit = PAGE;
+const PLAY = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.500 2.800v10.400a.6.6 0 0 0 .9.5l8.300-5.200a.6.6 0 0 0 0-1L5.400 2.300a.6.6 0 0 0-.9.5z"/></svg>';
+let limit = PAGE, top = 0;     // top: where the list was left, for the way back from the player
 
 const $ = id => document.getElementById(id);
 const chosen = () => { const k = pref('list'); return ORDER.includes(k) || (k === 'adult' && pref('adult')) ? k : 'watching'; };
@@ -18,7 +20,6 @@ const chosen = () => { const k = pref('list'); return ORDER.includes(k) || (k ==
 const inList = (it, k) => k === 'adult' ? it.adult && it.status !== 'deleted' : it.status === k && !it.adult;
 
 export function listsScreen() {
-  limit = PAGE;
   return `<header><img src="ext/assets/icons/128.png" alt="" width="32" height="32"><h1 class="wordmark">Tsuzuki</h1><span class="spin" id="spin" hidden></span></header>
     <div class="chips" id="chips" role="group" aria-label="${t('Списки')}"></div>
     <div class="trouble" id="trouble" hidden><span></span><button data-retry>${t('Ще раз')}</button></div>
@@ -49,7 +50,12 @@ function stateLine(it) {
 }
 
 const poster = it => it.poster && /^https?:|^data:image\//.test(it.poster) ? `<img class="ps" src="${esc(it.poster)}" alt="" loading="lazy">` : `<span class="ps">${esc(([...(it.title || '?')][0] || '?').toUpperCase())}</span>`;
-const link = it => { const u = it.lastUrl || it.url; return /^https?:/.test(u) ? esc(u) : '#'; };
+// YummyAnime titles open in the player here, the rest on their own site.
+const link = it => {
+  if (slugOf(it)) return `href="#watch/${esc(encodeURIComponent(it.id))}"`;
+  const u = it.lastUrl || it.url;
+  return `href="${/^https?:/.test(u) ? esc(u) : '#'}" target="_blank" rel="noopener"`;
+};
 const markLabel = n => esc(t('Позначити серію {n} переглянутою', { n }));
 
 function heroHtml(it) {
@@ -59,13 +65,13 @@ function heroHtml(it) {
     <div class="body"><h2>${esc(it.title)}</h2>
       <p class="${fresh ? 'fresh' : ''}">${esc(fresh ? line : seen ? it.total ? t('Переглянуто {n} з {all}', { n: seen, all: it.total }) : line : line)}</p>
       ${it.total ? `<div class="bar"><i style="width:${Math.min(100, seen / it.total * 100).toFixed(1)}%"></i></div>` : ''}
-      <div class="two"><a class="go" href="${link(it)}" target="_blank" rel="noopener">${t('Дивитися')}${OUT}</a>
+      <div class="two"><a class="go" ${link(it)}>${slugOf(it) ? PLAY : ''}${t('Дивитися')}${slugOf(it) ? '' : OUT}</a>
         <button data-mark="${esc(it.id)}" aria-label="${markLabel(n)}">${CHECK}${t('Серія {n}', { n })}</button></div></div></article>`;
 }
 
 function rowHtml(it, showList) {
   const n = nextOf(it), [line, fresh] = stateLine(it);
-  return `<li data-id="${esc(it.id)}"><a href="${link(it)}" target="_blank" rel="noopener">${poster(it)}
+  return `<li data-id="${esc(it.id)}"><a ${link(it)}>${poster(it)}
       <span class="what"><b>${esc(it.title)}</b><small class="${fresh ? 'fresh' : ''}">${showList ? `${esc(STATUSES[it.status])}, ` : ''}${esc(line)}</small></span></a>
     ${n ? `<button data-mark="${esc(it.id)}" aria-label="${markLabel(n)}">${CHECK}${n}</button>` : ''}</li>`;
 }
@@ -109,6 +115,7 @@ export function paintLists() {
   box.innerHTML = html;
   box.dataset.now = html;
   box.dataset.total = rows.length;
+  if (top && !box.scrollTop) box.scrollTop = top;
   if (focus) box.querySelector(`[data-mark="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
 }
 
@@ -153,6 +160,7 @@ document.addEventListener('click', e => {
   if (b.dataset.list) {
     pref('list', b.dataset.list);
     limit = PAGE;
+    top = 0;
     $('list').scrollTop = 0;
     paintLists();
     $('chips').querySelector('[aria-pressed="true"]').scrollIntoView({ inline: 'center', block: 'nearest' });
@@ -160,6 +168,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('scroll', e => {
   const b = e.target;
+  if (b.id === 'list') top = b.scrollTop;
   if (b.id !== 'list' || limit >= +b.dataset.total || b.scrollTop + b.clientHeight < b.scrollHeight - 900) return;
   limit += PAGE;
   paintLists();

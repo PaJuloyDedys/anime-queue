@@ -905,5 +905,14 @@ export default {
  "переглянуто": "watched",
  "переглянуто серій: {n}": "episodes watched: {n}",
  "ще не вийшло": "not out yet",
- "Не вдалося синхронізувати. Зміни збережено на телефоні.": "Couldn't sync. Changes are kept on the phone."
+ "Не вдалося синхронізувати. Зміни збережено на телефоні.": "Couldn't sync. Changes are kept on the phone.",
+ "Відкрити на YummyAnime": "Open on YummyAnime",
+ "Для цього тайтлу немає плеєра, який працює на телефоні. Відкрий його на YummyAnime.": "No player that works on the phone for this title. Open it on YummyAnime.",
+ "Немає інтернету.": "No internet.",
+ "У Safari натисни «Поділитися», потім «На початковий екран».": "In Safari tap “Share”, then “Add to Home Screen”.",
+ "У меню браузера обери «Встановити» або «Додати на головний екран».": "In the browser menu choose “Install” or “Add to Home screen”.",
+ "Застосунок на головному екрані": "App on the home screen",
+ "Своя іконка, без рядка адреси.": "Its own icon, no address bar.",
+ "Встановити": "Install",
+ "Пропустити опенінг": "Skip opening"
 };
