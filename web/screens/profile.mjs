@@ -1,0 +1,72 @@
+// Profile: account and sync, language, look, 18+, sign out. What is chosen here stays on this phone.
+import { ago, esc, send } from '../ext/shared/store.mjs';
+import { LANGS, getLang, setLang, t } from '../ext/shared/i18n.mjs';
+import { app, redraw, reload, say, sync, trouble } from '../app.mjs';
+
+// Phone-only choices: list (open list), adult ('1' = show), mode.
+export function pref(k, v) {
+  try {
+    if (v === undefined) return localStorage.getItem('tz-' + k) || '';
+    if (v) localStorage.setItem('tz-' + k, v); else localStorage.removeItem('tz-' + k);
+  } catch { /* storage closed: the choice lives until the page is closed */ }
+  return v || '';
+}
+
+const MODES = { system: () => t('Як у телефоні'), light: () => t('Світла'), dark: () => t('Темна') };
+const seg = (name, list, cur) => `<div class="seg3" role="group" aria-label="${name}">${list.map(([k, v]) => `<button data-${name === t('Мова') ? 'lang' : 'mode'}="${k}" aria-pressed="${k === cur}">${v}</button>`).join('')}</div>`;
+
+export function profileScreen() {
+  const mail = app.acct.email || '';
+  return `<header><h1>${t('Профіль')}</h1></header>
+    <main id="profile">
+      <section class="me"><span class="av" aria-hidden="true">${esc((mail[0] || '?').toUpperCase())}</span>
+        <div><b>${esc(mail)}</b><p id="syncLine"></p></div>
+        <button id="syncNow"></button></section>
+      <section><h2>${t('Мова')}</h2>${seg(t('Мова'), Object.entries(LANGS), getLang())}
+        <h2>${t('Тема')}</h2>${seg(t('Тема'), Object.entries(MODES).map(([k, f]) => [k, f()]), pref('mode') || 'system')}
+        <p>${t('Лише для цього телефона, на комп’ютері нічого не зміниться.')}</p></section>
+      <section><label class="sw"><span><b>${t('Показувати 18+')}</b><small>${t('Окремий список «18+». Вимкнено: таких тайтлів на телефоні не видно.')}</small></span>
+        <input type="checkbox" id="adult" role="switch" ${pref('adult') ? 'checked' : ''}></label></section>
+      <button class="out" id="signOut">${t('Вийти')}</button>
+    </main>`;
+}
+
+export function paintProfile() {
+  const line = document.getElementById('syncLine');
+  if (!line) return;
+  const why = trouble();
+  line.textContent = app.syncing ? t('Синхронізую…') : why || (app.acct.lastSyncAt ? `${t('Синхронізовано')} ${ago(app.acct.lastSyncAt)}` : t('ще не синхронізовано'));
+  line.className = why && !app.syncing ? 'err' : '';
+  const b = document.getElementById('syncNow');
+  b.textContent = t('Синхронізувати');
+  b.disabled = app.syncing;
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.id === 'syncNow') return sync();
+  if (b.dataset.lang) { setLang(b.dataset.lang); return location.reload(); }   // names of the lists are made at load
+  if (b.dataset.mode) {
+    pref('mode', b.dataset.mode);
+    document.documentElement.dataset.mode = b.dataset.mode;
+    return redraw();
+  }
+  if (b.id === 'signOut') {
+    b.disabled = true;
+    try {
+      const r = await send({ type: 'sign-out', force: b.dataset.force === '1' });
+      if (r.needsForce) {      // unsent marks would be lost: ask once more
+        b.dataset.force = '1';
+        b.textContent = t('Вийти й втратити незбережені зміни');
+        say(t('Не вдалося зберегти зміни в акаунт. Перевір інтернет.'));
+        b.disabled = false;
+        return;
+      }
+      pref('list', '');
+      await chrome.storage.local.remove('webEmail');
+    } catch (x) { say(x.message); }
+    await reload();
+  }
+});
+document.addEventListener('change', e => { if (e.target.id === 'adult') pref('adult', e.target.checked ? '1' : ''); });
