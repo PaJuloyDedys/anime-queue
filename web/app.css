@@ -395,3 +395,11 @@ header .yr[hidden] { display: none; }
 .rc-actions button { flex: 1 1 auto; padding: 0 10px; white-space: nowrap; min-height: 48px; border-radius: 13px; font-size: 16px; font-weight: 600; }
 .rc-bar { height: auto; min-height: 46px; }
 .rc-bar span { display: block; padding: 12px 14px; line-height: 22px; }
+
+/* what to watch from the plans */
+#pick .text { align-items: flex-start; gap: 14px; }
+#pick .ps { width: 100px; height: 142px; border-radius: 12px; font-size: 34px; }
+#pick .what b { font-size: 18px; -webkit-line-clamp: 4; }
+#pick p { margin-top: 14px; font-size: 15px; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+#pick .wide { margin-top: 14px; }
+#pick ~ .two { margin-top: 8px; }

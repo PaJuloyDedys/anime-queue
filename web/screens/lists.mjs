@@ -2,7 +2,7 @@
 import { STATUSES, DELETED, esc, newEpisodes, touched } from '../ext/shared/store.mjs';
 import { locale, t } from '../ext/shared/i18n.mjs';
 import { app, sync, trouble } from '../app.mjs';
-import { OUT, PLAY, barHtml, goAttrs, markBtn, nextOf, posterHtml, rowHtml, slugOf, stateLine, tileHtml, titleHref } from '../items.mjs';
+import { OUT, PLAY, barHtml, goAttrs, markBtn, nextOf, posterHtml, rowHtml, sheet, slugOf, stateLine, tileHtml, titleHref, watchHref } from '../items.mjs';
 import { pref } from './profile.mjs';
 import { recapName, recapReady } from './recap.mjs';
 
@@ -78,6 +78,23 @@ function watchingHtml(items) {
   }).join('')];
 }
 
+// Planned: a random title that can be watched now, of the chosen genre. All are offered once before any comes again.
+let choices = [];
+async function suggest() {
+  const left = [...choices], done = sheet(t('Що подивитись з планів'), '<div id="pick"></div>', t('Дивитися'));
+  let deck = [], it = null;
+  const next = () => {
+    if (!deck.length) deck = left.filter(i => i !== it).map(i => [Math.random(), i]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    it = deck.pop();
+    const text = it.meta?.description || '', facts = [stateLine(it)[0], it.meta?.rating ? `★ ${(+it.meta.rating).toFixed(1)}` : '', ...(it.meta?.genres || []).slice(0, 3)].filter(Boolean);
+    $('pick').innerHTML = `<a class="text" href="${titleHref(it)}">${posterHtml(it)}<span class="what"><b>${esc(it.title)}</b><small>${esc(facts.join(', '))}</small></span></a>
+      ${text ? `<p>${esc(text)}</p>` : ''}<button class="wide" data-other>${t('Інший варіант')}</button>`;
+  };
+  next();
+  $('pick').onclick = e => { if (e.target.closest('[data-other]')) { next(); $('pick').querySelector('[data-other]').focus(); } };
+  if (await done) location.hash = slugOf(it) ? watchHref(it) : titleHref(it);     // other sites: from the title page
+}
+
 const gridHtml = (items, cur) => `<ul class="grid">${items.slice(0, limit).map(i => {
   const [line, fresh] = stateLine(i);
   return tileHtml(i, { href: `href="${titleHref(i)}" data-id="${esc(i.id)}"`, badge: i.myRating ? `★ ${+i.myRating}` : '',
@@ -107,8 +124,9 @@ export function paintLists() {
   let items = app.items.filter(i => inList(i, cur)).sort(cur === 'deleted' ? (a, b) => (b.deletedAt || 0) - (a.deletedAt || 0) : (a, b) => touched(b) - touched(a));
   paintOrder(items, cur);
   if ($('order').firstChild) items = items.filter(i => !genre || i.meta?.genres?.includes(genre)).sort(SORTS[sortKind()][1]);
+  choices = cur === 'planned' ? items.filter(nextOf) : [];
   const [total, html] = !items.length ? [0, `<div class="empty"><p>${EMPTY[cur]()}</p>${cur === 'watching' || cur === 'planned' ? `<a class="go" href="#search">${t('Знайти аніме')}</a>` : ''}</div>`]
-    : cur === 'watching' ? watchingHtml(items) : [items.length, gridHtml(items, cur)];
+    : cur === 'watching' ? watchingHtml(items) : [items.length, (choices.length > 1 ? `<button class="wide" id="suggest">${t('Що подивитись з планів')}</button>` : '') + gridHtml(items, cur)];
   if (shelf.dataset.now === html) return;      // nothing new: no flicker, no lost press
   const focus = document.activeElement?.dataset?.mark;
   shelf.innerHTML = html;
@@ -121,6 +139,7 @@ export function paintLists() {
 document.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.id === 'suggest') return suggest();
   if ('retry' in b.dataset) sync();
   if (b.dataset.list) {
     pref('list', b.dataset.list);
