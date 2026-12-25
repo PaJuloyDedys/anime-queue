@@ -1,6 +1,7 @@
 // Profile: account and sync, language, look, 18+, sign out. What is chosen here stays on this phone.
 import { ago, esc, hoursText, send } from '../ext/shared/store.mjs';
 import { LANGS, getLang, plural, setLang, t } from '../ext/shared/i18n.mjs';
+import { recapName, recapReady } from './recap.mjs';
 import { app, redraw, reload, say, sync, trouble } from '../app.mjs';
 
 // Phone-only choices: list (open list), adult ('1' = show), mode.
@@ -34,13 +35,14 @@ function statsHtml() {
 }
 
 export function profileScreen() {
-  const mail = app.acct.email || '';
+  const mail = app.acct.email || '', year = recapReady();
   return `<header><h1>${t('Профіль')}</h1></header>
     <main id="profile">
       <section class="me"><span class="av" aria-hidden="true">${esc((mail[0] || '?').toUpperCase())}</span>
         <div><b>${esc(mail)}</b><p id="syncLine"></p></div>
         <button id="syncNow"></button></section>
       <section class="stats">${statsHtml()}</section>
+      ${year ? `<a class="yr" href="#year"><b>${recapName(year)}</b><span>${t('Твій рік в аніме')}</span></a>` : ''}
       <section id="app-install" ${installed() ? 'hidden' : ''}>${installHtml()}</section>
       <section><h2>${t('Мова')}</h2>${seg(t('Мова'), Object.entries(LANGS), getLang())}
         <h2>${t('Тема')}</h2>${seg(t('Тема'), Object.entries(MODES).map(([k, f]) => [k, f()]), pref('mode') || 'system')}
@@ -85,6 +87,7 @@ document.addEventListener('click', async e => {
         return;
       }
       pref('list', '');
+      await globalThis.caches?.delete('tsuzuki-posters');
       await chrome.storage.local.remove('webEmail');
     } catch (x) { say(x.message); }
     await reload();

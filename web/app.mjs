@@ -9,6 +9,7 @@ import { watchScreen, paintWatch } from './screens/watch.mjs';
 import { scheduleScreen, paintSchedule } from './screens/schedule.mjs';
 import { titleScreen, paintTitle } from './screens/title.mjs';
 import { friendsBadge, friendsScreen, friendScreen, loadFriends, paintFriend, paintFriends, paintShared, sharedScreen } from './screens/friends.mjs';
+import { paintRecap, recapReady, recapScreen } from './screens/recap.mjs';
 import { find, slugOf } from './items.mjs';
 import { profileScreen, paintProfile } from './screens/profile.mjs';
 
@@ -23,7 +24,7 @@ const TABS = [
 ];
 
 let checked = 0;
-export const app = { items: null, acct: {}, busy: 0, syncing: false, inside: false };
+export const app = { items: null, settings: {}, acct: {}, busy: 0, syncing: false, inside: false };
 let shown = '';
 
 // ---------- data ----------
@@ -32,6 +33,7 @@ export async function reload() {
   const [state, acct] = await Promise.all([getState(), send({ type: 'account-status' })]);
   if (app.busy) return;            // a tap is being saved: its own reload follows
   app.items = state.items;
+  app.settings = state.settings;
   app.acct = acct;
   paint();
 }
@@ -72,12 +74,14 @@ const SCREENS = {
   profile: [profileScreen, paintProfile, null, 'profile'],
   friend: [friendScreen, paintFriend, uuid, 'friends'],
   shared: [sharedScreen, paintShared, uuid, 'friends'],
+  year: [recapScreen, paintRecap, null, ''],
   title: [titleScreen, paintTitle, id => slug(id) || find(id), ''],       // by id, or by +<slug> when it may not be in the lists
   watch: [watchScreen, paintWatch, id => slug(id) || (find(id) && find(id).status !== 'deleted' && slugOf(find(id))), '']   // only titles YummyAnime has
 };
 function wanted() {
   try {
     const [, name, arg = ''] = location.hash.match(/^#(\w+)(?:\/(.+))?$/) || [], id = decodeURIComponent(arg), s = Object.hasOwn(SCREENS, name || '') && SCREENS[name];
+    if (name === 'year' && !recapReady()) return ['lists', ''];
     if (s && (s[2] ? id && s[2](id) : !id)) return [name, id];
   } catch { /* a broken address */ }
   return ['lists', ''];
@@ -137,7 +141,26 @@ addEventListener('hashchange', () => { app.inside = true; paint(); });
 addEventListener('online', () => { paint(); sync(); });
 addEventListener('offline', paint);
 // On return get what changed elsewhere; on leaving send at once, since a phone stops timers in the background.
-document.addEventListener('visibilitychange', () => { if (document.hidden && document.activeElement?.matches('textarea')) document.activeElement.blur(); if (app.acct.signedIn) sync(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && document.activeElement?.matches('textarea')) document.activeElement.blur(); if (app.acct.signedIn && !renew()) sync(); });
+
+// ---------- working with no connection, new versions ----------
+
+// sw.js keeps the whole site on the phone. A new version waits there until the site is opened anew; a page that
+// stays open for days takes it when the user returns, unless something is playing or being written.
+let sw = null, asked = 0, renewing = false;
+navigator.serviceWorker?.register('sw.js').then(r => { sw = r; asked = Date.now(); }, e => console.warn('sw', e));
+navigator.serviceWorker?.addEventListener('controllerchange', () => { if (renewing) location.reload(); });
+function renew() {
+  if (document.hidden || !sw) return false;
+  if (sw.waiting && !app.busy && !root.matches('.watch, .year') && !document.querySelector('dialog') && ![...root.querySelectorAll('textarea, input:not([type="checkbox"])')].some(i => i.value !== i.defaultValue)) {
+    renewing = true;
+    sw.waiting.postMessage('go');
+    setTimeout(() => { renewing = false; sync(); }, 3000);      // it did not come: go on as before
+    return true;
+  }
+  if (Date.now() - asked > 36e5 && navigator.onLine) { asked = Date.now(); sw.update().catch(() => {}); }
+  return false;
+}
 
 await ready;
 await reload();

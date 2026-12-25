@@ -688,6 +688,7 @@ export default {
  "Цей тиждень": "This week",
  "Дата наступної серії невідома": "Next episode date unknown",
  "Час — твій місцевий. YummyAnime знає тільки дату наступної серії, тому день і час повторюються щотижня; після виходу серії розклад оновиться сам.": "Times are local. YummyAnime only knows the next episode's date, so the day and time repeat weekly; the schedule updates itself after each episode airs.",
+ "Твій рік в аніме": "Your year in anime",
  "Твій рік в аніме. Гортай далі.": "Your year in anime. Tap to continue.",
  "Цього року ти переглянув": "This year you watched",
  "Це ≈ {h} год перегляду": "That's ≈ {h} hours of watching",
