@@ -11,6 +11,7 @@ import { titleScreen, paintTitle } from './screens/title.mjs';
 import { friendsBadge, friendsScreen, friendScreen, loadFriends, paintFriend, paintFriends, paintShared, sharedScreen } from './screens/friends.mjs';
 import { paintRecap, recapReady, recapScreen } from './screens/recap.mjs';
 import { find, slugOf } from './items.mjs';
+import { keepPush } from './push.mjs';
 import { profileScreen, paintProfile } from './screens/profile.mjs';
 
 const root = document.getElementById('app'), msg = document.getElementById('msg');
@@ -149,6 +150,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && doc
 // stays open for days takes it when the user returns, unless something is playing or being written.
 let sw = null, asked = 0, renewing = false;
 navigator.serviceWorker?.register('sw.js').then(r => { sw = r; asked = Date.now(); }, e => console.warn('sw', e));
+navigator.serviceWorker?.addEventListener('message', e => { if (/^#\w/.test(e.data?.go || '')) location.hash = e.data.go; });     // a tapped notification
 navigator.serviceWorker?.addEventListener('controllerchange', () => { if (renewing) location.reload(); });
 function renew() {
   if (document.hidden || !sw) return false;
@@ -165,3 +167,4 @@ function renew() {
 await ready;
 await reload();
 sync();
+keepPush();

@@ -25,5 +25,13 @@ Status: live since 1.5.0. Project URL and publishable key are in `config.mjs`.
 - The first account to sign up becomes admin; admins can read every list and change roles, users only see their own data.
 - On first sign-in the extension uploads everything stored locally, and automatic backups keep a copy in the browser either way.
 
+## Notifications on phones (mobile site)
+Optional: without it the site simply shows no switch.
+1. Edge Functions: deploy a function named `push` with the code of `supabase/functions/push/index.ts` and turn "Verify JWT" off
+   (the function checks its callers itself). In your own copy also change `SITE` in it.
+2. SQL Editor: run `supabase/upgrade-mobile-push.sql` (in your own copy with your project URL). It makes the tables and a job that
+   calls the function every 20 minutes; the first call makes the key pair phones subscribe with.
+3. Check: `select status_code, content from net._http_response order by created desc limit 3;` should show 200.
+
 ## Later
 - Mobile: the same dashboard served as a regular website that reads from Supabase. The layout is already responsive.

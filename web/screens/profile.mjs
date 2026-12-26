@@ -2,6 +2,7 @@
 import { ago, esc, hoursText, send } from '../ext/shared/store.mjs';
 import { LANGS, getLang, plural, setLang, t } from '../ext/shared/i18n.mjs';
 import { recapName, recapReady } from './recap.mjs';
+import { pushBlock, pushOn, pushReady, turnOff, turnOn } from '../push.mjs';
 import { app, redraw, reload, say, sync, trouble } from '../app.mjs';
 
 // Phone-only choices: list (open list), adult ('1' = show), mode.
@@ -34,7 +35,22 @@ function statsHtml() {
   return [[hoursText(secs), t('за переглядом')], [eps, plural(eps, 'episodes')], [done, t('переглянуто')]].map(([n, text]) => `<div><b>${esc(n)}</b><small>${esc(text)}</small></div>`).join('');
 }
 
+// Shown only when the server part is there, see push.mjs.
+function paintPush() {
+  const s = document.getElementById('push-box'), why = pushBlock();
+  if (!s) return;
+  s.hidden = why === null;
+  const text = why || t('Сповіщення, коли виходить серія тайтлу, який ти вже дивишся.');
+  if (s.dataset.text !== text) {
+    s.dataset.text = text;
+    s.innerHTML = `<label class="sw"><span><b>${t('Нові серії')}</b><small>${esc(text)}</small></span>${why ? '' : '<input type="checkbox" id="push" role="switch">'}</label>`;
+  }
+  const box = s.querySelector('input');
+  if (box && !box.disabled) box.checked = pushOn();
+}
+
 export function profileScreen() {
+  pushReady().then(paintPush);
   const mail = app.acct.email || '', year = recapReady();
   return `<header><h1>${t('Профіль')}</h1></header>
     <main id="profile">
@@ -47,6 +63,7 @@ export function profileScreen() {
       <section><h2>${t('Мова')}</h2>${seg(t('Мова'), Object.entries(LANGS), getLang())}
         <h2>${t('Тема')}</h2>${seg(t('Тема'), Object.entries(MODES).map(([k, f]) => [k, f()]), pref('mode') || 'system')}
         <p>${t('Лише для цього телефона, на комп’ютері нічого не зміниться.')}</p></section>
+      <section id="push-box" hidden></section>
       <section><label class="sw"><span><b>${t('Показувати 18+')}</b><small>${t('Окремий список «18+». Вимкнено: таких тайтлів на телефоні не видно.')}</small></span>
         <input type="checkbox" id="adult" role="switch" ${pref('adult') ? 'checked' : ''}></label></section>
       <button class="out" id="signOut">${t('Вийти')}</button>
@@ -54,6 +71,7 @@ export function profileScreen() {
 }
 
 export function paintProfile() {
+  paintPush();
   const line = document.getElementById('syncLine');
   if (!line) return;
   const why = trouble();
@@ -87,10 +105,21 @@ document.addEventListener('click', async e => {
         return;
       }
       pref('list', '');
+      await turnOff({ tell: false }).catch(() => {});
       await globalThis.caches?.delete('tsuzuki-posters');
       await chrome.storage.local.remove('webEmail');
     } catch (x) { say(x.message); }
     await reload();
   }
 });
-document.addEventListener('change', e => { if (e.target.id === 'adult') pref('adult', e.target.checked ? '1' : ''); });
+document.addEventListener('change', async e => {
+  const b = e.target;
+  if (b.id === 'adult') pref('adult', b.checked ? '1' : '');
+  if (b.id !== 'push') return;
+  b.disabled = true;
+  try {
+    if (b.checked) { await turnOn(); say(t('Готово. Пробне сповіщення вже надіслано.')); } else await turnOff();
+  } catch (x) { say(x.message); }
+  b.disabled = false;
+  paintPush();
+});

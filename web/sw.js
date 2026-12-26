@@ -29,6 +29,23 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
 // The page asks for the new version when it is about to start afresh anyway.
 self.addEventListener('message', e => { if (e.data === 'go') self.skipWaiting(); });
 
+// New episodes: supabase/functions/push sends { title, body, go, tag }. Phones require that every message is shown.
+self.addEventListener('push', e => {
+  let m = {};
+  try { m = e.data.json(); } catch { /* shown without details */ }
+  e.waitUntil(self.registration.showNotification(m.title || 'Tsuzuki', { body: m.body || '', tag: m.tag || 'tsuzuki', icon: HOME + 'icons/192.png', badge: HOME + 'icons/badge.png', data: { go: m.go || '#lists' } }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const go = e.notification.data?.go || '#lists';
+  e.waitUntil((async () => {
+    const page = (await self.clients.matchAll({ type: 'window' })).find(c => c.url.startsWith(HOME));
+    if (!page) return self.clients.openWindow(HOME + go);
+    page.postMessage({ go });
+    return page.focus();
+  })());
+});
+
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (!VERSION || e.request.method !== 'GET') return;
