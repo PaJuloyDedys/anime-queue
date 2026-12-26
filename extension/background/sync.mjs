@@ -34,6 +34,8 @@ const AUTH_ERRORS = {
   user_already_exists: 'Акаунт з такою поштою вже існує, спробуй увійти',
   email_exists: 'Акаунт з такою поштою вже існує, спробуй увійти',
   email_not_confirmed: 'Пошту не підтверджено. Перевір лист від Supabase',
+  email_address_invalid: 'Перевір пошту й пароль',
+  over_request_rate_limit: 'Забагато спроб. Зачекай кілька хвилин',
   weak_password: 'Пароль закороткий: щонайменше 6 символів',
   validation_failed: 'Перевір пошту й пароль',
   over_email_send_rate_limit: 'Забагато листів за годину, спробуй пізніше'

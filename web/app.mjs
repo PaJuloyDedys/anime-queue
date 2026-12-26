@@ -91,14 +91,14 @@ const places = new Map();      // how far a screen was scrolled, for the way bac
 let keepMsg = false;
 
 export function paint() {
-  const [name, id] = app.acct.signedIn ? wanted() : ['signin', ''], next = name + '/' + id;
+  const [name, id] = app.acct.signedIn ? wanted() : ['signin', location.hash === '#join' ? 'join' : ''], next = name + '/' + id;
   if (next !== shown) {
     if (root.contains(document.activeElement)) document.activeElement.blur();       // what was being written is saved
     if (!keepMsg) hideMsg();
     keepMsg = false;
     shown = next;
     root.className = name;
-    if (name === 'signin') { places.clear(); checked = 0; root.innerHTML = signinScreen(); return; }
+    if (name === 'signin') { places.clear(); checked = 0; root.innerHTML = signinScreen(id); return; }
     const [html, , , tab] = SCREENS[name];
     root.innerHTML = html(id) + (tab ? `<nav aria-label="${t('Розділи')}">${TABS.map(([k, text, svg]) => `<a href="#${k}" ${k === tab ? 'aria-current="page"' : ''}>${svg}${text()}${k === 'friends' ? '<i id="waits" hidden></i>' : ''}</a>`).join('')}</nav>` : '');
     SCREENS[name][1]();

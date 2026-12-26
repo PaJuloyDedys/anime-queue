@@ -111,13 +111,22 @@ nav svg { width: 24px; height: 24px; }
 #signin { width: 100%; max-width: 400px; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: minmax(0, 1fr); }
 #signin > img, #signin > h1, #signin > p { justify-self: center; text-align: center; }
 #signin h1 { margin: 10px 0 4px; font-size: 26px; color: var(--accent); }
-#signin > p { color: var(--muted); }
+#signin > p { color: var(--muted); text-wrap: balance; }
 #signin label { margin: 18px 0 6px; font-weight: 600; }
 #signin input { height: 50px; padding: 0 14px; border-radius: 13px; font-size: 16px; }
 #signin .err { min-height: 20px; margin: 10px 0; }
 .err, #signin .err { color: var(--danger); overflow-wrap: anywhere; }
-#signin button { min-height: 50px; border-radius: 13px; font-size: 16px; font-weight: 700; }
-#signin .note { margin-top: 18px; font-size: 14px; }
+#signin .primary { min-height: 50px; border-radius: 13px; font-size: 16px; font-weight: 700; }
+#signin .note { margin-top: 10px; font-size: 15px; }
+#signin .note a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; color: var(--accent); font-weight: 700; }
+#signin .rule { justify-self: start; margin-top: 8px; font-size: 14px; text-align: start; text-wrap: wrap; }
+.pw { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
+#signin .pw input { padding-right: 54px; }
+.pw input::-ms-reveal { display: none; }
+#eye { position: absolute; right: 3px; top: 3px; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; }
+#eye svg { width: 22px; height: 22px; }
+#eye[aria-pressed="true"] { color: var(--accent); }
+#eye:not([aria-pressed="true"]) .off { display: none; }
 
 #profile section { padding: 16px; border-radius: 18px; background: var(--surface); }
 #profile section p, #profile small { color: var(--muted); font-size: 14px; }
